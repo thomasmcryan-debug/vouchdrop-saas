@@ -1,18 +1,72 @@
 import express from 'express';
 import { getPlan, isPaidPlan } from '../data/plans.js';
 import { getReferenceCooldownStatus } from '../services/compliance.js';
+import { computeMemberTier } from '../services/fulfillment.js';
+import { buildPortalUrl } from '../services/urlHelper.js';
+import { requireRole } from '../middleware/auth.js';
+import { createMagicToken } from '../../db/store.js';
 
 const VALID_NOTE_CATEGORIES = new Set(['crm', 'ap_ar', 'renewal', 'marketing', 'general']);
 
+function parseCsvLines(csvText) {
+  const lines = String(csvText || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.length) return [];
+
+  const splitRow = (line) => {
+    const out = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"' && inQuotes) {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = !inQuotes;
+      } else if (ch === ',' && !inQuotes) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  };
+
+  const firstCells = splitRow(lines[0]).map((c) => c.toLowerCase().replace(/[^a-z0-9_]/g, ''));
+  const hasHeader = firstCells.some((c) => ['email', 'contactemail', 'name', 'contactname', 'company', 'companyname'].includes(c));
+  const headers = hasHeader ? firstCells : ['name', 'email', 'company', 'annual_spend', 'reward_goal', 'tier'];
+  const startIdx = hasHeader ? 1 : 0;
+
+  const rows = [];
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const cells = splitRow(lines[i]);
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = cells[idx] || '';
+    });
+    rows.push({
+      contactName: obj.name || obj.contactname || obj.contact_name || '',
+      contactEmail: obj.email || obj.contactemail || obj.contact_email || '',
+      companyName: obj.company || obj.companyname || obj.company_name || '',
+      phone: obj.phone || '',
+      acvDollars: Number(obj.annual_spend || obj.annualspend || obj.acv || obj.acvdollars || 1200) || 1200,
+      renewalTargetDollars: Number(obj.reward_goal || obj.rewardgoal || obj.renewaltarget || 100) || 100,
+      tier: obj.tier || 'Regular',
+      tags: obj.tags || ''
+    });
+  }
+  return rows;
+}
+
 export function createCustomersRouter({ config, store, requireAuth, emailService, fulfillmentService }) {
   const router = express.Router();
-
-  function buildPortalUrl(workspace, magicToken) {
-    if (workspace.customDomain && isPaidPlan(workspace.plan)) {
-      return `https://${workspace.customDomain}/#portal/${magicToken}`;
-    }
-    return `${config.appUrl}/#portal/${magicToken}`;
-  }
 
   router.get('/', requireAuth, async (req, res, next) => {
     try {
@@ -46,12 +100,180 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
           openCreditBalanceCents: activeCustInstruments.reduce((s, i) => s + Number(i.remainingCents || 0), 0),
           noteCount: custNotes.length,
           assetCount: custAssets.length,
-          portalUrl: buildPortalUrl(workspace, c.magicToken),
+          portalUrl: buildPortalUrl(config, workspace, c.magicToken),
           referenceStatus: getReferenceCooldownStatus(c)
         };
       });
       const totalInfluencedArrCents = referenceCalls.reduce((sum, r) => sum + r.influencedArrCents, 0);
       return res.json({ customers: enriched, referenceCalls, totalInfluencedArrCents });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Bulk CSV / JSON Member Import (up to 500 rows per batch, respects plan customerLimit)
+  router.post('/import', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
+    try {
+      const { workspace } = req.auth;
+      const plan = getPlan(workspace.plan);
+      const existing = await store.listCustomers(workspace.id);
+      const existingByEmail = new Map(existing.map((c) => [c.contactEmail.toLowerCase(), c]));
+      const updateExisting = Boolean(req.body?.updateExisting);
+
+      const rawRows = Array.isArray(req.body?.rows)
+        ? req.body.rows
+        : typeof req.body?.csvText === 'string'
+          ? parseCsvLines(req.body.csvText)
+          : [];
+      if (!rawRows.length) {
+        return res.status(400).json({ error: 'Provide CSV text or a non-empty rows array to import.' });
+      }
+
+      const batch = rawRows.slice(0, 500);
+      let importedCount = 0;
+      let updatedCount = 0;
+      let skippedCount = 0;
+      const errors = [];
+      let currentTotal = existing.length;
+
+      for (let i = 0; i < batch.length; i += 1) {
+        const r = batch[i] || {};
+        const contactEmail = String(r.contactEmail || r.email || '').trim().toLowerCase();
+        const contactName = String(r.contactName || r.name || '').trim();
+        const companyName = String(r.companyName || r.company || contactName || 'Club Member').trim();
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+          skippedCount += 1;
+          errors.push(`Row ${i + 1}: invalid email "${contactEmail || '(blank)'}"`);
+          continue;
+        }
+        if (contactName.length < 2) {
+          skippedCount += 1;
+          errors.push(`Row ${i + 1}: name required for ${contactEmail}`);
+          continue;
+        }
+
+        const existingCust = existingByEmail.get(contactEmail);
+        const acvCents = Math.max(0, Math.round((Number(r.acvDollars ?? 1200) || 1200) * 100));
+        const renewalTargetCents = Math.max(0, Math.round((Number(r.renewalTargetDollars ?? 100) || 100) * 100));
+        const annualCapPct = Math.max(1, Math.min(50, Number(workspace.defaultAnnualCapPct || 15)));
+        const annualCapCents = Math.max(1000, Math.round(acvCents * (annualCapPct / 100)));
+        const tags = Array.isArray(r.tags)
+          ? r.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 8)
+          : String(r.tags || '')
+              .split(/[;|,]/)
+              .map((t) => t.trim().slice(0, 32))
+              .filter(Boolean)
+              .slice(0, 8);
+
+        if (existingCust) {
+          if (updateExisting) {
+            await store.updateCustomer(workspace.id, existingCust.id, {
+              contactName: contactName.slice(0, 80),
+              companyName: companyName.slice(0, 100),
+              phone: String(r.phone || existingCust.phone || '').slice(0, 32),
+              tier: String(r.tier || existingCust.tier || 'Regular').slice(0, 32),
+              acvCents,
+              renewalTargetCents,
+              ...(tags.length ? { tags } : {})
+            });
+            updatedCount += 1;
+          } else {
+            skippedCount += 1;
+          }
+          continue;
+        }
+
+        if (currentTotal >= plan.customerLimit) {
+          skippedCount += 1;
+          errors.push(`Row ${i + 1}: reached ${plan.name} plan limit (${plan.customerLimit} members).`);
+          continue;
+        }
+
+        const created = await store.createCustomer({
+          workspaceId: workspace.id,
+          companyName: companyName.slice(0, 100),
+          contactName: contactName.slice(0, 80),
+          contactEmail,
+          phone: String(r.phone || '').slice(0, 32),
+          tier: String(r.tier || 'Regular').slice(0, 32),
+          tags,
+          acvCents,
+          renewalTargetCents,
+          annualCapCents
+        });
+        existingByEmail.set(contactEmail, created);
+        currentTotal += 1;
+        importedCount += 1;
+      }
+
+      return res.status(201).json({
+        ok: true,
+        importedCount,
+        updatedCount,
+        skippedCount,
+        errors: errors.slice(0, 25)
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Paginated & targeted bulk invites (removes 50 hard cap, supports neverInvitedOnly & selection)
+  router.post('/bulk-invite', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
+    try {
+      const { workspace } = req.auth;
+      const customerIds = Array.isArray(req.body?.customerIds) ? req.body.customerIds : [];
+      const neverInvitedOnly = Boolean(req.body?.neverInvitedOnly);
+      const offset = Math.max(0, Math.round(Number(req.body?.offset || 0)));
+      const batchSize = Math.max(1, Math.min(200, Math.round(Number(req.body?.batchSize || 100))));
+
+      const allCustomers = await store.listCustomers(workspace.id);
+      let pool = customerIds.length ? allCustomers.filter((c) => customerIds.includes(c.id)) : allCustomers;
+      if (neverInvitedOnly) {
+        pool = pool.filter((c) => !c.lastInvitedAt);
+      }
+
+      const targets = pool.slice(offset, offset + batchSize);
+      const whiteLabel = Boolean(workspace.whiteLabelEnabled && isPaidPlan(workspace.plan));
+      let sentCount = 0;
+      let failedCount = 0;
+
+      // Process in parallel chunks of 5 for throughput without overwhelming Resend
+      for (let i = 0; i < targets.length; i += 5) {
+        const chunk = targets.slice(i, i + 5);
+        await Promise.all(
+          chunk.map(async (customer) => {
+            const portalUrl = buildPortalUrl(config, workspace, customer.magicToken);
+            const renewalTargetDollars = Math.round(customer.renewalTargetCents / 100).toLocaleString();
+            try {
+              await emailService.sendCustomerMagicLink({
+                to: customer.contactEmail,
+                contactName: customer.contactName,
+                workspaceName: workspace.name,
+                portalUrl,
+                renewalTargetDollars,
+                businessType: workspace.businessType,
+                brand: { whiteLabel, logoUrl: workspace.logoUrl, brandColor: workspace.brandColor }
+              });
+              await store.updateCustomer(workspace.id, customer.id, { lastInvitedAt: new Date().toISOString() }).catch(() => {});
+              sentCount += 1;
+            } catch {
+              failedCount += 1;
+            }
+          })
+        );
+      }
+
+      const nextOffset = offset + targets.length;
+      return res.json({
+        ok: true,
+        sentCount,
+        failedCount,
+        totalTargets: pool.length,
+        nextOffset,
+        hasMore: nextOffset < pool.length
+      });
     } catch (err) {
       return next(err);
     }
@@ -74,20 +296,25 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
       return res.json({
         customer: {
           ...customer,
-          portalUrl: buildPortalUrl(workspace, customer.magicToken),
+          portalUrl: buildPortalUrl(config, workspace, customer.magicToken),
           referenceStatus: getReferenceCooldownStatus(customer)
         },
         submissions,
         instruments,
         notes,
-        assets
+        assets: assets.map((a) => ({
+          ...a,
+          dataUrl: undefined,
+          hasImage: Boolean(a.dataUrl),
+          imageUrl: a.dataUrl ? `/api/assets/${a.id}/image` : a.externalUrl || ''
+        }))
       });
     } catch (err) {
       return next(err);
     }
   });
 
-  router.post('/', requireAuth, async (req, res, next) => {
+  router.post('/', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const plan = getPlan(workspace.plan);
@@ -147,17 +374,18 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
       return res.status(201).json({
         customer: {
           ...customer,
-          portalUrl: buildPortalUrl(workspace, customer.magicToken),
+          portalUrl: buildPortalUrl(config, workspace, customer.magicToken),
           referenceStatus: getReferenceCooldownStatus(customer)
         }
       });
     } catch (err) {
+      if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
       return next(err);
     }
   });
 
-  // Update customer profile, tags, tier, or points balance
-  router.patch('/:id', requireAuth, async (req, res, next) => {
+  // Full customer profile update (including ACV, caps, email, reference settings, and pass token rotation)
+  router.patch('/:id', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const existing = await store.getCustomer(workspace.id, req.params.id);
@@ -166,14 +394,57 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
       const patch = {};
       if (req.body?.companyName !== undefined) patch.companyName = String(req.body.companyName).trim().slice(0, 100);
       if (req.body?.contactName !== undefined) patch.contactName = String(req.body.contactName).trim().slice(0, 80);
+      if (req.body?.contactEmail !== undefined) {
+        const email = String(req.body.contactEmail || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          return res.status(400).json({ error: 'Provide a valid contact email address.' });
+        }
+        patch.contactEmail = email;
+      }
       if (req.body?.phone !== undefined) patch.phone = String(req.body.phone).trim().slice(0, 32);
       if (req.body?.tier !== undefined) patch.tier = String(req.body.tier).trim().slice(0, 32);
       if (req.body?.crmExternalId !== undefined) patch.crmExternalId = String(req.body.crmExternalId).trim().slice(0, 80);
+      if (req.body?.stripeCustomerId !== undefined) patch.stripeCustomerId = String(req.body.stripeCustomerId).trim().slice(0, 80);
       if (req.body?.renewalDate !== undefined) patch.renewalDate = String(req.body.renewalDate).trim().slice(0, 20);
+      if (req.body?.acvDollars !== undefined) {
+        const v = Number(req.body.acvDollars);
+        if (Number.isFinite(v) && v >= 0) patch.acvCents = Math.round(v * 100);
+      } else if (req.body?.acvCents !== undefined) {
+        const v = Number(req.body.acvCents);
+        if (Number.isFinite(v) && v >= 0) patch.acvCents = Math.round(v);
+      }
+      if (req.body?.annualCapDollars !== undefined) {
+        const v = Number(req.body.annualCapDollars);
+        if (Number.isFinite(v) && v >= 0) patch.annualCapCents = Math.round(v * 100);
+      } else if (req.body?.annualCapCents !== undefined) {
+        const v = Number(req.body.annualCapCents);
+        if (Number.isFinite(v) && v >= 0) patch.annualCapCents = Math.round(v);
+      }
+      if (req.body?.renewalTargetDollars !== undefined) {
+        const v = Number(req.body.renewalTargetDollars);
+        if (Number.isFinite(v) && v >= 0) patch.renewalTargetCents = Math.round(v * 100);
+      } else if (req.body?.renewalTargetCents !== undefined) {
+        const v = Number(req.body.renewalTargetCents);
+        if (Number.isFinite(v) && v >= 0) patch.renewalTargetCents = Math.round(v);
+      }
+      if (req.body?.referenceEligible !== undefined) {
+        patch.referenceEligible = Boolean(req.body.referenceEligible);
+      }
+      if (req.body?.referenceCooldownDays !== undefined) {
+        patch.referenceCooldownDays = Math.max(14, Math.min(365, Math.round(Number(req.body.referenceCooldownDays) || 90)));
+      }
+      if (req.body?.rotateMagicToken === true) {
+        patch.magicToken = createMagicToken();
+      }
       if (req.body?.pointsAdjustment !== undefined) {
         const delta = Math.round(Number(req.body.pointsAdjustment) || 0);
         patch.pointsBalance = Math.max(0, Number(existing.pointsBalance || 0) + delta);
-        if (delta > 0) patch.lifetimePoints = Number(existing.lifetimePoints || 0) + delta;
+        if (delta > 0) {
+          patch.lifetimePoints = Number(existing.lifetimePoints || 0) + delta;
+          if (patch.tier === undefined) {
+            patch.tier = computeMemberTier(patch.lifetimePoints, existing.tier, workspace.tierThresholds);
+          }
+        }
       }
       if (req.body?.tags !== undefined) {
         patch.tags = Array.isArray(req.body.tags)
@@ -186,14 +457,32 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
       }
 
       const updated = await store.updateCustomer(workspace.id, existing.id, patch);
-      return res.json({ customer: updated });
+      return res.json({
+        customer: {
+          ...updated,
+          portalUrl: buildPortalUrl(config, workspace, updated.magicToken),
+          referenceStatus: getReferenceCooldownStatus(updated)
+        }
+      });
+    } catch (err) {
+      if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
+      return next(err);
+    }
+  });
+
+  // Delete customer profile (e.g., removing demo accounts or GDPR deletion)
+  router.delete('/:id', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
+    try {
+      const ok = await store.deleteCustomer(req.auth.workspace.id, req.params.id);
+      if (!ok) return res.status(404).json({ error: 'Customer profile not found.' });
+      return res.json({ ok: true });
     } catch (err) {
       return next(err);
     }
   });
 
   // Add CRM / AP-AR / Renewal Note with optional webhook dispatch to Finance or CRM
-  router.post('/:id/notes', requireAuth, async (req, res, next) => {
+  router.post('/:id/notes', requireAuth, requireRole('owner', 'manager', 'finance'), async (req, res, next) => {
     try {
       const { workspace, user } = req.auth;
       const customer = await store.getCustomer(workspace.id, req.params.id);
@@ -260,13 +549,13 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
     }
   });
 
-  router.post('/:id/send-link', requireAuth, async (req, res, next) => {
+  router.post('/:id/send-link', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const customer = await store.getCustomer(workspace.id, req.params.id);
       if (!customer) return res.status(404).json({ error: 'Customer not found.' });
 
-      const portalUrl = buildPortalUrl(workspace, customer.magicToken);
+      const portalUrl = buildPortalUrl(config, workspace, customer.magicToken);
       const renewalTargetDollars = Math.round(customer.renewalTargetCents / 100).toLocaleString();
       const whiteLabel = Boolean(workspace.whiteLabelEnabled && isPaidPlan(workspace.plan));
 
@@ -276,8 +565,11 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
         workspaceName: workspace.name,
         portalUrl,
         renewalTargetDollars,
+        businessType: workspace.businessType,
         brand: { whiteLabel, logoUrl: workspace.logoUrl, brandColor: workspace.brandColor }
       });
+
+      await store.updateCustomer(workspace.id, customer.id, { lastInvitedAt: new Date().toISOString() }).catch(() => {});
 
       await store.logRoutingDelivery({
         workspaceId: workspace.id,
@@ -293,43 +585,7 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
     }
   });
 
-  router.post('/bulk-invite', requireAuth, async (req, res, next) => {
-    try {
-      const { workspace } = req.auth;
-      const customerIds = Array.isArray(req.body?.customerIds) ? req.body.customerIds : [];
-      const allCustomers = await store.listCustomers(workspace.id);
-      const targets = (
-        customerIds.length ? allCustomers.filter((c) => customerIds.includes(c.id)) : allCustomers
-      ).slice(0, 50);
-
-      const whiteLabel = Boolean(workspace.whiteLabelEnabled && isPaidPlan(workspace.plan));
-      let sentCount = 0;
-      let failedCount = 0;
-      for (const customer of targets) {
-        const portalUrl = buildPortalUrl(workspace, customer.magicToken);
-        const renewalTargetDollars = Math.round(customer.renewalTargetCents / 100).toLocaleString();
-        try {
-          await emailService.sendCustomerMagicLink({
-            to: customer.contactEmail,
-            contactName: customer.contactName,
-            workspaceName: workspace.name,
-            portalUrl,
-            renewalTargetDollars,
-            brand: { whiteLabel, logoUrl: workspace.logoUrl, brandColor: workspace.brandColor }
-          });
-          sentCount += 1;
-        } catch {
-          failedCount += 1;
-        }
-      }
-
-      return res.json({ ok: true, sentCount, failedCount });
-    } catch (err) {
-      return next(err);
-    }
-  });
-
-  router.post('/:id/reference-calls', requireAuth, async (req, res, next) => {
+  router.post('/:id/reference-calls', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const customer = await store.getCustomer(workspace.id, req.params.id);

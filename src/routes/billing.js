@@ -1,9 +1,10 @@
 import express from 'express';
+import { requireRole } from '../middleware/auth.js';
 
 export function createBillingRouter({ stripeService, requireAuth }) {
   const router = express.Router();
 
-  router.post('/checkout', requireAuth, async (req, res, next) => {
+  router.post('/checkout', requireAuth, requireRole('owner'), async (req, res, next) => {
     try {
       const result = await stripeService.createCheckoutSession({
         workspace: req.auth.workspace,
@@ -18,7 +19,7 @@ export function createBillingRouter({ stripeService, requireAuth }) {
     }
   });
 
-  router.post('/portal', requireAuth, async (req, res, next) => {
+  router.post('/portal', requireAuth, requireRole('owner'), async (req, res, next) => {
     try {
       const result = await stripeService.createBillingPortalSession({ workspace: req.auth.workspace });
       return res.json(result);

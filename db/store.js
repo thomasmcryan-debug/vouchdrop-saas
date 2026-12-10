@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import pg from 'pg';
-import { getSeedPreset } from '../src/data/templates.js';
+import { getSeedPreset, getDefaultExpiryDays, getVerticalVoice } from '../src/data/templates.js';
 import { runMigrations } from './migrate.js';
+
+const DEFAULT_TIER_THRESHOLDS = { Regular: 0, Insider: 500, VIP: 1500, Ambassador: 5000 };
 
 function nowIso() {
   return new Date().toISOString();
@@ -21,7 +23,7 @@ function createSlug(name) {
   return `${base}-${crypto.randomBytes(4).toString('hex')}`;
 }
 
-function createMagicToken() {
+export function createMagicToken() {
   return `vd_ml_${crypto.randomBytes(18).toString('hex')}`;
 }
 
@@ -29,25 +31,46 @@ function createMemberCode() {
   return `CLUB-${crypto.randomInt(100, 9999)}`;
 }
 
+function createDomainVerifyToken() {
+  return crypto.randomBytes(12).toString('hex');
+}
+
 function futureDateStr(daysAhead) {
   return new Date(Date.now() + daysAhead * 86400 * 1000).toISOString().slice(0, 10);
 }
 
+function normalizeTierThresholds(raw) {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_TIER_THRESHOLDS };
+  return {
+    Regular: Number(raw.Regular ?? 0),
+    Insider: Number(raw.Insider ?? 500),
+    VIP: Number(raw.VIP ?? 1500),
+    Ambassador: Number(raw.Ambassador ?? 5000)
+  };
+}
+
 function mapWorkspace(row) {
   if (!row) return null;
+  const businessType = row.business_type || 'brick_and_mortar';
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
-    businessType: row.business_type || 'brick_and_mortar',
+    businessType,
+    clubTitle: row.club_title || '',
     brandColor: row.brand_color || '#0D7A52',
     logoUrl: row.logo_url || '',
     whiteLabelEnabled: Boolean(row.white_label_enabled),
     customDomain: row.custom_domain || '',
     customDomainVerified: Boolean(row.custom_domain_verified),
+    customDomainVerifyToken: row.custom_domain_verify_token || '',
     pointsLabel: row.points_label || 'Points',
     pointsPerDollar: Number(row.points_per_dollar ?? 10),
     defaultDiscountPct: Number(row.default_discount_pct ?? 15),
+    voucherExpiryDays: Number(row.voucher_expiry_days ?? getDefaultExpiryDays(businessType)),
+    freeformEnabled: row.freeform_enabled !== undefined ? Boolean(row.freeform_enabled) : true,
+    freeformRewardCents: Number(row.freeform_reward_cents ?? 1500),
+    freeformRewardRail: row.freeform_reward_rail || 'store_voucher',
     plan: row.plan,
     billingCycle: row.billing_cycle,
     subscriptionStatus: row.subscription_status,
@@ -56,6 +79,7 @@ function mapWorkspace(row) {
     defaultAnnualCapPct: Number(row.default_annual_cap_pct),
     shopifyStoreDomain: row.shopify_store_domain || '',
     shopifyAdminToken: row.shopify_admin_token || '',
+    shopifyWebhookSecret: row.shopify_webhook_secret || '',
     slackSalesWebhook: row.slack_sales_webhook || '',
     slackProductWebhook: row.slack_product_webhook || '',
     usageCreditWebhook: row.usage_credit_webhook || '',
@@ -64,6 +88,13 @@ function mapWorkspace(row) {
     usageWebhookSecret: row.usage_webhook_secret || '',
     alertExposureThresholdCents: Number(row.alert_exposure_threshold_cents ?? 100000),
     alertEmail: row.alert_email || '',
+    lastExposureAlertAt: row.last_exposure_alert_at ? new Date(row.last_exposure_alert_at).toISOString() : null,
+    exposureAlertsMutedUntil: row.exposure_alerts_muted_until ? new Date(row.exposure_alerts_muted_until).toISOString() : null,
+    referralWelcomeCents: Number(row.referral_welcome_cents ?? 1000),
+    referralReferrerCents: Number(row.referral_referrer_cents ?? 1500),
+    referralReferrerPoints: Number(row.referral_referrer_points ?? 150),
+    referralAutoReward: row.referral_auto_reward !== undefined ? Boolean(row.referral_auto_reward) : true,
+    tierThresholds: normalizeTierThresholds(row.tier_thresholds),
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString()
   };
@@ -135,6 +166,9 @@ function mapCustomer(row) {
     referenceEligible: Boolean(row.reference_eligible),
     referenceCooldownDays: Number(row.reference_cooldown_days),
     lastReferenceAt: row.last_reference_at ? new Date(row.last_reference_at).toISOString() : null,
+    referredByCustomerId: row.referred_by_customer_id || null,
+    referralRewardedAt: row.referral_rewarded_at ? new Date(row.referral_rewarded_at).toISOString() : null,
+    lastInvitedAt: row.last_invited_at ? new Date(row.last_invited_at).toISOString() : null,
     magicToken: row.magic_token,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString()
@@ -208,7 +242,8 @@ function mapInstrument(row) {
     redemptionHistory: Array.isArray(row.redemption_history) ? row.redemption_history : [],
     issuedAt: new Date(row.issued_at).toISOString(),
     redeemedAt: row.redeemed_at ? new Date(row.redeemed_at).toISOString() : null,
-    expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null
+    expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+    expiryReminderSentAt: row.expiry_reminder_sent_at ? new Date(row.expiry_reminder_sent_at).toISOString() : null
   };
 }
 
@@ -220,6 +255,7 @@ function mapCustomerAsset(row) {
     customerId: row.customer_id,
     submissionId: row.submission_id || null,
     assetCategory: row.asset_category || 'freeform',
+    status: row.status || 'approved',
     title: row.title,
     caption: row.caption || '',
     fileName: row.file_name || '',
@@ -260,6 +296,7 @@ function mapProofAsset(row) {
     headline: row.headline,
     quote: row.quote,
     metricsHighlight: row.metrics_highlight || '',
+    imageUrl: row.image_url || '',
     ftcDisclosed: Boolean(row.ftc_disclosed),
     published: Boolean(row.published),
     createdAt: new Date(row.created_at).toISOString()
@@ -272,6 +309,7 @@ function mapReferenceCall(row) {
     id: row.id,
     workspaceId: row.workspace_id,
     customerId: row.customer_id,
+    submissionId: row.submission_id || null,
     prospectCompany: row.prospect_company,
     influencedArrCents: Number(row.influenced_arr_cents),
     notes: row.notes || '',
@@ -313,6 +351,7 @@ class MemoryStore {
     this.referenceCalls = new Map();
     this.routingDeliveries = new Map();
     this.stripeEvents = new Map();
+    this.shopifyEvents = new Map();
   }
 
   async init() {
@@ -333,21 +372,30 @@ class MemoryStore {
       throw err;
     }
 
-    const validType = ['brick_and_mortar', 'smb_services', 'saas'].includes(businessType) ? businessType : 'brick_and_mortar';
+    const validType = ['brick_and_mortar', 'ecommerce_dtc', 'smb_services', 'saas'].includes(businessType)
+      ? businessType
+      : 'brick_and_mortar';
+    const voice = getVerticalVoice(validType);
     const ts = nowIso();
     const workspace = {
       id: createId('ws'),
       name: workspaceName,
       slug: createSlug(workspaceName),
       businessType: validType,
+      clubTitle: '',
       brandColor: '#0D7A52',
       logoUrl: '',
       whiteLabelEnabled: false,
       customDomain: '',
       customDomainVerified: false,
-      pointsLabel: 'Points',
+      customDomainVerifyToken: createDomainVerifyToken(),
+      pointsLabel: voice.defaultPointsLabel || 'Points',
       pointsPerDollar: 10,
       defaultDiscountPct: 15,
+      voucherExpiryDays: getDefaultExpiryDays(validType),
+      freeformEnabled: true,
+      freeformRewardCents: validType === 'saas' ? 5000 : validType === 'smb_services' ? 2500 : 1000,
+      freeformRewardRail: validType === 'ecommerce_dtc' ? 'shopify_discount' : validType === 'saas' || validType === 'smb_services' ? 'credit_note' : 'store_voucher',
       plan: 'free',
       billingCycle: 'monthly',
       subscriptionStatus: 'active',
@@ -356,6 +404,7 @@ class MemoryStore {
       defaultAnnualCapPct: 15,
       shopifyStoreDomain: '',
       shopifyAdminToken: '',
+      shopifyWebhookSecret: '',
       slackSalesWebhook: '',
       slackProductWebhook: '',
       usageCreditWebhook: '',
@@ -364,6 +413,13 @@ class MemoryStore {
       usageWebhookSecret: `vd_whsec_${crypto.randomBytes(16).toString('hex')}`,
       alertExposureThresholdCents: 100000,
       alertEmail: normalizedEmail,
+      lastExposureAlertAt: null,
+      exposureAlertsMutedUntil: null,
+      referralWelcomeCents: validType === 'saas' ? 25000 : validType === 'smb_services' ? 7500 : validType === 'ecommerce_dtc' ? 1500 : 1000,
+      referralReferrerCents: validType === 'saas' ? 25000 : validType === 'smb_services' ? 10000 : validType === 'ecommerce_dtc' ? 1500 : 1500,
+      referralReferrerPoints: 150,
+      referralAutoReward: true,
+      tierThresholds: { ...DEFAULT_TIER_THRESHOLDS },
       createdAt: ts,
       updatedAt: ts
     };
@@ -412,6 +468,55 @@ class MemoryStore {
     return u ? { ...u } : null;
   }
 
+  async listUsersByWorkspace(workspaceId) {
+    return Array.from(this.users.values())
+      .filter((u) => u.workspaceId === workspaceId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((u) => ({ ...u }));
+  }
+
+  async createTeamUser({ workspaceId, email, name, roleTitle, workspaceRole = 'staff', passwordHash }) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (this.usersByEmail.has(normalizedEmail)) {
+      const err = new Error('An account with this email already exists.');
+      err.status = 409;
+      err.code = 'EMAIL_EXISTS';
+      throw err;
+    }
+    const ts = nowIso();
+    const user = {
+      id: createId('usr'),
+      workspaceId,
+      email: normalizedEmail,
+      name,
+      roleTitle: roleTitle || workspaceRole,
+      workspaceRole,
+      passwordHash,
+      tokenVersion: 1,
+      createdAt: ts,
+      updatedAt: ts
+    };
+    this.users.set(user.id, user);
+    this.usersByEmail.set(normalizedEmail, user.id);
+    return { ...user };
+  }
+
+  async updateUser(workspaceId, userId, patch) {
+    const u = this.users.get(userId);
+    if (!u || u.workspaceId !== workspaceId) return null;
+    Object.assign(u, patch, { updatedAt: nowIso() });
+    return { ...u };
+  }
+
+  async deleteUser(workspaceId, userId) {
+    const u = this.users.get(userId);
+    if (!u || u.workspaceId !== workspaceId) return false;
+    u.tokenVersion += 1;
+    this.usersByEmail.delete(u.email);
+    this.users.delete(userId);
+    return true;
+  }
+
   async incrementTokenVersion(userId) {
     const u = this.users.get(userId);
     if (!u) return null;
@@ -436,13 +541,13 @@ class MemoryStore {
 
   async getWorkspace(workspaceId) {
     const ws = this.workspaces.get(workspaceId);
-    return ws ? { ...ws } : null;
+    return ws ? { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) } : null;
   }
 
   async findWorkspaceBySlug(slug) {
     const clean = String(slug || '').trim().toLowerCase();
     for (const ws of this.workspaces.values()) {
-      if (ws.slug === clean) return { ...ws };
+      if (ws.slug === clean) return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
     }
     return null;
   }
@@ -451,14 +556,28 @@ class MemoryStore {
     const clean = String(domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     if (!clean) return null;
     for (const ws of this.workspaces.values()) {
-      if (ws.customDomain && ws.customDomain.toLowerCase() === clean) return { ...ws };
+      if (ws.customDomain && ws.customDomain.toLowerCase() === clean) {
+        return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+      }
+    }
+    return null;
+  }
+
+  async findWorkspaceByShopifyDomain(shopDomain) {
+    const clean = String(shopDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!clean) return null;
+    for (const ws of this.workspaces.values()) {
+      const wsDom = String(ws.shopifyStoreDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (wsDom && wsDom === clean) {
+        return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+      }
     }
     return null;
   }
 
   async findWorkspaceByStripeCustomerId(customerId) {
     for (const ws of this.workspaces.values()) {
-      if (ws.stripeCustomerId === customerId) return { ...ws };
+      if (ws.stripeCustomerId === customerId) return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
     }
     return null;
   }
@@ -488,7 +607,7 @@ class MemoryStore {
       }
     }
     Object.assign(ws, patch, { updatedAt: nowIso() });
-    return { ...ws };
+    return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
   }
 
   async listBounties(workspaceId, { activeOnly = false } = {}) {
@@ -580,6 +699,17 @@ class MemoryStore {
     return null;
   }
 
+  async findCustomerByMemberCode(workspaceId, memberCode) {
+    const clean = String(memberCode || '').trim().toUpperCase();
+    if (!clean) return null;
+    for (const c of this.customers.values()) {
+      if (c.workspaceId === workspaceId && String(c.memberCode || '').toUpperCase() === clean) {
+        return { ...c, tags: [...(c.tags || [])] };
+      }
+    }
+    return null;
+  }
+
   async findWorkspaceOwner(workspaceId) {
     for (const u of this.users.values()) {
       if (u.workspaceId === workspaceId && u.workspaceRole === 'owner') return { ...u };
@@ -589,15 +719,32 @@ class MemoryStore {
 
   async createCustomer(data) {
     const ts = nowIso();
+    const normalizedEmail = data.contactEmail.trim().toLowerCase();
+    for (const existing of this.customers.values()) {
+      if (existing.workspaceId === data.workspaceId && existing.contactEmail === normalizedEmail) {
+        const err = new Error('A member with this email already exists in your club.');
+        err.status = 409;
+        err.code = 'CUSTOMER_EMAIL_EXISTS';
+        throw err;
+      }
+    }
     const acvCents = Number(data.acvCents || 120000);
     const annualCapCents = Number(data.annualCapCents ?? Math.round(acvCents * 0.2));
+    let memberCode = String(data.memberCode || createMemberCode()).trim().toUpperCase();
+    for (let tries = 0; tries < 5; tries += 1) {
+      const clash = Array.from(this.customers.values()).some(
+        (c) => c.workspaceId === data.workspaceId && String(c.memberCode || '').toUpperCase() === memberCode
+      );
+      if (!clash) break;
+      memberCode = createMemberCode();
+    }
     const customer = {
       id: createId('cust'),
       workspaceId: data.workspaceId,
-      memberCode: data.memberCode || createMemberCode(),
+      memberCode,
       companyName: data.companyName,
       contactName: data.contactName,
-      contactEmail: data.contactEmail.trim().toLowerCase(),
+      contactEmail: normalizedEmail,
       phone: data.phone || '',
       tier: data.tier || 'Regular',
       tags: Array.isArray(data.tags) ? data.tags : [],
@@ -613,6 +760,9 @@ class MemoryStore {
       referenceEligible: data.referenceEligible !== undefined ? Boolean(data.referenceEligible) : true,
       referenceCooldownDays: Number(data.referenceCooldownDays ?? 90),
       lastReferenceAt: null,
+      referredByCustomerId: data.referredByCustomerId || null,
+      referralRewardedAt: data.referralRewardedAt || null,
+      lastInvitedAt: data.lastInvitedAt || null,
       magicToken: createMagicToken(),
       createdAt: ts,
       updatedAt: ts
@@ -625,11 +775,69 @@ class MemoryStore {
   async updateCustomer(workspaceId, customerId, patch) {
     const c = this.customers.get(customerId);
     if (!c || c.workspaceId !== workspaceId) return null;
+    if (patch.contactEmail !== undefined) {
+      const normalized = String(patch.contactEmail).trim().toLowerCase();
+      for (const other of this.customers.values()) {
+        if (other.workspaceId === workspaceId && other.id !== customerId && other.contactEmail === normalized) {
+          const err = new Error('Another club member already uses that email.');
+          err.status = 409;
+          err.code = 'CUSTOMER_EMAIL_EXISTS';
+          throw err;
+        }
+      }
+      patch = { ...patch, contactEmail: normalized };
+    }
     if (patch.magicToken && patch.magicToken !== c.magicToken) {
       this.customersByToken.delete(c.magicToken);
       this.customersByToken.set(patch.magicToken, c.id);
     }
     Object.assign(c, patch, { updatedAt: nowIso() });
+    return { ...c, tags: [...(c.tags || [])] };
+  }
+
+  async deleteCustomer(workspaceId, customerId) {
+    const c = this.customers.get(customerId);
+    if (!c || c.workspaceId !== workspaceId) return false;
+    this.customersByToken.delete(c.magicToken);
+    this.customers.delete(customerId);
+    for (const [id, n] of this.customerNotes.entries()) {
+      if (n.workspaceId === workspaceId && n.customerId === customerId) this.customerNotes.delete(id);
+    }
+    for (const [id, s] of this.submissions.entries()) {
+      if (s.workspaceId === workspaceId && s.customerId === customerId) this.submissions.delete(id);
+    }
+    for (const [id, i] of this.instruments.entries()) {
+      if (i.workspaceId === workspaceId && i.customerId === customerId) this.instruments.delete(id);
+    }
+    for (const [id, a] of this.customerAssets.entries()) {
+      if (a.workspaceId === workspaceId && a.customerId === customerId) this.customerAssets.delete(id);
+    }
+    for (const [id, r] of this.referenceCalls.entries()) {
+      if (r.workspaceId === workspaceId && r.customerId === customerId) this.referenceCalls.delete(id);
+    }
+    for (const other of this.customers.values()) {
+      if (other.workspaceId === workspaceId && other.referredByCustomerId === customerId) {
+        other.referredByCustomerId = null;
+      }
+    }
+    return true;
+  }
+
+  async deductCustomerPointsAtomic(workspaceId, customerId, points) {
+    const c = this.customers.get(customerId);
+    if (!c || c.workspaceId !== workspaceId) return null;
+    if (Number(c.pointsBalance || 0) < Number(points)) return null;
+    c.pointsBalance = Number(c.pointsBalance || 0) - Number(points);
+    c.updatedAt = nowIso();
+    return { ...c, tags: [...(c.tags || [])] };
+  }
+
+  async claimReferralRewardAtomic(workspaceId, referredCustomerId) {
+    const c = this.customers.get(referredCustomerId);
+    if (!c || c.workspaceId !== workspaceId) return null;
+    if (!c.referredByCustomerId || c.referralRewardedAt) return null;
+    c.referralRewardedAt = nowIso();
+    c.updatedAt = c.referralRewardedAt;
     return { ...c, tags: [...(c.tags || [])] };
   }
 
@@ -767,7 +975,8 @@ class MemoryStore {
       redemptionHistory: Array.isArray(data.redemptionHistory) ? data.redemptionHistory : [],
       issuedAt: ts,
       redeemedAt: null,
-      expiresAt: data.expiresAt || null
+      expiresAt: data.expiresAt || null,
+      expiryReminderSentAt: null
     };
     this.instruments.set(inst.id, inst);
     return { ...inst, redemptionHistory: [...inst.redemptionHistory] };
@@ -788,7 +997,8 @@ class MemoryStore {
           ...i,
           redemptionHistory: [...(i.redemptionHistory || [])],
           customerName: cust?.contactName || 'Customer',
-          customerCompany: cust?.companyName || ''
+          customerCompany: cust?.companyName || '',
+          customerMemberCode: cust?.memberCode || ''
         };
       });
   }
@@ -819,6 +1029,15 @@ class MemoryStore {
     return { ...inst, redemptionHistory: [...(inst.redemptionHistory || [])] };
   }
 
+  async undoInstrumentRedemptionAtomic(workspaceId, instrumentId, expectedRemainingCents, patch) {
+    const inst = this.instruments.get(instrumentId);
+    if (!inst || inst.workspaceId !== workspaceId) return null;
+    if (inst.remainingCents !== expectedRemainingCents) return null;
+    if (inst.status !== 'redeemed' && inst.status !== 'partially_redeemed') return null;
+    Object.assign(inst, patch);
+    return { ...inst, redemptionHistory: [...(inst.redemptionHistory || [])] };
+  }
+
   async createCustomerAsset(data) {
     const asset = {
       id: createId('ast'),
@@ -826,6 +1045,7 @@ class MemoryStore {
       customerId: data.customerId,
       submissionId: data.submissionId || null,
       assetCategory: data.assetCategory || 'freeform',
+      status: data.status || 'approved',
       title: data.title,
       caption: data.caption || '',
       fileName: data.fileName || '',
@@ -840,13 +1060,20 @@ class MemoryStore {
     return { ...asset, tags: [...asset.tags] };
   }
 
-  async listCustomerAssets(workspaceId, { customerId = null, category = null } = {}) {
+  async getCustomerAsset(workspaceId, assetId) {
+    const a = this.customerAssets.get(assetId);
+    if (!a || a.workspaceId !== workspaceId) return null;
+    return { ...a, tags: [...(a.tags || [])] };
+  }
+
+  async listCustomerAssets(workspaceId, { customerId = null, category = null, includePending = false } = {}) {
     return Array.from(this.customerAssets.values())
       .filter(
         (a) =>
           a.workspaceId === workspaceId &&
           (!customerId || a.customerId === customerId) &&
-          (!category || a.assetCategory === category)
+          (!category || a.assetCategory === category) &&
+          (includePending || (a.status !== 'rejected' && a.status !== 'hidden'))
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((a) => {
@@ -858,6 +1085,35 @@ class MemoryStore {
           customerCompany: cust?.companyName || ''
         };
       });
+  }
+
+  async deleteCustomerAsset(workspaceId, assetId) {
+    const a = this.customerAssets.get(assetId);
+    if (!a || a.workspaceId !== workspaceId) return false;
+    this.customerAssets.delete(assetId);
+    return true;
+  }
+
+  async deleteCustomerAssetsBySubmission(workspaceId, submissionId) {
+    let removed = 0;
+    for (const [id, a] of this.customerAssets.entries()) {
+      if (a.workspaceId === workspaceId && a.submissionId === submissionId) {
+        this.customerAssets.delete(id);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
+  async updateCustomerAssetsStatusBySubmission(workspaceId, submissionId, status) {
+    let updated = 0;
+    for (const a of this.customerAssets.values()) {
+      if (a.workspaceId === workspaceId && a.submissionId === submissionId) {
+        a.status = status;
+        updated += 1;
+      }
+    }
+    return updated;
   }
 
   async createAlert(data) {
@@ -880,7 +1136,7 @@ class MemoryStore {
     return Array.from(this.alerts.values())
       .filter((a) => a.workspaceId === workspaceId && (!unreadOnly || !a.acknowledged))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 100)
+      .slice(0, 200)
       .map((a) => ({ ...a }));
   }
 
@@ -904,7 +1160,10 @@ class MemoryStore {
 
   async createProofAsset(data) {
     for (const existing of this.proofAssets.values()) {
-      if (data.submissionId && existing.submissionId === data.submissionId) return { ...existing };
+      if (data.submissionId && existing.submissionId === data.submissionId) {
+        if (data.imageUrl && !existing.imageUrl) existing.imageUrl = data.imageUrl;
+        return { ...existing };
+      }
     }
     const asset = {
       id: createId('prf'),
@@ -917,12 +1176,20 @@ class MemoryStore {
       headline: data.headline,
       quote: data.quote,
       metricsHighlight: data.metricsHighlight || '',
+      imageUrl: data.imageUrl || '',
       ftcDisclosed: Boolean(data.ftcDisclosed),
       published: data.published !== undefined ? Boolean(data.published) : true,
       createdAt: nowIso()
     };
     this.proofAssets.set(asset.id, asset);
     return { ...asset };
+  }
+
+  async updateProofAsset(workspaceId, proofId, patch) {
+    const p = this.proofAssets.get(proofId);
+    if (!p || p.workspaceId !== workspaceId) return null;
+    Object.assign(p, patch);
+    return { ...p };
   }
 
   async listProofAssets(workspaceId, { publishedOnly = false } = {}) {
@@ -933,11 +1200,19 @@ class MemoryStore {
   }
 
   async createReferenceCall(data) {
+    if (data.submissionId) {
+      for (const existing of this.referenceCalls.values()) {
+        if (existing.workspaceId === data.workspaceId && existing.submissionId === data.submissionId) {
+          return { ...existing };
+        }
+      }
+    }
     const ts = nowIso();
     const call = {
       id: createId('ref'),
       workspaceId: data.workspaceId,
       customerId: data.customerId,
+      submissionId: data.submissionId || null,
       prospectCompany: data.prospectCompany,
       influencedArrCents: Number(data.influencedArrCents || 0),
       notes: data.notes || '',
@@ -982,7 +1257,7 @@ class MemoryStore {
     return { ...rec };
   }
 
-  async listRoutingDeliveries(workspaceId, limit = 40) {
+  async listRoutingDeliveries(workspaceId, limit = 100) {
     return Array.from(this.routingDeliveries.values())
       .filter((d) => d.workspaceId === workspaceId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -993,6 +1268,12 @@ class MemoryStore {
   async recordStripeEventIfNew(eventId, eventType) {
     if (this.stripeEvents.has(eventId)) return false;
     this.stripeEvents.set(eventId, { eventId, eventType, processedAt: nowIso() });
+    return true;
+  }
+
+  async recordShopifyEventIfNew(webhookId, workspaceId, topic) {
+    if (this.shopifyEvents.has(webhookId)) return false;
+    this.shopifyEvents.set(webhookId, { webhookId, workspaceId, topic, processedAt: nowIso() });
     return true;
   }
 }
@@ -1022,7 +1303,10 @@ class PostgresStore {
 
   async createWorkspaceWithOwner({ workspaceName, businessType = 'brick_and_mortar', name, email, roleTitle, passwordHash }) {
     const normalizedEmail = email.trim().toLowerCase();
-    const validType = ['brick_and_mortar', 'smb_services', 'saas'].includes(businessType) ? businessType : 'brick_and_mortar';
+    const validType = ['brick_and_mortar', 'ecommerce_dtc', 'smb_services', 'saas'].includes(businessType)
+      ? businessType
+      : 'brick_and_mortar';
+    const voice = getVerticalVoice(validType);
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -1030,12 +1314,40 @@ class PostgresStore {
       const userId = createId('usr');
       const slug = createSlug(workspaceName);
       const whSecret = `vd_whsec_${crypto.randomBytes(16).toString('hex')}`;
+      const verifyTok = createDomainVerifyToken();
+      const expiryDays = getDefaultExpiryDays(validType);
+      const freeformCents = validType === 'saas' ? 5000 : validType === 'smb_services' ? 2500 : 1000;
+      const freeformRail =
+        validType === 'ecommerce_dtc'
+          ? 'shopify_discount'
+          : validType === 'saas' || validType === 'smb_services'
+            ? 'credit_note'
+            : 'store_voucher';
+      const refWelcomeCents = validType === 'saas' ? 25000 : validType === 'smb_services' ? 7500 : validType === 'ecommerce_dtc' ? 1500 : 1000;
+      const refReferrerCents = validType === 'saas' ? 25000 : validType === 'smb_services' ? 10000 : validType === 'ecommerce_dtc' ? 1500 : 1500;
 
       const wsRes = await client.query(
-        `INSERT INTO workspaces (id, name, slug, business_type, plan, billing_cycle, subscription_status, usage_webhook_secret, alert_email)
-         VALUES ($1, $2, $3, $4, 'free', 'monthly', 'active', $5, $6)
+        `INSERT INTO workspaces
+         (id, name, slug, business_type, points_label, voucher_expiry_days, freeform_reward_cents, freeform_reward_rail,
+          custom_domain_verify_token, referral_welcome_cents, referral_referrer_cents,
+          plan, billing_cycle, subscription_status, usage_webhook_secret, alert_email)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'free','monthly','active',$12,$13)
          RETURNING *`,
-        [wsId, workspaceName, slug, validType, whSecret, normalizedEmail]
+        [
+          wsId,
+          workspaceName,
+          slug,
+          validType,
+          voice.defaultPointsLabel || 'Points',
+          expiryDays,
+          freeformCents,
+          freeformRail,
+          verifyTok,
+          refWelcomeCents,
+          refReferrerCents,
+          whSecret,
+          normalizedEmail
+        ]
       );
 
       const userRes = await client.query(
@@ -1127,6 +1439,61 @@ class PostgresStore {
     return mapUser(res.rows[0]);
   }
 
+  async listUsersByWorkspace(workspaceId) {
+    const res = await this.pool.query('SELECT * FROM users WHERE workspace_id = $1 ORDER BY created_at ASC', [workspaceId]);
+    return res.rows.map(mapUser);
+  }
+
+  async createTeamUser({ workspaceId, email, name, roleTitle, workspaceRole = 'staff', passwordHash }) {
+    try {
+      const res = await this.pool.query(
+        `INSERT INTO users (id, workspace_id, email, name, role_title, workspace_role, password_hash, token_version)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,1) RETURNING *`,
+        [createId('usr'), workspaceId, email.trim().toLowerCase(), name, roleTitle || workspaceRole, workspaceRole, passwordHash]
+      );
+      return mapUser(res.rows[0]);
+    } catch (err) {
+      if (err.code === '23505') {
+        const dup = new Error('An account with this email already exists.');
+        dup.status = 409;
+        dup.code = 'EMAIL_EXISTS';
+        throw dup;
+      }
+      throw err;
+    }
+  }
+
+  async updateUser(workspaceId, userId, patch) {
+    const mapping = {
+      name: 'name',
+      roleTitle: 'role_title',
+      workspaceRole: 'workspace_role',
+      passwordHash: 'password_hash',
+      tokenVersion: 'token_version'
+    };
+    const fields = [];
+    const values = [];
+    let i = 1;
+    for (const [k, col] of Object.entries(mapping)) {
+      if (patch[k] !== undefined) {
+        fields.push(`${col} = $${i++}`);
+        values.push(patch[k]);
+      }
+    }
+    if (!fields.length) return this.findUserById(userId);
+    values.push(userId, workspaceId);
+    const res = await this.pool.query(
+      `UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${i++} AND workspace_id = $${i} RETURNING *`,
+      values
+    );
+    return mapUser(res.rows[0]);
+  }
+
+  async deleteUser(workspaceId, userId) {
+    const res = await this.pool.query('DELETE FROM users WHERE id = $1 AND workspace_id = $2', [userId, workspaceId]);
+    return res.rowCount > 0;
+  }
+
   async incrementTokenVersion(userId) {
     const res = await this.pool.query(
       'UPDATE users SET token_version = token_version + 1, updated_at = NOW() WHERE id = $1 RETURNING token_version',
@@ -1164,6 +1531,13 @@ class PostgresStore {
     return mapWorkspace(res.rows[0]);
   }
 
+  async findWorkspaceByShopifyDomain(shopDomain) {
+    const clean = String(shopDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!clean) return null;
+    const res = await this.pool.query('SELECT * FROM workspaces WHERE LOWER(shopify_store_domain) = $1 LIMIT 1', [clean]);
+    return mapWorkspace(res.rows[0]);
+  }
+
   async findWorkspaceByStripeCustomerId(customerId) {
     const res = await this.pool.query('SELECT * FROM workspaces WHERE stripe_customer_id = $1 LIMIT 1', [customerId]);
     return mapWorkspace(res.rows[0]);
@@ -1174,14 +1548,20 @@ class PostgresStore {
       name: 'name',
       slug: 'slug',
       businessType: 'business_type',
+      clubTitle: 'club_title',
       brandColor: 'brand_color',
       logoUrl: 'logo_url',
       whiteLabelEnabled: 'white_label_enabled',
       customDomain: 'custom_domain',
       customDomainVerified: 'custom_domain_verified',
+      customDomainVerifyToken: 'custom_domain_verify_token',
       pointsLabel: 'points_label',
       pointsPerDollar: 'points_per_dollar',
       defaultDiscountPct: 'default_discount_pct',
+      voucherExpiryDays: 'voucher_expiry_days',
+      freeformEnabled: 'freeform_enabled',
+      freeformRewardCents: 'freeform_reward_cents',
+      freeformRewardRail: 'freeform_reward_rail',
       plan: 'plan',
       billingCycle: 'billing_cycle',
       subscriptionStatus: 'subscription_status',
@@ -1190,6 +1570,7 @@ class PostgresStore {
       defaultAnnualCapPct: 'default_annual_cap_pct',
       shopifyStoreDomain: 'shopify_store_domain',
       shopifyAdminToken: 'shopify_admin_token',
+      shopifyWebhookSecret: 'shopify_webhook_secret',
       slackSalesWebhook: 'slack_sales_webhook',
       slackProductWebhook: 'slack_product_webhook',
       usageCreditWebhook: 'usage_credit_webhook',
@@ -1197,7 +1578,13 @@ class PostgresStore {
       aparWebhookUrl: 'apar_webhook_url',
       usageWebhookSecret: 'usage_webhook_secret',
       alertExposureThresholdCents: 'alert_exposure_threshold_cents',
-      alertEmail: 'alert_email'
+      alertEmail: 'alert_email',
+      lastExposureAlertAt: 'last_exposure_alert_at',
+      exposureAlertsMutedUntil: 'exposure_alerts_muted_until',
+      referralWelcomeCents: 'referral_welcome_cents',
+      referralReferrerCents: 'referral_referrer_cents',
+      referralReferrerPoints: 'referral_referrer_points',
+      referralAutoReward: 'referral_auto_reward'
     };
     const fields = [];
     const values = [];
@@ -1207,6 +1594,10 @@ class PostgresStore {
         fields.push(`${col} = $${i++}`);
         values.push(patch[k]);
       }
+    }
+    if (patch.tierThresholds !== undefined) {
+      fields.push(`tier_thresholds = $${i++}::jsonb`);
+      values.push(JSON.stringify(normalizeTierThresholds(patch.tierThresholds)));
     }
     if (!fields.length) return this.getWorkspace(workspaceId);
     values.push(workspaceId);
@@ -1343,6 +1734,14 @@ class PostgresStore {
     return mapCustomer(res.rows[0]);
   }
 
+  async findCustomerByMemberCode(workspaceId, memberCode) {
+    const res = await this.pool.query(
+      'SELECT * FROM customer_accounts WHERE workspace_id = $1 AND UPPER(member_code) = UPPER($2) LIMIT 1',
+      [workspaceId, String(memberCode || '').trim()]
+    );
+    return mapCustomer(res.rows[0]);
+  }
+
   async findWorkspaceOwner(workspaceId) {
     const res = await this.pool.query(
       "SELECT * FROM users WHERE workspace_id = $1 AND workspace_role = 'owner' LIMIT 1",
@@ -1354,38 +1753,52 @@ class PostgresStore {
   async createCustomer(data) {
     const acvCents = Number(data.acvCents || 120000);
     const annualCapCents = Number(data.annualCapCents ?? Math.round(acvCents * 0.2));
-    const res = await this.pool.query(
-      `INSERT INTO customer_accounts
-       (id, workspace_id, member_code, company_name, contact_name, contact_email, phone, tier, tags, crm_external_id,
-        stripe_customer_id, acv_cents, renewal_date, renewal_target_cents, annual_cap_cents, credits_earned_cents,
-        points_balance, lifetime_points, reference_eligible, reference_cooldown_days, magic_token)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
-       RETURNING *`,
-      [
-        createId('cust'),
-        data.workspaceId,
-        data.memberCode || createMemberCode(),
-        data.companyName,
-        data.contactName,
-        data.contactEmail.trim().toLowerCase(),
-        data.phone || '',
-        data.tier || 'Regular',
-        JSON.stringify(Array.isArray(data.tags) ? data.tags : []),
-        data.crmExternalId || '',
-        data.stripeCustomerId || '',
-        acvCents,
-        data.renewalDate || futureDateStr(60),
-        Number(data.renewalTargetCents ?? 10000),
-        annualCapCents,
-        Number(data.creditsEarnedCents || 0),
-        Number(data.pointsBalance || 0),
-        Number(data.lifetimePoints || data.pointsBalance || 0),
-        data.referenceEligible !== undefined ? Boolean(data.referenceEligible) : true,
-        Number(data.referenceCooldownDays ?? 90),
-        createMagicToken()
-      ]
-    );
-    return mapCustomer(res.rows[0]);
+    try {
+      const res = await this.pool.query(
+        `INSERT INTO customer_accounts
+         (id, workspace_id, member_code, company_name, contact_name, contact_email, phone, tier, tags, crm_external_id,
+          stripe_customer_id, acv_cents, renewal_date, renewal_target_cents, annual_cap_cents, credits_earned_cents,
+          points_balance, lifetime_points, reference_eligible, reference_cooldown_days, referred_by_customer_id,
+          referral_rewarded_at, last_invited_at, magic_token)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+         RETURNING *`,
+        [
+          createId('cust'),
+          data.workspaceId,
+          String(data.memberCode || createMemberCode()).trim().toUpperCase(),
+          data.companyName,
+          data.contactName,
+          data.contactEmail.trim().toLowerCase(),
+          data.phone || '',
+          data.tier || 'Regular',
+          JSON.stringify(Array.isArray(data.tags) ? data.tags : []),
+          data.crmExternalId || '',
+          data.stripeCustomerId || '',
+          acvCents,
+          data.renewalDate || futureDateStr(60),
+          Number(data.renewalTargetCents ?? 10000),
+          annualCapCents,
+          Number(data.creditsEarnedCents || 0),
+          Number(data.pointsBalance || 0),
+          Number(data.lifetimePoints || data.pointsBalance || 0),
+          data.referenceEligible !== undefined ? Boolean(data.referenceEligible) : true,
+          Number(data.referenceCooldownDays ?? 90),
+          data.referredByCustomerId || null,
+          data.referralRewardedAt || null,
+          data.lastInvitedAt || null,
+          createMagicToken()
+        ]
+      );
+      return mapCustomer(res.rows[0]);
+    } catch (err) {
+      if (err.code === '23505') {
+        const dup = new Error('A member with this email already exists in your club.');
+        dup.status = 409;
+        dup.code = 'CUSTOMER_EMAIL_EXISTS';
+        throw dup;
+      }
+      throw err;
+    }
   }
 
   async updateCustomer(workspaceId, customerId, patch) {
@@ -1407,6 +1820,9 @@ class PostgresStore {
       referenceEligible: 'reference_eligible',
       referenceCooldownDays: 'reference_cooldown_days',
       lastReferenceAt: 'last_reference_at',
+      referredByCustomerId: 'referred_by_customer_id',
+      referralRewardedAt: 'referral_rewarded_at',
+      lastInvitedAt: 'last_invited_at',
       magicToken: 'magic_token'
     };
     const fields = [];
@@ -1415,7 +1831,7 @@ class PostgresStore {
     for (const [k, col] of Object.entries(mapping)) {
       if (patch[k] !== undefined) {
         fields.push(`${col} = $${i++}`);
-        values.push(patch[k]);
+        values.push(k === 'contactEmail' ? String(patch[k]).trim().toLowerCase() : patch[k]);
       }
     }
     if (patch.tags !== undefined) {
@@ -1424,9 +1840,46 @@ class PostgresStore {
     }
     if (!fields.length) return this.getCustomer(workspaceId, customerId);
     values.push(customerId, workspaceId);
+    try {
+      const res = await this.pool.query(
+        `UPDATE customer_accounts SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${i++} AND workspace_id = $${i} RETURNING *`,
+        values
+      );
+      return mapCustomer(res.rows[0]);
+    } catch (err) {
+      if (err.code === '23505') {
+        const dup = new Error('Another club member already uses that email.');
+        dup.status = 409;
+        dup.code = 'CUSTOMER_EMAIL_EXISTS';
+        throw dup;
+      }
+      throw err;
+    }
+  }
+
+  async deleteCustomer(workspaceId, customerId) {
+    const res = await this.pool.query('DELETE FROM customer_accounts WHERE id = $1 AND workspace_id = $2', [customerId, workspaceId]);
+    return res.rowCount > 0;
+  }
+
+  async deductCustomerPointsAtomic(workspaceId, customerId, points) {
     const res = await this.pool.query(
-      `UPDATE customer_accounts SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${i++} AND workspace_id = $${i} RETURNING *`,
-      values
+      `UPDATE customer_accounts
+       SET points_balance = points_balance - $1, updated_at = NOW()
+       WHERE id = $2 AND workspace_id = $3 AND points_balance >= $1
+       RETURNING *`,
+      [Number(points), customerId, workspaceId]
+    );
+    return mapCustomer(res.rows[0]);
+  }
+
+  async claimReferralRewardAtomic(workspaceId, referredCustomerId) {
+    const res = await this.pool.query(
+      `UPDATE customer_accounts
+       SET referral_rewarded_at = NOW(), updated_at = NOW()
+       WHERE id = $1 AND workspace_id = $2 AND referred_by_customer_id IS NOT NULL AND referral_rewarded_at IS NULL
+       RETURNING *`,
+      [referredCustomerId, workspaceId]
     );
     return mapCustomer(res.rows[0]);
   }
@@ -1521,6 +1974,8 @@ class PostgresStore {
   async updateSubmission(workspaceId, submissionId, patch) {
     const mapping = {
       status: 'status',
+      rewardAmountCents: 'reward_amount_cents',
+      rewardLabel: 'reward_label',
       pointsAwarded: 'points_awarded',
       payoutIdempotencyKey: 'payout_idempotency_key',
       payoutStatus: 'payout_status',
@@ -1538,6 +1993,10 @@ class PostgresStore {
         fields.push(`${col} = $${i++}`);
         values.push(patch[k]);
       }
+    }
+    if (patch.payload !== undefined) {
+      fields.push(`payload = $${i++}::jsonb`);
+      values.push(JSON.stringify(patch.payload));
     }
     if (!fields.length) return this.getSubmission(workspaceId, submissionId);
     values.push(submissionId, workspaceId);
@@ -1604,7 +2063,7 @@ class PostgresStore {
 
   async listInstruments(workspaceId, { customerId = null, type = null } = {}) {
     const res = await this.pool.query(
-      `SELECT i.*, c.contact_name AS customer_name, c.company_name AS customer_company
+      `SELECT i.*, c.contact_name AS customer_name, c.company_name AS customer_company, c.member_code AS customer_member_code
        FROM reward_instruments i
        JOIN customer_accounts c ON c.id = i.customer_id
        WHERE i.workspace_id = $1
@@ -1616,7 +2075,8 @@ class PostgresStore {
     return res.rows.map((r) => ({
       ...mapInstrument(r),
       customerName: r.customer_name,
-      customerCompany: r.customer_company
+      customerCompany: r.customer_company,
+      customerMemberCode: r.customer_member_code || ''
     }));
   }
 
@@ -1637,7 +2097,8 @@ class PostgresStore {
       invoiceRef: 'invoice_ref',
       orderRef: 'order_ref',
       memo: 'memo',
-      redeemedAt: 'redeemed_at'
+      redeemedAt: 'redeemed_at',
+      expiryReminderSentAt: 'expiry_reminder_sent_at'
     };
     const fields = [];
     const values = [];
@@ -1688,11 +2149,30 @@ class PostgresStore {
     return mapInstrument(res.rows[0]);
   }
 
+  async undoInstrumentRedemptionAtomic(workspaceId, instrumentId, expectedRemainingCents, patch) {
+    const res = await this.pool.query(
+      `UPDATE reward_instruments
+       SET remaining_cents = $1, status = $2, redeemed_at = $3, redemption_history = $4::jsonb
+       WHERE id = $5 AND workspace_id = $6 AND remaining_cents = $7 AND status IN ('redeemed', 'partially_redeemed')
+       RETURNING *`,
+      [
+        patch.remainingCents,
+        patch.status,
+        patch.redeemedAt || null,
+        JSON.stringify(patch.redemptionHistory || []),
+        instrumentId,
+        workspaceId,
+        expectedRemainingCents
+      ]
+    );
+    return mapInstrument(res.rows[0]);
+  }
+
   async createCustomerAsset(data) {
     const res = await this.pool.query(
       `INSERT INTO customer_assets
-       (id, workspace_id, customer_id, submission_id, asset_category, title, caption, file_name, mime_type, data_url, external_url, usage_rights_granted, tags)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
+       (id, workspace_id, customer_id, submission_id, asset_category, status, title, caption, file_name, mime_type, data_url, external_url, usage_rights_granted, tags)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb)
        RETURNING *`,
       [
         createId('ast'),
@@ -1700,6 +2180,7 @@ class PostgresStore {
         data.customerId,
         data.submissionId || null,
         data.assetCategory || 'freeform',
+        data.status || 'approved',
         data.title,
         data.caption || '',
         data.fileName || '',
@@ -1713,7 +2194,12 @@ class PostgresStore {
     return mapCustomerAsset(res.rows[0]);
   }
 
-  async listCustomerAssets(workspaceId, { customerId = null, category = null } = {}) {
+  async getCustomerAsset(workspaceId, assetId) {
+    const res = await this.pool.query('SELECT * FROM customer_assets WHERE id = $1 AND workspace_id = $2 LIMIT 1', [assetId, workspaceId]);
+    return mapCustomerAsset(res.rows[0]);
+  }
+
+  async listCustomerAssets(workspaceId, { customerId = null, category = null, includePending = false } = {}) {
     const res = await this.pool.query(
       `SELECT a.*, c.contact_name AS customer_name, c.company_name AS customer_company
        FROM customer_assets a
@@ -1721,14 +2207,37 @@ class PostgresStore {
        WHERE a.workspace_id = $1
          AND ($2::text IS NULL OR a.customer_id = $2)
          AND ($3::text IS NULL OR a.asset_category = $3)
+         AND ($4::boolean = TRUE OR a.status NOT IN ('rejected', 'hidden'))
        ORDER BY a.created_at DESC`,
-      [workspaceId, customerId, category]
+      [workspaceId, customerId, category, Boolean(includePending)]
     );
     return res.rows.map((r) => ({
       ...mapCustomerAsset(r),
       customerName: r.customer_name,
       customerCompany: r.customer_company
     }));
+  }
+
+  async deleteCustomerAsset(workspaceId, assetId) {
+    const res = await this.pool.query('DELETE FROM customer_assets WHERE id = $1 AND workspace_id = $2', [assetId, workspaceId]);
+    return res.rowCount > 0;
+  }
+
+  async deleteCustomerAssetsBySubmission(workspaceId, submissionId) {
+    const res = await this.pool.query('DELETE FROM customer_assets WHERE workspace_id = $1 AND submission_id = $2', [
+      workspaceId,
+      submissionId
+    ]);
+    return res.rowCount || 0;
+  }
+
+  async updateCustomerAssetsStatusBySubmission(workspaceId, submissionId, status) {
+    const res = await this.pool.query('UPDATE customer_assets SET status = $1 WHERE workspace_id = $2 AND submission_id = $3', [
+      status,
+      workspaceId,
+      submissionId
+    ]);
+    return res.rowCount || 0;
   }
 
   async createAlert(data) {
@@ -1751,7 +2260,7 @@ class PostgresStore {
 
   async listAlerts(workspaceId, { unreadOnly = false } = {}) {
     const res = await this.pool.query(
-      `SELECT * FROM merchant_alerts WHERE workspace_id = $1 ${unreadOnly ? 'AND acknowledged = FALSE' : ''} ORDER BY created_at DESC LIMIT 100`,
+      `SELECT * FROM merchant_alerts WHERE workspace_id = $1 ${unreadOnly ? 'AND acknowledged = FALSE' : ''} ORDER BY created_at DESC LIMIT 200`,
       [workspaceId]
     );
     return res.rows.map(mapAlert);
@@ -1777,9 +2286,9 @@ class PostgresStore {
     const res = await this.pool.query(
       `INSERT INTO proof_assets
        (id, workspace_id, submission_id, customer_company, author_name, author_title, asset_type,
-        headline, quote, metrics_highlight, ftc_disclosed, published)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-       ON CONFLICT (submission_id) DO UPDATE SET published = EXCLUDED.published
+        headline, quote, metrics_highlight, image_url, ftc_disclosed, published)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       ON CONFLICT (submission_id) DO UPDATE SET published = EXCLUDED.published, image_url = COALESCE(NULLIF(EXCLUDED.image_url, ''), proof_assets.image_url)
        RETURNING *`,
       [
         createId('prf'),
@@ -1792,9 +2301,31 @@ class PostgresStore {
         data.headline,
         data.quote,
         data.metricsHighlight || '',
+        data.imageUrl || '',
         Boolean(data.ftcDisclosed),
         data.published !== undefined ? Boolean(data.published) : true
       ]
+    );
+    return mapProofAsset(res.rows[0]);
+  }
+
+  async updateProofAsset(workspaceId, proofId, patch) {
+    const fields = [];
+    const values = [];
+    let i = 1;
+    if (patch.published !== undefined) {
+      fields.push(`published = $${i++}`);
+      values.push(Boolean(patch.published));
+    }
+    if (patch.imageUrl !== undefined) {
+      fields.push(`image_url = $${i++}`);
+      values.push(patch.imageUrl);
+    }
+    if (!fields.length) return null;
+    values.push(proofId, workspaceId);
+    const res = await this.pool.query(
+      `UPDATE proof_assets SET ${fields.join(', ')} WHERE id = $${i++} AND workspace_id = $${i} RETURNING *`,
+      values
     );
     return mapProofAsset(res.rows[0]);
   }
@@ -1812,11 +2343,30 @@ class PostgresStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      if (data.submissionId) {
+        const existing = await client.query(
+          'SELECT * FROM reference_calls WHERE workspace_id = $1 AND submission_id = $2 LIMIT 1',
+          [data.workspaceId, data.submissionId]
+        );
+        if (existing.rows[0]) {
+          await client.query('COMMIT');
+          return mapReferenceCall(existing.rows[0]);
+        }
+      }
       const res = await client.query(
-        `INSERT INTO reference_calls (id, workspace_id, customer_id, prospect_company, influenced_arr_cents, notes, completed_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)
+        `INSERT INTO reference_calls (id, workspace_id, customer_id, submission_id, prospect_company, influenced_arr_cents, notes, completed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
          RETURNING *`,
-        [createId('ref'), data.workspaceId, data.customerId, data.prospectCompany, Number(data.influencedArrCents || 0), data.notes || '', completedAt]
+        [
+          createId('ref'),
+          data.workspaceId,
+          data.customerId,
+          data.submissionId || null,
+          data.prospectCompany,
+          Number(data.influencedArrCents || 0),
+          data.notes || '',
+          completedAt
+        ]
       );
       await client.query(
         'UPDATE customer_accounts SET last_reference_at = $1, updated_at = NOW() WHERE id = $2 AND workspace_id = $3',
@@ -1866,7 +2416,7 @@ class PostgresStore {
     return mapRoutingDelivery(res.rows[0]);
   }
 
-  async listRoutingDeliveries(workspaceId, limit = 40) {
+  async listRoutingDeliveries(workspaceId, limit = 100) {
     const res = await this.pool.query(
       'SELECT * FROM routing_deliveries WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT $2',
       [workspaceId, limit]
@@ -1878,6 +2428,14 @@ class PostgresStore {
     const res = await this.pool.query(
       'INSERT INTO stripe_events (event_id, event_type) VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING RETURNING event_id',
       [eventId, eventType]
+    );
+    return res.rowCount > 0;
+  }
+
+  async recordShopifyEventIfNew(webhookId, workspaceId, topic) {
+    const res = await this.pool.query(
+      'INSERT INTO shopify_events (webhook_id, workspace_id, topic) VALUES ($1, $2, $3) ON CONFLICT (webhook_id) DO NOTHING RETURNING webhook_id',
+      [webhookId, workspaceId, topic]
     );
     return res.rowCount > 0;
   }

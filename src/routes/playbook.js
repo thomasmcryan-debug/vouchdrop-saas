@@ -3,15 +3,17 @@ import { getPlan, sanitizeWorkspace } from '../data/plans.js';
 import { BOUNTY_TYPES, REWARD_RAILS } from '../data/templates.js';
 import { validateFtcReviewBounty } from '../services/compliance.js';
 import { generatePlaybookFromSignals, safeFetchWebsiteText } from '../services/playbookEngine.js';
+import { requireRole } from '../middleware/auth.js';
 
 const VALID_TYPES = new Set(BOUNTY_TYPES.map((t) => t.id));
 const VALID_RAILS = new Set(REWARD_RAILS.map((r) => r.id));
 const VALID_ROUTING = new Set(['none', 'proof_wall', 'sales_csm_alert', 'product_feedback']);
+const DEFAULT_POINTS_LABELS = new Set(['Points', 'Club Stamps', 'Insider Points', 'VIP Points', 'Client Credits', 'Partner Credits']);
 
 export function createPlaybookRouter({ store, requireAuth, fetchImpl, lookupFn }) {
   const router = express.Router();
 
-  router.post('/recommend', requireAuth, async (req, res, next) => {
+  router.post('/recommend', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const websiteUrl = String(req.body?.websiteUrl || '').trim();
@@ -58,8 +60,8 @@ export function createPlaybookRouter({ store, requireAuth, fetchImpl, lookupFn }
     }
   });
 
-  // Validate ALL incoming tasks against FTC/Google-Yelp guardrails & enums BEFORE mutating existing menu
-  router.post('/apply', requireAuth, async (req, res, next) => {
+  // Validate ALL incoming tasks against FTC/Platform TOS guardrails & enums BEFORE mutating existing menu
+  router.post('/apply', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const plan = getPlan(workspace.plan);
@@ -87,7 +89,7 @@ export function createPlaybookRouter({ store, requireAuth, fetchImpl, lookupFn }
         const rawCd = Number(t?.cooldownDays ?? 30);
         const cooldownDays = Number.isFinite(rawCd) ? Math.max(0, Math.min(730, Math.round(rawCd))) : 30;
 
-        validateFtcReviewBounty({ bountyType, title, description, instructions, rewardAmountCents });
+        validateFtcReviewBounty({ bountyType, title, description, instructions, rewardAmountCents, discountPct, pointsValue });
 
         validatedTasks.push({
           bountyType,
@@ -125,12 +127,21 @@ export function createPlaybookRouter({ store, requireAuth, fetchImpl, lookupFn }
 
       const pricingSummary = req.body?.pricingSummary || {};
       const wsPatch = {};
-      if (pricingSummary.pointsLabel) wsPatch.pointsLabel = String(pricingSummary.pointsLabel).trim().slice(0, 32);
+      // Preserve merchant's custom points label unless explicitly overridden or still a generic default
+      if (
+        pricingSummary.pointsLabel &&
+        (req.body?.overridePointsLabel === true || !workspace.pointsLabel || DEFAULT_POINTS_LABELS.has(workspace.pointsLabel))
+      ) {
+        wsPatch.pointsLabel = String(pricingSummary.pointsLabel).trim().slice(0, 32);
+      }
       if (Number.isFinite(Number(pricingSummary.pointsPerDollar)) && Number(pricingSummary.pointsPerDollar) > 0) {
         wsPatch.pointsPerDollar = Math.max(1, Math.min(1000, Math.round(Number(pricingSummary.pointsPerDollar))));
       }
       if (Number.isFinite(Number(pricingSummary.recommendedDiscountPct)) && Number(pricingSummary.recommendedDiscountPct) > 0) {
         wsPatch.defaultDiscountPct = Math.max(1, Math.min(50, Math.round(Number(pricingSummary.recommendedDiscountPct))));
+      }
+      if (Number.isFinite(Number(pricingSummary.recommendedExpiryDays)) && Number(pricingSummary.recommendedExpiryDays) >= 14) {
+        wsPatch.voucherExpiryDays = Math.max(14, Math.min(730, Math.round(Number(pricingSummary.recommendedExpiryDays))));
       }
       if (Number.isFinite(Number(pricingSummary.suggestedExposureAlertDollars)) && Number(pricingSummary.suggestedExposureAlertDollars) > 0) {
         wsPatch.alertExposureThresholdCents = Math.max(5000, Math.round(Number(pricingSummary.suggestedExposureAlertDollars) * 100));

@@ -43,3 +43,17 @@ export function createAuthMiddleware(config, store) {
     }
   };
 }
+
+export function requireRole(...allowedRoles) {
+  const allowed = new Set(allowedRoles);
+  return function roleGuard(req, res, next) {
+    const role = req.auth?.user?.workspaceRole || '';
+    if (!allowed.has(role)) {
+      return res.status(403).json({
+        error: `This action requires one of the following team roles: ${allowedRoles.join(', ')}.`,
+        code: 'FORBIDDEN_ROLE'
+      });
+    }
+    return next();
+  };
+}

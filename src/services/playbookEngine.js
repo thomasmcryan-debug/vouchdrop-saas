@@ -126,35 +126,47 @@ function detectBusinessProfile(text, fallbackType = 'brick_and_mortar') {
     saas: 0,
     smb_services: 0,
     brick_and_mortar: 0,
-    shopify_ecom: 0
+    ecommerce_dtc: 0
   };
 
   for (const kw of ['saas', 'api', 'workspace', 'per seat', '/mo', 'annual plan', 'enterprise', 'dashboard', 'workflow', 'crm', 'software', 'subscription']) {
     if (lower.includes(kw)) scores.saas += 2;
   }
-  for (const kw of ['shopify', 'add to cart', 'free shipping', 'checkout', 'storefront', 'apparel', 'skincare', 'bundle', 'order']) {
-    if (lower.includes(kw)) scores.shopify_ecom += 2;
+  for (const kw of ['shopify', 'add to cart', 'free shipping', 'checkout', 'storefront', 'apparel', 'skincare', 'bundle', 'order', 'serum', 'unboxing']) {
+    if (lower.includes(kw)) scores.ecommerce_dtc += 2;
   }
   for (const kw of ['booking', 'appointment', 'estimate', 'contractor', 'dental', 'clinic', 'agency', 'retainer', 'consulting', 'plumbing', 'hvac', 'medspa']) {
     if (lower.includes(kw)) scores.smb_services += 2;
   }
-  for (const kw of ['coffee', 'espresso', 'roastery', 'cafe', 'bakery', 'salon', 'barber', 'gym', 'pilates', 'yoga', 'menu', 'hours', 'visit us', 'tasting', 'studio']) {
+  for (const kw of ['coffee', 'espresso', 'roastery', 'cafe', 'bakery', 'latte', 'pastry', 'brunch', 'bistro', 'diner', 'tea', 'salon', 'barber', 'gym', 'pilates', 'yoga', 'menu', 'hours', 'visit us', 'tasting', 'studio']) {
     if (lower.includes(kw)) scores.brick_and_mortar += 2;
   }
 
   const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
   if (!best || best[1] === 0) {
-    return { segment: fallbackType, hasShopify: false };
+    return { segment: fallbackType, hasShopify: fallbackType === 'ecommerce_dtc' };
   }
-  if (best[0] === 'shopify_ecom') {
-    return { segment: 'brick_and_mortar', hasShopify: true };
-  }
-  return { segment: best[0], hasShopify: scores.shopify_ecom >= 2 };
+  return {
+    segment: best[0],
+    hasShopify: best[0] === 'ecommerce_dtc' || scores.ecommerce_dtc >= 2
+  };
+}
+
+function roundNice(val) {
+  if (val < 20) return Math.max(1, Math.round(val));
+  if (val <= 200) return Math.max(5, Math.round(val / 5) * 5);
+  return Math.max(25, Math.round(val / 25) * 25);
+}
+
+function clampReward(raw, minVal, maxVal) {
+  return Math.max(minVal, Math.min(maxVal, roundNice(raw)));
 }
 
 export function generatePlaybookFromSignals({ brandName, sourceUrl = '', rawText = '', fallbackBusinessType = 'brick_and_mortar', averageOrderDollars = 0 }) {
   const combined = `${brandName || ''} ${rawText || ''}`.trim();
-  const { segment, hasShopify } = detectBusinessProfile(combined, fallbackBusinessType);
+  const detected = detectBusinessProfile(combined, fallbackBusinessType);
+  let segment = detected.segment;
+  const hasShopify = detected.hasShopify;
   const pricing = detectPricingSignals(combined);
 
   const detectedAnchor =
@@ -163,19 +175,39 @@ export function generatePlaybookFromSignals({ brandName, sourceUrl = '', rawText
       : pricing.anchorPrice > 0
         ? pricing.anchorPrice
         : segment === 'saas'
-          ? 249
+          ? 2400
           : segment === 'smb_services'
-            ? 350
-            : 48;
+            ? 850
+            : segment === 'ecommerce_dtc'
+              ? 68
+              : 18;
 
-  // Keep reward economics healthy: target 10% to 15% of order/ACV value
-  const smallReward = Math.max(5, Math.round(detectedAnchor * 0.12));
-  const mediumReward = Math.max(10, Math.round(detectedAnchor * 0.2));
-  const referralReward = Math.max(15, Math.round(detectedAnchor * (segment === 'saas' ? 0.4 : 0.25)));
-  const vipReward = Math.max(25, Math.round(detectedAnchor * (segment === 'saas' ? 0.5 : 0.35)));
+  // Guard against high-ticket service/SaaS floors when explicit AOV is low-ticket retail/cafe
+  if (detectedAnchor > 0 && detectedAnchor < 35 && (segment === 'smb_services' || segment === 'saas')) {
+    segment = hasShopify ? 'ecommerce_dtc' : 'brick_and_mortar';
+  }
+
+  // Segment-bounded margin-safe reward curves (safe for $14 cafes through $32k+ B2B SaaS)
+  const BOUNDS = {
+    brick_and_mortar: { small: [2, 12, 0.15], medium: [3, 20, 0.22], referral: [4, 25, 0.30], vip: [8, 50, 0.45], expiryDays: 60 },
+    ecommerce_dtc: { small: [5, 20, 0.10], medium: [8, 30, 0.15], referral: [10, 40, 0.20], vip: [15, 75, 0.25], expiryDays: 90 },
+    smb_services: { small: [25, 75, 0.03], medium: [50, 150, 0.05], referral: [75, 300, 0.08], vip: [100, 350, 0.10], expiryDays: 365 },
+    saas: { small: [50, 150, 0.008], medium: [100, 300, 0.015], referral: [200, 750, 0.03], vip: [150, 500, 0.02], expiryDays: 365 }
+  };
+  const curve = BOUNDS[segment] || BOUNDS.brick_and_mortar;
+
+  const smallReward = clampReward(detectedAnchor * curve.small[2], curve.small[0], curve.small[1]);
+  const mediumReward = clampReward(detectedAnchor * curve.medium[2], curve.medium[0], curve.medium[1]);
+  const referralReward = clampReward(detectedAnchor * curve.referral[2], curve.referral[0], curve.referral[1]);
+  const vipReward = clampReward(detectedAnchor * curve.vip[2], curve.vip[0], curve.vip[1]);
   const recommendedDiscountPct = detectedAnchor >= 200 ? 10 : 15;
   const pointsPerDollar = detectedAnchor >= 200 ? 5 : 10;
-  const primaryRail = hasShopify ? 'shopify_discount' : segment === 'brick_and_mortar' ? 'store_voucher' : 'credit_note';
+  const primaryRail =
+    segment === 'ecommerce_dtc' || hasShopify
+      ? 'shopify_discount'
+      : segment === 'brick_and_mortar'
+        ? 'store_voucher'
+        : 'credit_note';
 
   const cleanBrand = (brandName || 'Your Brand').slice(0, 60);
 
@@ -189,27 +221,31 @@ export function generatePlaybookFromSignals({ brandName, sourceUrl = '', rawText
       rewardAmountCents: referralReward * 100,
       pointsValue: referralReward * pointsPerDollar,
       discountPct: 0,
-      rewardLabel: hasShopify
-        ? `$${referralReward} Shopify Code (${referralReward * pointsPerDollar} pts)`
-        : segment === 'brick_and_mortar'
-          ? `$${referralReward} Club Voucher (${referralReward * pointsPerDollar} pts)`
-          : `$${referralReward} Tracked Credit Note`,
+      rewardLabel:
+        primaryRail === 'shopify_discount'
+          ? `$${referralReward} Shopify Code (${referralReward * pointsPerDollar} pts)`
+          : primaryRail === 'store_voucher'
+            ? `$${referralReward} Club Voucher (${referralReward * pointsPerDollar} pts)`
+            : `$${referralReward} Tracked Credit Note`,
       routingTarget: 'sales_csm_alert',
       cooldownDays: 14,
       autoApprove: false
     },
     {
       bountyType: 'case_study',
-      title: hasShopify ? `Unboxing Photo + Caption for ${cleanBrand}` : `Photo or 2-Sentence Customer Spotlight`,
+      title: segment === 'ecommerce_dtc' || hasShopify ? `Unboxing Photo + Caption for ${cleanBrand}` : `Photo or 2-Sentence Customer Spotlight`,
       description: `Upload a real photo, screenshot, or candid result from using ${cleanBrand} and grant permission for our Proof Wall & social feed (100% Google/Yelp TOS-safe).`,
       instructions: 'Attach a photo or write two real sentences about your favorite win with us.',
-      rewardRail: hasShopify ? 'shopify_discount' : 'store_voucher',
+      rewardRail: primaryRail === 'credit_note' ? 'credit_note' : primaryRail,
       rewardAmountCents: mediumReward * 100,
       pointsValue: mediumReward * pointsPerDollar,
-      discountPct: recommendedDiscountPct,
-      rewardLabel: hasShopify
-        ? `${recommendedDiscountPct}% Off Shopify Code ($${mediumReward} val)`
-        : `$${mediumReward} Off Next Order / Visit`,
+      discountPct: primaryRail === 'shopify_discount' ? recommendedDiscountPct : 0,
+      rewardLabel:
+        primaryRail === 'shopify_discount'
+          ? `${recommendedDiscountPct}% Off Shopify Code ($${mediumReward} val)`
+          : primaryRail === 'credit_note'
+            ? `$${mediumReward} Invoice Credit Note`
+            : `$${mediumReward} Off Next Order / Visit`,
       routingTarget: 'proof_wall',
       cooldownDays: 90,
       autoApprove: false
@@ -217,7 +253,7 @@ export function generatePlaybookFromSignals({ brandName, sourceUrl = '', rawText
     {
       bountyType: 'product_feedback',
       title: segment === 'saas' ? `10-Min New Feature Stress Test` : `Insider Taste-Test / New Offering Review`,
-      description: `Try our newest drop or workflow and tell us straight what feels magical and what needs polish.`,
+      description: `Try our newest drop or workflow and tell us straight what feels great and what needs polish.`,
       instructions: 'Share one thing you loved and one thing we should sharpen.',
       rewardRail: 'custom_reward',
       rewardAmountCents: smallReward * 100,
@@ -235,12 +271,17 @@ export function generatePlaybookFromSignals({ brandName, sourceUrl = '', rawText
         segment === 'saas'
           ? `Confirm your upcoming renewal early and convert your earned member points straight into an AP/AR credit note.`
           : `Post a quick story or community shoutout tagging ${cleanBrand} and upload a screenshot for instant member points.`,
-      instructions: segment === 'saas' ? 'Confirm your target renewal invoice date below.' : 'Upload a screenshot or paste your social handle.',
+      instructions: segment === 'saas' ? 'Confirm your target renewal invoice date below.' : 'Upload a screenshot or paste your social post URL.',
       rewardRail: segment === 'saas' ? 'credit_note' : primaryRail,
       rewardAmountCents: mediumReward * 100,
       pointsValue: mediumReward * pointsPerDollar,
-      discountPct: recommendedDiscountPct,
-      rewardLabel: segment === 'saas' ? `$${mediumReward} Renewal Credit Note` : `${recommendedDiscountPct}% Off Insider Code`,
+      discountPct: primaryRail === 'shopify_discount' ? recommendedDiscountPct : 0,
+      rewardLabel:
+        segment === 'saas'
+          ? `$${mediumReward} Renewal Credit Note`
+          : primaryRail === 'shopify_discount'
+            ? `${recommendedDiscountPct}% Off Insider Code`
+            : `$${mediumReward} Shoutout Voucher`,
       routingTarget: 'proof_wall',
       cooldownDays: 60,
       autoApprove: false
@@ -261,27 +302,36 @@ export function generatePlaybookFromSignals({ brandName, sourceUrl = '', rawText
     }
   ];
 
-  const suggestedExposureAlertDollars = Math.max(250, Math.round(referralReward * 15));
+  const suggestedExposureAlertDollars = Math.max(150, Math.round(referralReward * 15));
+  const defaultPointsLabel =
+    segment === 'brick_and_mortar'
+      ? 'Club Stamps'
+      : segment === 'ecommerce_dtc'
+        ? 'VIP Points'
+        : segment === 'smb_services'
+          ? 'Client Credits'
+          : 'Partner Credits';
 
   return {
     brandName: cleanBrand,
     sourceUrl: sourceUrl || '',
     detectedSegment: segment,
-    shopifyRecommended: hasShopify,
+    shopifyRecommended: hasShopify || segment === 'ecommerce_dtc',
     pricingSummary: {
       anchorPriceDollars: detectedAnchor,
       detectedPrices: pricing.detectedPrices,
       recurringDetected: pricing.recurring,
       recommendedDiscountPct,
       recommendedAnnualCapPct: segment === 'saas' ? 15 : 20,
-      pointsLabel: segment === 'brick_and_mortar' ? 'Club Stamps' : 'Insider Points',
+      recommendedExpiryDays: curve.expiryDays,
+      pointsLabel: defaultPointsLabel,
       pointsPerDollar,
       suggestedExposureAlertDollars
     },
     rationale: [
-      `Detected ${segment === 'saas' ? 'Subscription / SaaS' : segment === 'smb_services' ? 'SMB Services' : hasShopify ? 'Ecommerce / Shopify' : 'Brick & Mortar'} economics around $${detectedAnchor} average ticket.`,
-      `Calibrated rewards between $${smallReward} and $${vipReward} (approx. 12% to 25% of ticket) so every perk is self-funded by referrals, retention, or reusable brand assets.`,
-      `Kept all public spotlight tasks 100% Google/Yelp TOS-safe while unlocking free-form customer photo & story uploads.`
+      `Detected ${segment === 'saas' ? 'Subscription / SaaS' : segment === 'smb_services' ? 'SMB Services' : segment === 'ecommerce_dtc' ? 'Ecommerce / Shopify DTC' : 'Brick & Mortar'} economics around $${detectedAnchor} average ticket.`,
+      `Calibrated margin-safe rewards between $${smallReward} and $${vipReward} with a ${curve.expiryDays}-day default code expiry window so every perk stays self-funded.`,
+      `Kept all public spotlight tasks 100% Google/Yelp/Nextdoor/Angi TOS-safe while unlocking free-form customer photo & story uploads.`
     ],
     recommendedTasks: tasks
   };

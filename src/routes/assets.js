@@ -1,6 +1,7 @@
 import express from 'express';
+import { requireRole } from '../middleware/auth.js';
 
-const SAFE_IMG_DATA_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_IMG_DATA_RE = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i;
 
 function csvEscape(val) {
   let s = String(val ?? '');
@@ -27,8 +28,18 @@ export function createAssetsRouter({ store, requireAuth }) {
     try {
       const category = req.query.category ? String(req.query.category) : null;
       const customerId = req.query.customerId ? String(req.query.customerId) : null;
+      const includeData = req.query.includeData === '1';
       const assets = await store.listCustomerAssets(req.auth.workspace.id, { category, customerId });
-      return res.json({ assets });
+      return res.json({
+        assets: includeData
+          ? assets
+          : assets.map((a) => ({
+              ...a,
+              dataUrl: undefined,
+              hasImage: Boolean(a.dataUrl),
+              imageUrl: a.dataUrl ? `/api/assets/${a.id}/image` : a.externalUrl || ''
+            }))
+      });
     } catch (err) {
       return next(err);
     }
@@ -107,6 +118,50 @@ export function createAssetsRouter({ store, requireAuth }) {
           2
         )
       );
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Toggle Proof Wall card visibility (publish / unpublish)
+  router.patch('/proof/:id', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
+    try {
+      const published = Boolean(req.body?.published);
+      const updated = await store.updateProofAsset(req.auth.workspace.id, req.params.id, { published });
+      if (!updated) return res.status(404).json({ error: 'Proof Wall item not found.' });
+      return res.json({ proofAsset: updated });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Serve individual uploaded photo directly (avoids shipping multi-MB base64 on list endpoints)
+  router.get('/:id/image', requireAuth, async (req, res, next) => {
+    try {
+      const asset = await store.getCustomerAsset(req.auth.workspace.id, req.params.id);
+      if (!asset || !asset.dataUrl) return res.status(404).json({ error: 'Asset image not found.' });
+      const match = SAFE_IMG_DATA_RE.exec(asset.dataUrl);
+      if (!match) return res.status(415).json({ error: 'Unsupported asset media type.' });
+      const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+      const buf = Buffer.from(match[2], 'base64');
+      res.setHeader('Content-Type', mime);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      if (req.query.download === '1') {
+        const safeName = String(asset.fileName || `${asset.id}.${mime.split('/')[1]}`).replace(/[^a-z0-9._-]/gi, '_');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+      }
+      return res.send(buf);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.delete('/:id', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
+    try {
+      const ok = await store.deleteCustomerAsset(req.auth.workspace.id, req.params.id);
+      if (!ok) return res.status(404).json({ error: 'Asset not found.' });
+      return res.json({ ok: true });
     } catch (err) {
       return next(err);
     }

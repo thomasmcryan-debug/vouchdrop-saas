@@ -96,18 +96,37 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
     });
   }
 
-  async function sendCustomerMagicLink({ to, contactName, workspaceName, portalUrl, renewalTargetDollars, brand = {} }) {
+  async function sendCustomerMagicLink({ to, contactName, workspaceName, portalUrl, renewalTargetDollars, businessType = 'brick_and_mortar', brand = {} }) {
     const accent = brand.brandColor && /^#[0-9a-fA-F]{6}$/.test(brand.brandColor) ? brand.brandColor : '#11211B';
+    const subjects = {
+      brick_and_mortar: `You are on the list at ${workspaceName} (your private pass)`,
+      ecommerce_dtc: `Your ${workspaceName} VIP Insider Pass is ready`,
+      smb_services: `Your ${workspaceName} VIP Client Portal is open`,
+      saas: `Your ${workspaceName} Customer Advisory Portal is ready`
+    };
+    const headings = {
+      brick_and_mortar: `You are on the list at ${workspaceName}`,
+      ecommerce_dtc: `Your ${workspaceName} VIP Insider Pass`,
+      smb_services: `Welcome to the ${workspaceName} VIP Client Club`,
+      saas: `${workspaceName} Customer Advisory Portal`
+    };
+    const intros = {
+      brick_and_mortar: `Hi ${escapeHtml(contactName)}, your private regulars pass for <strong>${escapeHtml(workspaceName)}</strong> is open with zero password needed. Share a favorite photo, give quick feedback, or gift a friend a welcome pass to unlock up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in store perks and credits.`,
+      ecommerce_dtc: `Hi ${escapeHtml(contactName)}, your VIP Insider Pass for <strong>${escapeHtml(workspaceName)}</strong> is ready (no password required). Share an unboxing shot, drop feedback, or text a friend a welcome pass to unlock Shopify discount codes and up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in rewards.`,
+      smb_services: `Hi ${escapeHtml(contactName)}, your VIP Client Portal for <strong>${escapeHtml(workspaceName)}</strong> is open with zero password needed. Share a before/after photo, refer a neighbor, or send quick feedback to earn tracked invoice credit notes toward your next project.`,
+      saas: `Hi ${escapeHtml(contactName)}, your Customer Advisory Portal for <strong>${escapeHtml(workspaceName)}</strong> is ready (no password required). Earn up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in tracked renewal credit notes through peer intros, customer spotlights, and advisory sessions.`
+    };
+    const key = subjects[businessType] ? businessType : 'brick_and_mortar';
     return sendEmail({
       to,
-      subject: `You're on the list at ${workspaceName} (your private pass)`,
+      subject: subjects[key],
       html: wrapEmail(
-        `You are on the list at ${workspaceName}`,
-        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(contactName)}, your private regulars pass for <strong>${escapeHtml(workspaceName)}</strong> is open with zero password needed. Share a favorite photo, give quick feedback, or gift a friend a welcome pass to unlock up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in store perks and credits.</p>
-         <a href="${escapeHtml(portalUrl)}" style="display:inline-block;padding:11px 18px;background:${accent};color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Open My Private Pass</a>`,
+        headings[key],
+        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">${intros[key]}</p>
+         <a href="${escapeHtml(portalUrl)}" style="display:inline-block;padding:11px 18px;background:${accent};color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Open My Pass</a>`,
         { ...brand, workspaceName }
       ),
-      text: `Hi ${contactName}, you are on the list at ${workspaceName}. Open your private regulars pass (no password needed): ${portalUrl}`,
+      text: `Hi ${contactName}, open your ${workspaceName} pass (no password needed): ${portalUrl}`,
       tags: ['customer_magic_link']
     });
   }
@@ -127,17 +146,17 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
     });
   }
 
-  async function sendReferralAlert({ to, workspaceName, referrerCompany, referrerName, prospectName, prospectCompany, prospectEmail, context }) {
+  async function sendReferralAlert({ to, workspaceName, referrerCompany, referrerName, prospectName, prospectCompany, prospectEmail, prospectPhone = '', context, statusLabel = 'NEW WARM LEAD' }) {
     return sendEmail({
       to,
-      subject: `[Warm Referral] ${referrerName} referred ${prospectName}`,
+      subject: `[${statusLabel}] ${referrerName} referred ${prospectName}`,
       html: wrapEmail(
         `New customer referral from ${referrerName}`,
         `<p style="margin:0 0 10px;font-size:15px;"><strong>Referrer:</strong> ${escapeHtml(referrerName)} (${escapeHtml(referrerCompany)})</p>
-         <p style="margin:0 0 10px;font-size:15px;"><strong>Referred Peer:</strong> ${escapeHtml(prospectName)} at ${escapeHtml(prospectCompany)} (${escapeHtml(prospectEmail)})</p>
+         <p style="margin:0 0 10px;font-size:15px;"><strong>Referred Contact:</strong> ${escapeHtml(prospectName)} at ${escapeHtml(prospectCompany)} (${escapeHtml(prospectEmail)}${prospectPhone ? ` | ${escapeHtml(prospectPhone)}` : ''})</p>
          <p style="margin:0 0 14px;font-size:14px;color:#485A52;"><strong>Context:</strong> ${escapeHtml(context)}</p>`
       ),
-      text: `New referral for ${workspaceName}: ${referrerName} referred ${prospectName} (${prospectEmail}). Context: ${context}`,
+      text: `[${statusLabel}] New referral for ${workspaceName}: ${referrerName} referred ${prospectName} (${prospectEmail}${prospectPhone ? `, ${prospectPhone}` : ''}). Context: ${context}`,
       tags: ['sales_referral_alert']
     });
   }
@@ -151,11 +170,65 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
       subject: `Your reward dropped: ${rewardLabel} from ${workspaceName}`,
       html: wrapEmail(
         'Your reward has dropped',
-        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(contactName)}, thank you for stepping up on <strong>${escapeHtml(bountyTitle)}</strong>. Your reward is ready: <strong>${escapeHtml(rewardLabel)}</strong>.</p>${codeBlock}<p style="margin:14px 0 0;font-size:13.5px;color:#485A52;">Know a friend who would love ${escapeHtml(workspaceName)}? Open your pass anytime to text them a secret welcome perk.</p>`,
+        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(contactName)}, thank you for stepping up on <strong>${escapeHtml(bountyTitle)}</strong>. Your reward is ready: <strong>${escapeHtml(rewardLabel)}</strong>.</p>${codeBlock}<p style="margin:14px 0 0;font-size:13.5px;color:#485A52;">Know a friend who would love ${escapeHtml(workspaceName)}? Open your pass anytime to share a welcome perk.</p>`,
         { ...brand, workspaceName }
       ),
       text: `Hi ${contactName}, thank you for completing ${bountyTitle}. Your reward from ${workspaceName} is ready: ${rewardLabel}${code ? ` (Code: ${code})` : ''}`,
       tags: ['reward_approved']
+    });
+  }
+
+  async function sendSubmissionRejectedEmail({ to, contactName, workspaceName, bountyTitle, reason, portalUrl = '', brand = {} }) {
+    const cleanReason = reason || 'We need a little more detail before issuing this reward.';
+    const cta = portalUrl
+      ? `<p style="margin:14px 0 0;"><a href="${escapeHtml(portalUrl)}" style="display:inline-block;padding:10px 16px;background:#11211B;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Open My Pass to Resubmit</a></p>`
+      : '';
+    return sendEmail({
+      to,
+      subject: `Quick update on your ${workspaceName} submission`,
+      html: wrapEmail(
+        'Quick note on your submission',
+        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(contactName)}, thanks for submitting <strong>${escapeHtml(bountyTitle)}</strong>. We could not approve this one just yet:</p>
+         <p style="margin:0 0 14px;padding:12px;background:#F5F0E5;border-left:3px solid #D4941A;font-size:14px;">${escapeHtml(cleanReason)}</p>
+         <p style="margin:0;font-size:14px;color:#485A52;">You are welcome to resubmit anytime from your member pass.</p>${cta}`,
+        { ...brand, workspaceName }
+      ),
+      text: `Hi ${contactName}, update on "${bountyTitle}" at ${workspaceName}: ${cleanReason}${portalUrl ? ` Resubmit at ${portalUrl}` : ''}`,
+      tags: ['submission_rejected']
+    });
+  }
+
+  async function sendExpiryReminderEmail({ to, contactName, workspaceName, code, remainingDollars, expiresDate, portalUrl = '', brand = {} }) {
+    const accent = brand.brandColor && /^#[0-9a-fA-F]{6}$/.test(brand.brandColor) ? brand.brandColor : '#0D7A52';
+    const cta = portalUrl
+      ? `<p style="margin:14px 0 0;"><a href="${escapeHtml(portalUrl)}" style="display:inline-block;padding:11px 18px;background:${accent};color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Open My Pass</a></p>`
+      : '';
+    return sendEmail({
+      to,
+      subject: `Heads up: your $${remainingDollars} credit at ${workspaceName} expires on ${expiresDate}`,
+      html: wrapEmail(
+        `Your $${remainingDollars} credit expires soon`,
+        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(contactName)}, quick reminder that you still have <strong>$${escapeHtml(remainingDollars)}</strong> waiting in your <strong>${escapeHtml(workspaceName)}</strong> pass.</p>
+         <p style="margin:0 0 14px;padding:12px 14px;background:#F5F0E5;border:1.5px dashed #11211B;font-family:monospace;font-size:16px;font-weight:700;">CODE: ${escapeHtml(code)} (expires ${escapeHtml(expiresDate)})</p>
+         <p style="margin:0;font-size:14px;color:#485A52;">Use it before ${escapeHtml(expiresDate)} so it does not go to waste. Already stocked up? Share your invite link to bank fresh credit.</p>${cta}`,
+        { ...brand, workspaceName }
+      ),
+      text: `Hi ${contactName}, your $${remainingDollars} credit (${code}) at ${workspaceName} expires on ${expiresDate}. Open your pass: ${portalUrl}`,
+      tags: ['expiry_reminder']
+    });
+  }
+
+  async function sendTeamInviteEmail({ to, name, workspaceName, workspaceRole, inviterName, loginUrl }) {
+    return sendEmail({
+      to,
+      subject: `${inviterName} added you to ${workspaceName} on VouchDrop`,
+      html: wrapEmail(
+        `You have been invited to ${workspaceName}`,
+        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(name)}, <strong>${escapeHtml(inviterName)}</strong> added you to the <strong>${escapeHtml(workspaceName)}</strong> team as <strong>${escapeHtml(workspaceRole)}</strong>.</p>
+         <a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:11px 18px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Sign In to VouchDrop</a>`
+      ),
+      text: `Hi ${name}, ${inviterName} added you to ${workspaceName} (${workspaceRole}) on VouchDrop. Sign in at ${loginUrl}`,
+      tags: ['team_invite']
     });
   }
 
@@ -181,6 +254,9 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
     sendSubmissionApprovalEmail,
     sendReferralAlert,
     sendRewardApprovedEmail,
+    sendSubmissionRejectedEmail,
+    sendExpiryReminderEmail,
+    sendTeamInviteEmail,
     sendMerchantAlertEmail
   };
 }

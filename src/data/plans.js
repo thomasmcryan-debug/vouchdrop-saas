@@ -7,6 +7,7 @@ export const PLANS = {
     annualMonthlyPrice: 0,
     customerLimit: 25,
     bountyLimit: 6,
+    seatLimit: 1,
     webhooksEnabled: false,
     storeLogoEnabled: false,
     whiteLabelEnabled: false,
@@ -30,6 +31,7 @@ export const PLANS = {
     annualMonthlyPrice: 39,
     customerLimit: 500,
     bountyLimit: 25,
+    seatLimit: 3,
     webhooksEnabled: true,
     storeLogoEnabled: true,
     whiteLabelEnabled: true,
@@ -39,7 +41,7 @@ export const PLANS = {
     badge: 'Best Value | White-Label',
     highlights: [
       'Your Store Logo, 100% White-Label & Custom Brand URL (zero VouchDrop branding)',
-      'Up to 500 active club members & 25 custom tasks',
+      'Up to 500 active club members, 25 custom tasks & 3 team seats',
       'Shopify discount codes & tracked credit notes',
       'Website Playbook Generator + Asset Export pack',
       'Reward budget alerts, customer notes & invoice credit tracking'
@@ -53,6 +55,7 @@ export const PLANS = {
     annualMonthlyPrice: 122,
     customerLimit: 5000,
     bountyLimit: 100,
+    seatLimit: 10,
     webhooksEnabled: true,
     storeLogoEnabled: true,
     whiteLabelEnabled: true,
@@ -62,7 +65,7 @@ export const PLANS = {
     badge: 'Most Popular',
     highlights: [
       'Your Store Logo, 100% White-Label & Custom Brand URL (zero VouchDrop branding)',
-      'Up to 5,000 members & 100 customizable tasks',
+      'Up to 5,000 members, 100 customizable tasks & 10 team seats',
       'Automated Stripe credits, Shopify codes & Credit Notes',
       'CRM + finance renewal note routing & webhooks',
       'Reference burnout caps + real-time budget exposure alerts'
@@ -76,6 +79,7 @@ export const PLANS = {
     annualMonthlyPrice: 329,
     customerLimit: 50000,
     bountyLimit: 500,
+    seatLimit: 50,
     webhooksEnabled: true,
     storeLogoEnabled: true,
     whiteLabelEnabled: true,
@@ -85,7 +89,7 @@ export const PLANS = {
     badge: 'Multi-Location Scale',
     highlights: [
       'Your Store Logo, 100% White-Label & Custom Brand URLs (zero VouchDrop branding)',
-      'Up to 50,000 member profiles & unlimited custom rules',
+      'Up to 50,000 member profiles, 50 team seats & custom rules',
       'Full Shopify, Stripe, Credit Note & invoice ledger sync',
       'Bulk customer email invites & press-kit asset exports',
       'Priority webhook & custom domain SLA'
@@ -108,7 +112,9 @@ export function sanitizeWorkspace(ws) {
   return {
     ...ws,
     shopifyAdminToken: ws.shopifyAdminToken ? '••••••••' : '',
-    hasShopifyToken: Boolean(ws.shopifyAdminToken)
+    hasShopifyToken: Boolean(ws.shopifyAdminToken),
+    shopifyWebhookSecret: ws.shopifyWebhookSecret ? '••••••••' : '',
+    hasShopifyWebhookSecret: Boolean(ws.shopifyWebhookSecret)
   };
 }
 

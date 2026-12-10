@@ -1,8 +1,12 @@
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
 import express from 'express';
 import { isPaidPlan, sanitizeWorkspace } from '../data/plans.js';
 import { assertSafeOutboundUrl } from '../services/ssrfGuard.js';
+import { requireRole } from '../middleware/auth.js';
 
-const VALID_BIZ_TYPES = new Set(['brick_and_mortar', 'smb_services', 'saas']);
+const VALID_BIZ_TYPES = new Set(['brick_and_mortar', 'ecommerce_dtc', 'smb_services', 'saas']);
+const VALID_FREEFORM_RAILS = new Set(['store_voucher', 'shopify_discount', 'credit_note', 'custom_reward']);
 const SAFE_LOGO_DATA_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]{16,350000}$/i;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,38}[a-z0-9]$/;
 const RESERVED_SLUGS = new Set([
@@ -21,9 +25,21 @@ const RESERVED_SLUGS = new Set([
   'club'
 ]);
 const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,12}$/i;
+const TESTABLE_WEBHOOKS = new Set(['slackSalesWebhook', 'slackProductWebhook', 'usageCreditWebhook', 'crmWebhookUrl', 'aparWebhookUrl']);
 
-export function createSettingsRouter({ store, requireAuth, lookupFn }) {
+export function createSettingsRouter({
+  config,
+  store,
+  requireAuth,
+  lookupFn,
+  fulfillmentService,
+  shopifyService,
+  dnsResolvers = null
+}) {
   const router = express.Router();
+  const resolveCname = dnsResolvers?.resolveCname || ((host) => dns.resolveCname(host));
+  const resolveTxt = dnsResolvers?.resolveTxt || ((host) => dns.resolveTxt(host));
+  const expectedCnameTarget = (config?.customDomainCnameTarget || 'clubs.vouchdrop.com').toLowerCase();
 
   router.get('/', requireAuth, async (req, res, next) => {
     try {
@@ -31,6 +47,15 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
       const paid = isPaidPlan(workspace.plan);
       return res.json({
         workspace: sanitizeWorkspace(workspace),
+        dnsInstructions: workspace.customDomain
+          ? {
+              customDomain: workspace.customDomain,
+              verified: Boolean(workspace.customDomainVerified),
+              expectedCname: expectedCnameTarget,
+              expectedTxtHost: `_vouchdrop.${workspace.customDomain}`,
+              expectedTxtValue: `vouchdrop-verify=${workspace.customDomainVerifyToken || ''}`
+            }
+          : null,
         entitlements: {
           paid,
           storeLogoEnabled: paid,
@@ -45,7 +70,7 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
     }
   });
 
-  router.patch('/', requireAuth, async (req, res, next) => {
+  router.patch('/', requireAuth, requireRole('owner'), async (req, res, next) => {
     try {
       const { workspace: currentWs } = req.auth;
       const paid = isPaidPlan(currentWs.plan);
@@ -55,6 +80,10 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
         const name = String(req.body.name).trim();
         if (name.length < 2 || name.length > 80) return res.status(400).json({ error: 'Business name must be 2 to 80 characters.' });
         patch.name = name;
+      }
+
+      if (req.body?.clubTitle !== undefined) {
+        patch.clubTitle = String(req.body.clubTitle || '').trim().slice(0, 80);
       }
 
       if (req.body?.slug !== undefined) {
@@ -95,6 +124,10 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
         req.body?.shopifyAdminToken !== undefined && req.body.shopifyAdminToken !== '••••••••'
           ? String(req.body.shopifyAdminToken || '').trim()
           : undefined;
+      const incomingShopifyWebhookSecret =
+        req.body?.shopifyWebhookSecret !== undefined && req.body.shopifyWebhookSecret !== '••••••••'
+          ? String(req.body.shopifyWebhookSecret || '').trim()
+          : undefined;
 
       const wantsPaidBranding =
         (incomingLogo !== undefined && incomingLogo !== '' && incomingLogo !== currentWs.logoUrl) ||
@@ -110,7 +143,8 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
 
       const wantsShopify =
         (incomingShopify !== undefined && incomingShopify !== '' && incomingShopify !== currentWs.shopifyStoreDomain) ||
-        (incomingShopifyToken !== undefined && incomingShopifyToken !== '');
+        (incomingShopifyToken !== undefined && incomingShopifyToken !== '') ||
+        (incomingShopifyWebhookSecret !== undefined && incomingShopifyWebhookSecret !== '');
       if (wantsShopify && !paid) {
         return res.status(403).json({
           error: 'Live Shopify Admin sync unlocks on any paid plan (Local & SMB, Growth, or Scale).',
@@ -156,7 +190,13 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
             });
           }
           patch.customDomain = incomingDomain;
-          patch.customDomainVerified = false;
+          // Preserve verification if the domain itself did not change
+          if (incomingDomain !== currentWs.customDomain) {
+            patch.customDomainVerified = false;
+            patch.customDomainVerifyToken = crypto.randomBytes(12).toString('hex');
+          } else if (!currentWs.customDomainVerifyToken) {
+            patch.customDomainVerifyToken = crypto.randomBytes(12).toString('hex');
+          }
         }
       }
 
@@ -174,6 +214,41 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
       if (req.body?.defaultAnnualCapPct !== undefined) {
         patch.defaultAnnualCapPct = Math.max(1, Math.min(50, Number(req.body.defaultAnnualCapPct) || 15));
       }
+      if (req.body?.voucherExpiryDays !== undefined) {
+        patch.voucherExpiryDays = Math.max(14, Math.min(730, Math.round(Number(req.body.voucherExpiryDays) || 180)));
+      }
+      if (req.body?.freeformEnabled !== undefined) {
+        patch.freeformEnabled = Boolean(req.body.freeformEnabled);
+      }
+      if (req.body?.freeformRewardDollars !== undefined) {
+        patch.freeformRewardCents = Math.max(0, Math.min(250000, Math.round((Number(req.body.freeformRewardDollars) || 0) * 100)));
+      } else if (req.body?.freeformRewardCents !== undefined) {
+        patch.freeformRewardCents = Math.max(0, Math.min(250000, Math.round(Number(req.body.freeformRewardCents) || 0)));
+      }
+      if (req.body?.freeformRewardRail !== undefined && VALID_FREEFORM_RAILS.has(req.body.freeformRewardRail)) {
+        patch.freeformRewardRail = req.body.freeformRewardRail;
+      }
+      if (req.body?.referralWelcomeDollars !== undefined) {
+        patch.referralWelcomeCents = Math.max(0, Math.min(250000, Math.round((Number(req.body.referralWelcomeDollars) || 0) * 100)));
+      }
+      if (req.body?.referralReferrerDollars !== undefined) {
+        patch.referralReferrerCents = Math.max(0, Math.min(250000, Math.round((Number(req.body.referralReferrerDollars) || 0) * 100)));
+      }
+      if (req.body?.referralReferrerPoints !== undefined) {
+        patch.referralReferrerPoints = Math.max(0, Math.min(100000, Math.round(Number(req.body.referralReferrerPoints) || 0)));
+      }
+      if (req.body?.referralAutoReward !== undefined) {
+        patch.referralAutoReward = Boolean(req.body.referralAutoReward);
+      }
+      if (req.body?.tierThresholds && typeof req.body.tierThresholds === 'object') {
+        const raw = req.body.tierThresholds;
+        patch.tierThresholds = {
+          Regular: 0,
+          Insider: Math.max(50, Math.round(Number(raw.Insider) || 500)),
+          VIP: Math.max(100, Math.round(Number(raw.VIP) || 1500)),
+          Ambassador: Math.max(200, Math.round(Number(raw.Ambassador) || 5000))
+        };
+      }
 
       if (incomingShopify !== undefined) {
         if (incomingShopify && !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(incomingShopify)) {
@@ -183,6 +258,9 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
       }
       if (incomingShopifyToken !== undefined) {
         patch.shopifyAdminToken = incomingShopifyToken.slice(0, 200);
+      }
+      if (incomingShopifyWebhookSecret !== undefined) {
+        patch.shopifyWebhookSecret = incomingShopifyWebhookSecret.slice(0, 200);
       }
 
       if (req.body?.alertExposureThresholdDollars !== undefined) {
@@ -219,6 +297,111 @@ export function createSettingsRouter({ store, requireAuth, lookupFn }) {
       return res.json({ workspace: sanitizeWorkspace(workspace) });
     } catch (err) {
       if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
+      return next(err);
+    }
+  });
+
+  router.post('/verify-domain', requireAuth, requireRole('owner'), async (req, res, next) => {
+    try {
+      const ws = await store.getWorkspace(req.auth.workspace.id);
+      if (!isPaidPlan(ws.plan)) {
+        return res.status(403).json({ error: 'Custom brand domain verification requires any paid plan.', code: 'PAID_PLAN_REQUIRED' });
+      }
+      if (!ws.customDomain) {
+        return res.status(400).json({ error: 'Save a custom brand domain first before running DNS verification.' });
+      }
+
+      const domain = ws.customDomain.toLowerCase();
+      const verifyToken = ws.customDomainVerifyToken || crypto.randomBytes(12).toString('hex');
+      if (!ws.customDomainVerifyToken) {
+        await store.updateWorkspace(ws.id, { customDomainVerifyToken: verifyToken });
+      }
+      const expectedTxtHost = `_vouchdrop.${domain}`;
+      const expectedTxtValue = `vouchdrop-verify=${verifyToken}`;
+
+      let cnameRecords = [];
+      let txtRecords = [];
+      try {
+        cnameRecords = (await resolveCname(domain)) || [];
+      } catch {
+        cnameRecords = [];
+      }
+      try {
+        const rawTxt = (await resolveTxt(expectedTxtHost)) || [];
+        txtRecords = rawTxt.map((chunks) => (Array.isArray(chunks) ? chunks.join('') : String(chunks)));
+      } catch {
+        txtRecords = [];
+      }
+
+      const cnameOk = cnameRecords.some((rec) => String(rec || '').toLowerCase().replace(/\.$/, '') === expectedCnameTarget);
+      const txtOk = txtRecords.some((rec) => String(rec || '').trim() === expectedTxtValue);
+      const verified = Boolean(cnameOk || txtOk);
+
+      const updated = await store.updateWorkspace(ws.id, { customDomainVerified: verified });
+      return res.json({
+        verified,
+        customDomain: domain,
+        expectedCname: expectedCnameTarget,
+        expectedTxtHost,
+        expectedTxtValue,
+        foundRecords: { cname: cnameRecords, txt: txtRecords },
+        workspace: sanitizeWorkspace(updated),
+        message: verified
+          ? `Verified! ${domain} is now live for your member passes, QR codes, and Proof Wall embed.`
+          : `DNS record not detected yet. Add a CNAME pointing ${domain} to ${expectedCnameTarget} (or TXT ${expectedTxtHost} = ${expectedTxtValue}) and re-check.`
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/test-webhook', requireAuth, requireRole('owner'), async (req, res, next) => {
+    try {
+      const ws = await store.getWorkspace(req.auth.workspace.id);
+      if (!isPaidPlan(ws.plan)) {
+        return res.status(403).json({ error: 'Webhook diagnostics require any paid plan.', code: 'PAID_PLAN_REQUIRED' });
+      }
+      const field = String(req.body?.field || '').trim();
+      if (!TESTABLE_WEBHOOKS.has(field)) {
+        return res.status(400).json({ error: 'Select a valid webhook destination to test.' });
+      }
+      const url = ws[field];
+      if (!url) {
+        return res.status(400).json({ error: `Save a ${field} URL first before sending a test ping.` });
+      }
+      const delivery = await fulfillmentService.dispatchSafeWebhook({
+        workspace: ws,
+        submissionId: null,
+        url,
+        channel: 'webhook_test',
+        targetLabel: `Test Ping (${field})`,
+        signWithSecret: ws.usageWebhookSecret,
+        payloadObj: {
+          event: 'vouchdrop.webhook.test',
+          workspaceId: ws.id,
+          workspaceName: ws.name,
+          field,
+          sentAt: new Date().toISOString()
+        }
+      });
+      return res.json({
+        ok: delivery.status === 'delivered',
+        delivery
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/test-shopify', requireAuth, requireRole('owner'), async (req, res, next) => {
+    try {
+      const ws = await store.getWorkspace(req.auth.workspace.id);
+      if (!isPaidPlan(ws.plan)) {
+        return res.status(403).json({ error: 'Shopify connection testing requires any paid plan.', code: 'PAID_PLAN_REQUIRED' });
+      }
+      const result = await shopifyService.testShopifyConnection(ws);
+      return res.json(result);
+    } catch (err) {
       return next(err);
     }
   });

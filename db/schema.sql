@@ -47,6 +47,20 @@ ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS crm_webhook_url TEXT NOT NULL DE
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS apar_webhook_url TEXT NOT NULL DEFAULT '';
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS alert_exposure_threshold_cents INTEGER NOT NULL DEFAULT 100000;
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS alert_email TEXT NOT NULL DEFAULT '';
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS club_title TEXT NOT NULL DEFAULT '';
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS voucher_expiry_days INTEGER NOT NULL DEFAULT 180;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS freeform_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS freeform_reward_cents INTEGER NOT NULL DEFAULT 1500;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS freeform_reward_rail TEXT NOT NULL DEFAULT 'store_voucher';
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS shopify_webhook_secret TEXT NOT NULL DEFAULT '';
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS custom_domain_verify_token TEXT NOT NULL DEFAULT '';
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS last_exposure_alert_at TIMESTAMPTZ;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS exposure_alerts_muted_until TIMESTAMPTZ;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS referral_welcome_cents INTEGER NOT NULL DEFAULT 1000;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS referral_referrer_cents INTEGER NOT NULL DEFAULT 1500;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS referral_referrer_points INTEGER NOT NULL DEFAULT 150;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS referral_auto_reward BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS tier_thresholds JSONB NOT NULL DEFAULT '{"Regular":0,"Insider":500,"VIP":1500,"Ambassador":5000}'::jsonb;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_workspaces_custom_domain_unique ON workspaces (LOWER(custom_domain)) WHERE custom_domain <> '';
 
 CREATE TABLE IF NOT EXISTS users (
@@ -123,6 +137,9 @@ CREATE TABLE IF NOT EXISTS customer_accounts (
   reference_eligible BOOLEAN NOT NULL DEFAULT TRUE,
   reference_cooldown_days INTEGER NOT NULL DEFAULT 90,
   last_reference_at TIMESTAMPTZ,
+  referred_by_customer_id TEXT REFERENCES customer_accounts(id) ON DELETE SET NULL,
+  referral_rewarded_at TIMESTAMPTZ,
+  last_invited_at TIMESTAMPTZ,
   magic_token TEXT NOT NULL UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -135,8 +152,13 @@ ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL DEFAU
 ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS crm_external_id TEXT NOT NULL DEFAULT '';
 ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS points_balance INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS lifetime_points INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS referred_by_customer_id TEXT REFERENCES customer_accounts(id) ON DELETE SET NULL;
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS referral_rewarded_at TIMESTAMPTZ;
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS last_invited_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS idx_customer_accounts_workspace_id ON customer_accounts(workspace_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customer_accounts_ws_email_unique ON customer_accounts (workspace_id, LOWER(contact_email));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customer_accounts_ws_member_code_unique ON customer_accounts (workspace_id, UPPER(member_code)) WHERE member_code <> '';
 
 CREATE TABLE IF NOT EXISTS customer_notes (
   id TEXT PRIMARY KEY,
@@ -204,8 +226,11 @@ CREATE TABLE IF NOT EXISTS reward_instruments (
   redemption_history JSONB NOT NULL DEFAULT '[]'::jsonb,
   issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   redeemed_at TIMESTAMPTZ,
-  expires_at TIMESTAMPTZ
+  expires_at TIMESTAMPTZ,
+  expiry_reminder_sent_at TIMESTAMPTZ
 );
+
+ALTER TABLE reward_instruments ADD COLUMN IF NOT EXISTS expiry_reminder_sent_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS idx_reward_instruments_workspace_id ON reward_instruments(workspace_id);
 CREATE INDEX IF NOT EXISTS idx_reward_instruments_customer_id ON reward_instruments(customer_id);
@@ -216,6 +241,7 @@ CREATE TABLE IF NOT EXISTS customer_assets (
   customer_id TEXT NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
   submission_id TEXT REFERENCES submissions(id) ON DELETE SET NULL,
   asset_category TEXT NOT NULL DEFAULT 'freeform',
+  status TEXT NOT NULL DEFAULT 'approved',
   title TEXT NOT NULL,
   caption TEXT NOT NULL DEFAULT '',
   file_name TEXT NOT NULL DEFAULT '',
@@ -226,6 +252,8 @@ CREATE TABLE IF NOT EXISTS customer_assets (
   tags JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE customer_assets ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved';
 
 CREATE INDEX IF NOT EXISTS idx_customer_assets_workspace_id ON customer_assets(workspace_id);
 
@@ -254,10 +282,13 @@ CREATE TABLE IF NOT EXISTS proof_assets (
   headline TEXT NOT NULL,
   quote TEXT NOT NULL,
   metrics_highlight TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
   ftc_disclosed BOOLEAN NOT NULL DEFAULT FALSE,
   published BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE proof_assets ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_proof_assets_workspace_id ON proof_assets(workspace_id);
 
@@ -265,12 +296,15 @@ CREATE TABLE IF NOT EXISTS reference_calls (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   customer_id TEXT NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+  submission_id TEXT UNIQUE REFERENCES submissions(id) ON DELETE SET NULL,
   prospect_company TEXT NOT NULL,
   influenced_arr_cents INTEGER NOT NULL DEFAULT 0,
   notes TEXT NOT NULL DEFAULT '',
   completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE reference_calls ADD COLUMN IF NOT EXISTS submission_id TEXT UNIQUE REFERENCES submissions(id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_reference_calls_workspace_id ON reference_calls(workspace_id);
 
@@ -290,5 +324,12 @@ CREATE INDEX IF NOT EXISTS idx_routing_deliveries_workspace_id ON routing_delive
 CREATE TABLE IF NOT EXISTS stripe_events (
   event_id TEXT PRIMARY KEY,
   event_type TEXT NOT NULL,
+  processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS shopify_events (
+  webhook_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
   processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

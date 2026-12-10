@@ -1,5 +1,8 @@
 import express from 'express';
+import { isPaidPlan } from '../data/plans.js';
 import { verifyQuickApproveToken } from '../services/authCrypto.js';
+import { buildPortalUrl } from '../services/urlHelper.js';
+import { requireRole } from '../middleware/auth.js';
 
 function escapeHtml(str) {
   return String(str || '')
@@ -10,7 +13,16 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-export function createSubmissionsRouter({ config, store, requireAuth, fulfillmentService, shopifyService }) {
+function toLightAsset(a) {
+  return {
+    ...a,
+    dataUrl: undefined,
+    hasImage: Boolean(a.dataUrl),
+    imageUrl: a.dataUrl ? `/api/assets/${a.id}/image` : a.externalUrl || ''
+  };
+}
+
+export function createSubmissionsRouter({ config, store, requireAuth, fulfillmentService, shopifyService, emailService }) {
   const router = express.Router();
 
   // 1-Click Signed Owner Approval Endpoint (works directly from phone email or Slack!)
@@ -53,7 +65,7 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
       }
 
       const taskTitle = bounty?.title || 'Free-Form Brand Assist';
-      const rewardText = bounty?.rewardLabel || submission.rewardLabel;
+      const rewardText = result.submission?.rewardLabel || bounty?.rewardLabel || submission.rewardLabel;
       return res.status(200).type('html').send(`<!doctype html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VouchDrop Approved</title></head>
@@ -75,19 +87,24 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
   router.get('/', requireAuth, async (req, res, next) => {
     try {
       const workspaceId = req.auth.workspace.id;
-      const [submissions, proofAssets, routingDeliveries, referenceCalls, customers, instruments, assets] = await Promise.all([
+      const [submissions, proofAssets, routingDeliveries, referenceCalls, customers, instruments, allAssets] = await Promise.all([
         store.listSubmissions(workspaceId),
         store.listProofAssets(workspaceId),
-        store.listRoutingDeliveries(workspaceId, 50),
+        store.listRoutingDeliveries(workspaceId, 100),
         store.listReferenceCalls(workspaceId),
         store.listCustomers(workspaceId),
         store.listInstruments(workspaceId),
-        store.listCustomerAssets(workspaceId)
+        store.listCustomerAssets(workspaceId, { includePending: true })
       ]);
+
+      const lightAssets = allAssets.map(toLightAsset);
+      const vaultAssets = lightAssets.filter((a) => a.status !== 'rejected' && a.status !== 'hidden');
 
       const approvedSubs = submissions.filter((s) => s.status === 'approved');
       const totalCreditsIssuedCents = customers.reduce((sum, c) => sum + c.creditsEarnedCents, 0);
       const referralsRouted = approvedSubs.filter((s) => s.bountyType === 'referral').length;
+      const referredMembersCount = customers.filter((c) => Boolean(c.referredByCustomerId)).length;
+      const kFactor = customers.length > 0 ? Number((referredMembersCount / Math.max(1, customers.length - referredMembersCount)).toFixed(2)) : 0;
       const productInsights = approvedSubs.filter((s) => s.bountyType === 'product_feedback').length;
       const vouchersIssued = approvedSubs.filter((s) => Boolean(s.voucherCode)).length;
       const vouchersRedeemed = approvedSubs.filter((s) => Boolean(s.voucherRedeemedAt)).length;
@@ -104,19 +121,33 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
         )
         .reduce((sum, i) => sum + Number(i.remainingCents || 0), 0);
 
+      // Attach lightweight image previews to submissions for instant triage without base64 bloat
+      const assetsBySub = new Map();
+      for (const a of lightAssets) {
+        if (!a.submissionId) continue;
+        if (!assetsBySub.has(a.submissionId)) assetsBySub.set(a.submissionId, []);
+        assetsBySub.get(a.submissionId).push(a);
+      }
+      const enrichedSubmissions = submissions.map((s) => ({
+        ...s,
+        attachments: assetsBySub.get(s.id) || []
+      }));
+
       return res.json({
-        submissions,
+        submissions: enrichedSubmissions,
         proofAssets,
         routingDeliveries,
         instruments,
-        assets,
+        assets: vaultAssets,
         roiLedger: {
           totalCreditsIssuedCents,
           totalExposureCents,
           cashMarginProtectedCents,
           publishedProofCount: proofAssets.filter((p) => p.published).length,
-          uploadedAssetsCount: assets.length,
+          uploadedAssetsCount: vaultAssets.length,
           referralsRouted,
+          referredMembersCount,
+          kFactor,
           productInsights,
           vouchersIssued,
           vouchersRedeemed,
@@ -129,7 +160,51 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
     }
   });
 
-  router.post('/:id/approve', requireAuth, async (req, res, next) => {
+  // Bulk approve pending submissions (up to 50 at once)
+  router.post('/bulk-approve', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
+    try {
+      const { workspace, user } = req.auth;
+      const ids = Array.isArray(req.body?.submissionIds) ? req.body.submissionIds.slice(0, 50) : [];
+      if (!ids.length) return res.status(400).json({ error: 'Select at least one pending submission to approve.' });
+
+      let approvedCount = 0;
+      let skippedCount = 0;
+      const results = [];
+
+      for (const id of ids) {
+        const submission = await store.getSubmission(workspace.id, String(id));
+        if (!submission || submission.status !== 'pending') {
+          skippedCount += 1;
+          continue;
+        }
+        const [customer, bounty] = await Promise.all([
+          store.getCustomer(workspace.id, submission.customerId),
+          submission.bountyId ? store.getBounty(workspace.id, submission.bountyId) : Promise.resolve(null)
+        ]);
+        if (!customer || (submission.bountyId && !bounty)) {
+          skippedCount += 1;
+          continue;
+        }
+        const outcome = await fulfillmentService.approveAndFulfill({
+          workspace,
+          ownerUser: user,
+          submission,
+          customer,
+          bounty,
+          reviewerNote: String(req.body?.reviewerNote || 'Bulk approved')
+        });
+        if (!outcome.alreadyFulfilled) approvedCount += 1;
+        else skippedCount += 1;
+        results.push({ submissionId: submission.id, voucherCode: outcome.voucherCode || null, capped: Boolean(outcome.fullyCapped) });
+      }
+
+      return res.json({ ok: true, approvedCount, skippedCount, results });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/:id/approve', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace, user } = req.auth;
       const submission = await store.getSubmission(workspace.id, req.params.id);
@@ -209,20 +284,48 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
     }
   });
 
-  router.post('/:id/reject', requireAuth, async (req, res, next) => {
+  router.post('/:id/reject', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const submission = await store.getSubmission(workspace.id, req.params.id);
       if (!submission) return res.status(404).json({ error: 'Submission not found.' });
       if (submission.status === 'approved') return res.status(409).json({ error: 'Cannot reject an already fulfilled submission.' });
 
+      const reason = String(req.body?.reviewerNote || req.body?.reason || 'Does not meet verification requirements.').trim().slice(0, 300);
+      const notifyCustomer = req.body?.notifyCustomer !== false;
+
+      // Immediately purge any spam or rejected photos from the Brand Asset Vault
+      const removedAssetsCount = await store.deleteCustomerAssetsBySubmission(workspace.id, submission.id);
+
       const updated = await store.updateSubmission(workspace.id, submission.id, {
         status: 'rejected',
         payoutStatus: 'skipped',
-        reviewerNote: String(req.body?.reviewerNote || 'Does not meet verification requirements.').slice(0, 300),
+        reviewerNote: reason,
         reviewedAt: new Date().toISOString()
       });
-      return res.json({ submission: updated });
+
+      if (notifyCustomer && emailService) {
+        const [customer, bounty] = await Promise.all([
+          store.getCustomer(workspace.id, submission.customerId),
+          submission.bountyId ? store.getBounty(workspace.id, submission.bountyId) : Promise.resolve(null)
+        ]);
+        if (customer?.contactEmail) {
+          const whiteLabel = Boolean(workspace.whiteLabelEnabled && isPaidPlan(workspace.plan));
+          await emailService
+            .sendSubmissionRejectedEmail({
+              to: customer.contactEmail,
+              contactName: customer.contactName,
+              workspaceName: workspace.name,
+              bountyTitle: bounty?.title || 'Free-Form Brand Assist',
+              reason,
+              portalUrl: buildPortalUrl(config, workspace, customer.magicToken),
+              brand: { whiteLabel, logoUrl: workspace.logoUrl, brandColor: workspace.brandColor }
+            })
+            .catch(() => {});
+        }
+      }
+
+      return res.json({ submission: updated, removedAssetsCount });
     } catch (err) {
       return next(err);
     }

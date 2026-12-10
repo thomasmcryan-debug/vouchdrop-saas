@@ -111,14 +111,61 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
     }
   });
 
+  router.post('/change-password', requireAuth, authRateLimiter, async (req, res, next) => {
+    try {
+      const currentPassword = String(req.body?.currentPassword || '');
+      const newPassword = String(req.body?.newPassword || '');
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({ error: 'Current password and new password are required.' });
+      }
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        return res.status(400).json({ error: 'New password must be 8 to 128 characters.' });
+      }
+      if (newPassword === currentPassword) {
+        return res.status(400).json({ error: 'New password must be different from your current password.' });
+      }
+
+      const freshUser = await store.findUserById(req.auth.user.id);
+      const ok = await verifyPasswordWithTimingGuard(currentPassword, freshUser ? freshUser.passwordHash : null);
+      if (!freshUser || !ok) {
+        return res.status(401).json({ error: 'Current password is incorrect.', code: 'INVALID_CURRENT_PASSWORD' });
+      }
+
+      const nextHash = await hashPassword(newPassword);
+      const nextTokenVersion = Number(freshUser.tokenVersion || 1) + 1;
+      const updatedUser = await store.updateUser(req.auth.workspace.id, freshUser.id, {
+        passwordHash: nextHash,
+        tokenVersion: nextTokenVersion
+      });
+      await store.revokeToken(req.auth.jti, freshUser.id, new Date(req.auth.exp * 1000).toISOString());
+
+      const signed = signJwt(
+        { userId: updatedUser.id, workspaceId: req.auth.workspace.id, tokenVersion: updatedUser.tokenVersion },
+        config.jwtSecret,
+        config.jwtTtlSeconds
+      );
+      setCookie(res, signed.token, config);
+
+      return res.json({
+        ok: true,
+        token: signed.token,
+        user: sanitizeUser(updatedUser),
+        message: 'Password updated and other active sessions signed out.'
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.get('/me', requireAuth, async (req, res, next) => {
     try {
       const { user, workspace } = req.auth;
-      const [bounties, customers, submissions, assets] = await Promise.all([
+      const [bounties, customers, submissions, assets, teamUsers] = await Promise.all([
         store.listBounties(workspace.id),
         store.listCustomers(workspace.id),
         store.listSubmissions(workspace.id),
-        store.listCustomerAssets(workspace.id)
+        store.listCustomerAssets(workspace.id),
+        store.listUsersByWorkspace(workspace.id)
       ]);
       const plan = getPlan(workspace.plan);
       return res.json({
@@ -130,6 +177,8 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
           bountyLimit: plan.bountyLimit,
           customersUsed: customers.length,
           customerLimit: plan.customerLimit,
+          seatsUsed: teamUsers.length,
+          seatLimit: plan.seatLimit || 1,
           assetsUsed: assets.length,
           pendingSubmissions: submissions.filter((s) => s.status === 'pending').length
         }

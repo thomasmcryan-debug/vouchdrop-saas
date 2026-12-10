@@ -22,6 +22,7 @@ import { createPlaybookRouter } from './routes/playbook.js';
 import { createPortalRouter } from './routes/portal.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createSubmissionsRouter } from './routes/submissions.js';
+import { createTeamRouter } from './routes/team.js';
 import { createWebhookRouter } from './routes/webhook.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -55,17 +56,33 @@ export function createApp(options = {}) {
   });
   const portalRateLimiter = createSlidingWindowRateLimiter({
     windowMs: limits.portalWindowMs || 5 * 60 * 1000,
-    maxRequests: limits.portalMax || 100,
+    maxRequests: limits.portalMax || 120,
     message: 'Too many portal requests. Please wait briefly.'
+  });
+  // Two-tier walk-in join limiter: high shared-Wi-Fi IP ceiling (120/15m per IP+slug) + strict per-email limiter (5/15m)
+  const walkInJoinIpLimiter = createSlidingWindowRateLimiter({
+    windowMs: limits.joinIpWindowMs || 15 * 60 * 1000,
+    maxRequests: limits.joinIpMax || 120,
+    keyGenerator: (req) => `${req.ip || req.socket?.remoteAddress || 'unknown'}:${req.params?.slug || 'global'}`,
+    message: 'High walk-in traffic on this network right now. Please wait a moment and retry.'
+  });
+  const walkInJoinEmailLimiter = createSlidingWindowRateLimiter({
+    windowMs: limits.joinEmailWindowMs || 15 * 60 * 1000,
+    maxRequests: limits.joinEmailMax || 5,
+    keyGenerator: (req) => {
+      const email = String(req.body?.email || '').trim().toLowerCase() || (req.ip || 'unknown');
+      return `${req.params?.slug || 'global'}:${email}`;
+    },
+    message: 'Too many pass requests for this email. Please check your inbox or wait a few minutes.'
   });
   const emailAccessLimiter = createSlidingWindowRateLimiter({
     windowMs: limits.emailAccessWindowMs || 15 * 60 * 1000,
-    maxRequests: limits.emailAccessMax || 12,
+    maxRequests: limits.emailAccessMax || 60,
     message: 'Too many pass link requests. Please check your inbox or wait a few minutes.'
   });
   const generalApiLimiter = createSlidingWindowRateLimiter({
     windowMs: limits.apiWindowMs || 5 * 60 * 1000,
-    maxRequests: limits.apiMax || 300
+    maxRequests: limits.apiMax || 400
   });
 
   const app = express();
@@ -87,23 +104,48 @@ export function createApp(options = {}) {
     }
   });
 
-  // Stripe webhook MUST mount before global express.json() for raw body verification
-  app.use('/api/webhooks', createWebhookRouter({ config, stripeService }));
+  // Stripe and Shopify webhooks MUST mount before global express.json() for raw body HMAC verification
+  app.use('/api/webhooks', createWebhookRouter({ config, store, stripeService, shopifyService }));
 
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '4mb' }));
   app.use('/api', generalApiLimiter);
 
-  app.use('/api', createCatalogRouter({ store }));
+  app.use('/api', createCatalogRouter({ config, store }));
   app.use('/api/auth', createAuthRouter({ config, store, emailService, requireAuth, authRateLimiter }));
+  app.use('/api/team', createTeamRouter({ config, store, emailService, requireAuth }));
   app.use('/api/bounties', createBountiesRouter({ store, requireAuth }));
   app.use('/api/customers', createCustomersRouter({ config, store, requireAuth, emailService, fulfillmentService }));
-  app.use('/api/portal', createPortalRouter({ config, store, emailService, fulfillmentService, portalRateLimiter, emailAccessLimiter }));
-  app.use('/api/submissions', createSubmissionsRouter({ config, store, requireAuth, fulfillmentService, shopifyService }));
+  app.use(
+    '/api/portal',
+    createPortalRouter({
+      config,
+      store,
+      emailService,
+      fulfillmentService,
+      shopifyService,
+      portalRateLimiter,
+      emailAccessLimiter,
+      walkInJoinIpLimiter,
+      walkInJoinEmailLimiter
+    })
+  );
+  app.use('/api/submissions', createSubmissionsRouter({ config, store, requireAuth, fulfillmentService, shopifyService, emailService }));
   app.use('/api/playbook', createPlaybookRouter({ store, requireAuth, fetchImpl: options.fetchImpl, lookupFn: options.lookupFn }));
-  app.use('/api/instruments', createInstrumentsRouter({ store, requireAuth, shopifyService, fulfillmentService }));
+  app.use('/api/instruments', createInstrumentsRouter({ config, store, requireAuth, shopifyService, fulfillmentService, emailService }));
   app.use('/api/alerts', createAlertsRouter({ store, requireAuth, shopifyService, fulfillmentService }));
   app.use('/api/assets', createAssetsRouter({ store, requireAuth }));
-  app.use('/api/settings', createSettingsRouter({ store, requireAuth, lookupFn: options.lookupFn }));
+  app.use(
+    '/api/settings',
+    createSettingsRouter({
+      config,
+      store,
+      requireAuth,
+      lookupFn: options.lookupFn,
+      fulfillmentService,
+      shopifyService,
+      dnsResolvers: options.dnsResolvers || null
+    })
+  );
   app.use('/api/billing', createBillingRouter({ stripeService, requireAuth }));
 
   app.use('/api/*', (_req, res) => res.status(404).json({ error: 'API endpoint not found.' }));

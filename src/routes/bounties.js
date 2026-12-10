@@ -2,6 +2,7 @@ import express from 'express';
 import { getPlan } from '../data/plans.js';
 import { BOUNTY_TYPES, REWARD_RAILS } from '../data/templates.js';
 import { validateFtcReviewBounty } from '../services/compliance.js';
+import { requireRole } from '../middleware/auth.js';
 
 const VALID_TYPES = new Set(BOUNTY_TYPES.map((t) => t.id));
 const VALID_RAILS = new Set(REWARD_RAILS.map((r) => r.id));
@@ -19,7 +20,7 @@ export function createBountiesRouter({ store, requireAuth }) {
     }
   });
 
-  router.post('/', requireAuth, async (req, res, next) => {
+  router.post('/', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const plan = getPlan(workspace.plan);
@@ -51,7 +52,7 @@ export function createBountiesRouter({ store, requireAuth }) {
             ? `$${(rewardAmountCents / 100).toLocaleString()} Credit (${pointsValue} ${workspace.pointsLabel || 'pts'})`
             : `${pointsValue} ${workspace.pointsLabel || 'Points'}`);
       const routingTarget = VALID_ROUTING.has(req.body?.routingTarget) ? req.body.routingTarget : 'none';
-      const cooldownDays = Math.max(0, Math.min(730, Number(req.body?.cooldownDays ?? 60) || 60));
+      const cooldownDays = Math.max(0, Math.min(730, Number(req.body?.cooldownDays ?? 60) || 0));
       const maxCompletionsPerCustomer = Math.max(0, Math.min(100, Number(req.body?.maxCompletionsPerCustomer ?? 0) || 0));
 
       if (!VALID_TYPES.has(bountyType)) return res.status(400).json({ error: 'Invalid task type.' });
@@ -61,7 +62,7 @@ export function createBountiesRouter({ store, requireAuth }) {
         return res.status(400).json({ error: 'Description must be 10 to 600 characters.' });
       }
 
-      validateFtcReviewBounty({ bountyType, title, description, instructions, rewardAmountCents });
+      validateFtcReviewBounty({ bountyType, title, description, instructions, rewardAmountCents, discountPct, pointsValue });
 
       const bounty = await store.createBounty({
         workspaceId: workspace.id,
@@ -90,7 +91,7 @@ export function createBountiesRouter({ store, requireAuth }) {
     }
   });
 
-  router.patch('/:id', requireAuth, async (req, res, next) => {
+  router.patch('/:id', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const existing = await store.getBounty(req.auth.workspace.id, req.params.id);
       if (!existing) return res.status(404).json({ error: 'Task not found.' });
@@ -120,6 +121,9 @@ export function createBountiesRouter({ store, requireAuth }) {
       if (req.body?.rewardLabel !== undefined) patch.rewardLabel = String(req.body.rewardLabel).trim().slice(0, 100);
       if (req.body?.routingTarget !== undefined && VALID_ROUTING.has(req.body.routingTarget)) patch.routingTarget = req.body.routingTarget;
       if (req.body?.cooldownDays !== undefined) patch.cooldownDays = Math.max(0, Math.min(730, Number(req.body.cooldownDays) || 0));
+      if (req.body?.maxCompletionsPerCustomer !== undefined) {
+        patch.maxCompletionsPerCustomer = Math.max(0, Math.min(100, Number(req.body.maxCompletionsPerCustomer) || 0));
+      }
       if (req.body?.allowFreeformUpload !== undefined) patch.allowFreeformUpload = Boolean(req.body.allowFreeformUpload);
 
       validateFtcReviewBounty({
@@ -127,7 +131,9 @@ export function createBountiesRouter({ store, requireAuth }) {
         title: patch.title ?? existing.title,
         description: patch.description ?? existing.description,
         instructions: patch.instructions ?? existing.instructions,
-        rewardAmountCents: patch.rewardAmountCents ?? existing.rewardAmountCents
+        rewardAmountCents: patch.rewardAmountCents ?? existing.rewardAmountCents,
+        discountPct: patch.discountPct ?? existing.discountPct,
+        pointsValue: patch.pointsValue ?? existing.pointsValue
       });
 
       const updated = await store.updateBounty(req.auth.workspace.id, existing.id, patch);
@@ -138,7 +144,7 @@ export function createBountiesRouter({ store, requireAuth }) {
     }
   });
 
-  router.delete('/:id', requireAuth, async (req, res, next) => {
+  router.delete('/:id', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
     try {
       const ok = await store.deleteBounty(req.auth.workspace.id, req.params.id);
       if (!ok) return res.status(404).json({ error: 'Task not found.' });

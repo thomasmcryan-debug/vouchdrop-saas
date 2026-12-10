@@ -11,16 +11,48 @@ const FORBIDDEN_REVIEW_COERCION = [
   /\bmust\s+rate\s+(us\s+)?(5|five|high)/i
 ];
 
-const GOOGLE_YELP_TOS_PATTERN = /\b(google\s+review|yelp\s+review|google\s+or\s+yelp|review\s+on\s+(google|yelp))\b/i;
+const PLATFORM_REVIEW_TOS_PATTERNS = [
+  /\b(google|google\s+maps|google\s+business|gbp|yelp|nextdoor|angi|angie'?s\s+list|thumbtack|tripadvisor|trustpilot|facebook)\b.{0,35}\breview(s)?\b/i,
+  /\breview(s)?\b.{0,35}\b(google|google\s+maps|google\s+business|gbp|yelp|nextdoor|angi|angie'?s\s+list|thumbtack|tripadvisor|trustpilot|facebook)\b/i
+];
 
-export function validateFtcReviewBounty({ bountyType, title, description, instructions, rewardAmountCents = 0 }) {
-  if (bountyType !== 'public_review') return { ok: true };
+export const GENERIC_COMPANY_NAMES = new Set([
+  'Neighborhood Regular',
+  'VIP Member',
+  'Walk-In Customer',
+  'Walk-In Regular',
+  'Club Member',
+  'Local Regular',
+  'VIP Shopper',
+  'Valued Client',
+  'Valued Homeowner',
+  'Customer Account'
+]);
+
+export function sanitizeProofCompany(companyName, contactName = 'Verified Customer') {
+  const clean = String(companyName || '').trim();
+  if (!clean || GENERIC_COMPANY_NAMES.has(clean)) {
+    return String(contactName || 'Verified Customer').trim() || 'Verified Customer';
+  }
+  return clean;
+}
+
+export function validateFtcReviewBounty({
+  bountyType,
+  title,
+  description,
+  instructions,
+  rewardAmountCents = 0,
+  discountPct = 0,
+  pointsValue = 0
+}) {
   const combined = `${title || ''} ${description || ''} ${instructions || ''}`;
+  const hasIncentive = Number(rewardAmountCents) > 0 || Number(discountPct) > 0 || Number(pointsValue) > 0;
 
   for (const pattern of FORBIDDEN_REVIEW_COERCION) {
     if (pattern.test(combined)) {
       const err = new Error(
-        'FTC Compliance Guardrail: Public review rewards must reward honest, unbiased feedback regardless of rating. Remove phrases requiring 5-star or positive-only reviews.'
+        'FTC Compliance Guardrail: Review and spotlight tasks must invite honest, unbiased feedback regardless of rating. Remove phrases requiring 5-star or positive-only reviews.'
       );
       err.code = 'FTC_COMPLIANCE_VIOLATION';
       err.status = 400;
@@ -28,17 +60,17 @@ export function validateFtcReviewBounty({ bountyType, title, description, instru
     }
   }
 
-  // Protect local shops & SMBs from Google Business Profile / Yelp suspension!
-  if (Number(rewardAmountCents) > 0 && GOOGLE_YELP_TOS_PATTERN.test(combined)) {
+  // Protect local shops, HVAC/home services, and DTC brands from Google, Yelp, Nextdoor, Angi, Thumbtack, or TripAdvisor suspension
+  if (hasIncentive && PLATFORM_REVIEW_TOS_PATTERNS.some((rx) => rx.test(combined))) {
     const err = new Error(
-      'Platform TOS Protection: Google and Yelp prohibit paid incentives in exchange for reviews on their platforms. Use a Verified Proof Wall Spotlight or Private Feedback task for rewards, or use G2/Capterra with official honest disclosure.'
+      'Platform TOS Protection: Google, Yelp, Nextdoor, Angi, Thumbtack, TripAdvisor, Trustpilot, and Facebook prohibit incentivized reviews. Use a Verified Proof Wall Spotlight or Private Feedback task instead, or G2/Capterra with official honest disclosure.'
     );
     err.code = 'GOOGLE_YELP_TOS_VIOLATION';
     err.status = 400;
     throw err;
   }
 
-  return { ok: true, ftcDisclosureRequired: true };
+  return { ok: true, ftcDisclosureRequired: bountyType === 'public_review' };
 }
 
 export function getReferenceCooldownStatus(customer) {
@@ -64,15 +96,12 @@ export function getReferenceCooldownStatus(customer) {
 
 export async function distillSubmission({ config, bounty, customer, payload, fetchImpl = globalThis.fetch }) {
   const type = bounty.bountyType;
+  const displaySubject = sanitizeProofCompany(customer.companyName, customer.contactName);
 
   if (type === 'case_study') {
     const challenge = String(payload.challenge || '').trim();
     const outcome = String(payload.outcome || '').trim();
     const metric = String(payload.metric || '').trim();
-    const displaySubject =
-      customer.companyName && !['Neighborhood Regular', 'VIP Member', 'Walk-In Customer'].includes(customer.companyName)
-        ? customer.companyName
-        : customer.contactName;
     const headline = `${displaySubject} ${metric ? `shares: ${metric}` : 'customer spotlight'}`.slice(0, 120);
     const quote = outcome || challenge || 'Verified customer spotlight submitted via VouchDrop.';
 
@@ -128,7 +157,7 @@ export async function distillSubmission({ config, bounty, customer, payload, fet
     const priority = String(payload.priority || 'Medium').trim();
     return {
       kind: 'product_ticket_brief',
-      ticketTitle: `[${area}] Feedback from ${customer.contactName} (${customer.companyName})`,
+      ticketTitle: `[${area}] Feedback from ${customer.contactName} (${displaySubject})`,
       priority,
       summary: friction.slice(0, 360),
       customerValueDollars: Math.round(customer.acvCents / 100)
@@ -141,6 +170,7 @@ export async function distillSubmission({ config, bounty, customer, payload, fet
       prospectName: String(payload.prospectName || '').trim(),
       prospectCompany: String(payload.prospectCompany || 'Referred Friend / Lead').trim(),
       prospectEmail: String(payload.prospectEmail || '').trim(),
+      prospectPhone: String(payload.prospectPhone || '').trim().slice(0, 40),
       context: String(payload.context || '').trim().slice(0, 320)
     };
   }
@@ -148,18 +178,22 @@ export async function distillSubmission({ config, bounty, customer, payload, fet
   if (type === 'public_review') {
     const platform = String(payload.platform || 'G2').trim();
     const excerpt = String(payload.reviewExcerpt || payload.notes || '').trim();
+    const metric = String(payload.metric || '').trim();
     return {
       kind: 'public_review_proof',
       platform,
       reviewUrl: String(payload.reviewUrl || '').trim(),
       headline: `Verified ${platform} review from ${customer.contactName}`,
-      quote: excerpt.slice(0, 300) || `Verified honest customer review published on ${platform}.`
+      quote: excerpt.slice(0, 300) || `Verified honest customer review published on ${platform}.`,
+      metricsHighlight: metric.slice(0, 80)
     };
   }
 
   return {
     kind: 'participation_summary',
-    headline: `${customer.contactName} completed ${bounty.title}`,
-    quote: String(payload.notes || 'Verified proactive customer participation.').slice(0, 280)
+    headline: `${displaySubject} completed ${bounty.title}`.slice(0, 120),
+    quote: String(payload.notes || payload.outcome || 'Verified proactive customer participation.').slice(0, 280),
+    metricsHighlight: String(payload.metric || '').trim().slice(0, 80),
+    socialUrl: String(payload.socialUrl || '').trim().slice(0, 260)
   };
 }

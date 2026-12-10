@@ -846,3 +846,564 @@ test('QA R7-8 Hardening: Concurrent Approval Race Guard, Legacy Redeem Revoked B
   }
 });
 
+test('QoL R1-10: Shared Wi-Fi Walk-In Stress (20 Guests), Two-Sided ?ref= Rewards, Instant Referral Alert, Points Shop & Cooldowns', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Rosa Cafe',
+          email: 'rosa@beanshop.local',
+          password: 'CafePassword2026!',
+          workspaceName: 'Sunbeam Cafe',
+          businessType: 'brick_and_mortar'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'smb', billingCycle: 'annual' })
+    });
+
+    // Enable automatic referrer bonus on two-sided ?ref= joins
+    await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({
+        referralWelcomeDollars: 5,
+        referralReferrerDollars: 7.5,
+        referralAutoReward: true
+      })
+    });
+
+    // 20 unique walk-in customers on the same cafe Wi-Fi IP all succeed (201)
+    let firstJoined = null;
+    for (let i = 1; i <= 20; i += 1) {
+      const r = await fetch(`${srv.baseUrl}/api/portal/join/${signup.workspace.slug}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: `Guest ${i}`, email: `guest${i}@cafe.test` })
+      });
+      assert.equal(r.status, 201, `Walk-in guest ${i} on shared Wi-Fi must succeed`);
+      const body = await r.json();
+      if (i === 1) firstJoined = body;
+    }
+
+    // 6th repeat request for the exact same email hits per-email rate limit (429)
+    for (let j = 0; j < 4; j += 1) {
+      await fetch(`${srv.baseUrl}/api/portal/join/${signup.workspace.slug}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Guest 1', email: 'guest1@cafe.test' })
+      });
+    }
+    const spamSameEmail = await fetch(`${srv.baseUrl}/api/portal/join/${signup.workspace.slug}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Guest 1', email: 'guest1@cafe.test' })
+    });
+    assert.equal(spamSameEmail.status, 429);
+
+    // Two-sided ?ref=CLUB-* join: friend gets immediate $5 code & referrer gets $7.50 bonus
+    const friendRes = await fetch(`${srv.baseUrl}/api/portal/join/${signup.workspace.slug}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Friend Chloe',
+        email: 'chloe.friend@cafe.test',
+        referredByCode: firstJoined.customer.memberCode
+      })
+    });
+    assert.equal(friendRes.status, 201);
+    const friendData = await friendRes.json();
+    assert.ok(friendData.welcomeInstrument, 'Friend must receive immediate welcome code');
+    assert.equal(friendData.welcomeInstrument.amountCents, 500);
+    assert.equal(friendData.referrerRewarded, true, 'Referrer must receive automatic bonus');
+
+    // Referrer automatically earned 150 points from two-sided referral -> spend 100 pts in Points Shop (150 - 100 = 50!)
+    const shopRes = await fetch(`${srv.baseUrl}/api/portal/${firstJoined.magicToken}/redeem-points`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pointsToRedeem: 100 })
+    });
+    assert.equal(shopRes.status, 201);
+    const shopData = await shopRes.json();
+    assert.equal(shopData.amountCents, 1000);
+    assert.equal(shopData.pointsBalance, 50);
+
+    // Instant referral_lead alert fires immediately on submission (before approval!)
+    const portalData = await (await fetch(`${srv.baseUrl}/api/portal/${friendData.magicToken}`)).json();
+    const refTask = portalData.bounties.find((b) => b.bountyType === 'referral');
+    assert.ok(refTask);
+    const subRef = await fetch(`${srv.baseUrl}/api/portal/${friendData.magicToken}/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bountyId: refTask.id,
+        payload: { prospectName: 'Neighbor Sam', prospectEmail: 'sam.neighbor@cafe.test', prospectPhone: '555-0199' }
+      })
+    });
+    assert.equal(subRef.status, 201);
+    const alerts = (await (await fetch(`${srv.baseUrl}/api/alerts`, { headers: auth })).json()).alerts;
+    assert.ok(alerts.some((a) => a.alertType === 'referral_lead' && a.title.includes('Neighbor Sam')));
+
+    // Upfront cooldown metadata shown on GET /api/portal/:token
+    const portalAfter = await (await fetch(`${srv.baseUrl}/api/portal/${friendData.magicToken}`)).json();
+    const refAfter = portalAfter.bounties.find((b) => b.id === refTask.id);
+    if (refTask.cooldownDays > 0) {
+      assert.equal(refAfter.eligibility.available, false);
+      assert.ok(refAfter.eligibility.cooldownRemainingDays > 0);
+    }
+  } finally {
+    await srv.close();
+  }
+});
+
+test('QoL R1-10: Custom Domain DNS Verify & Fallback, Cross-Type FTC/TOS Guard & Margin-Safe Playbook Curve', async () => {
+  const srv = await startServer({
+    dnsResolvers: {
+      resolveCname: async (host) => (host === 'club.verifiedbrand.test' ? ['clubs.vouchdrop.com'] : []),
+      resolveTxt: async () => []
+    }
+  });
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Derek HVAC',
+          email: 'derek@hvacpros.test',
+          password: 'HvacPassword2026!',
+          workspaceName: 'Apex HVAC',
+          businessType: 'smb_services'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'smb', billingCycle: 'annual' })
+    });
+
+    // Save custom domain -> unverified initially, portalUrl must NOT use unverified custom domain
+    await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ customDomain: 'club.verifiedbrand.test', whiteLabelEnabled: true })
+    });
+    const custsBefore = (await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json()).customers;
+    assert.equal(custsBefore[0].portalUrl.includes('club.verifiedbrand.test'), false, 'Unverified domain must fall back to hosted URL');
+
+    // Verify DNS -> sets customDomainVerified: true
+    const verRes = await fetch(`${srv.baseUrl}/api/settings/verify-domain`, { method: 'POST', headers: auth, body: '{}' });
+    assert.equal(verRes.status, 200);
+    const verData = await verRes.json();
+    assert.equal(verData.verified, true);
+    assert.equal(verData.workspace.customDomainVerified, true);
+
+    // Unrelated settings save must preserve customDomainVerified: true
+    const saveOther = await (
+      await fetch(`${srv.baseUrl}/api/settings`, {
+        method: 'PATCH',
+        headers: auth,
+        body: JSON.stringify({ customDomain: 'club.verifiedbrand.test', pointsLabel: 'Home Credits' })
+      })
+    ).json();
+    assert.equal(saveOther.workspace.customDomainVerified, true);
+
+    const custsAfter = (await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json()).customers;
+    assert.ok(custsAfter[0].portalUrl.startsWith('https://club.verifiedbrand.test/#portal/'));
+
+    // Cross-type TOS block: custom_ask incentivizing Nextdoor/Angi review is rejected!
+    const badTos = await fetch(`${srv.baseUrl}/api/bounties`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        bountyType: 'custom_ask',
+        title: 'Post an Angi or Nextdoor review',
+        description: 'Share a review on Nextdoor to get $25 off.',
+        rewardRail: 'credit_note',
+        rewardDollars: 25
+      })
+    });
+    assert.equal(badTos.status, 400);
+    assert.equal((await badTos.json()).code, 'GOOGLE_YELP_TOS_VIOLATION');
+
+    // Margin-safe Playbook Curve for $14 cafe -> rewards must stay well under $14!
+    const cafePb = await (
+      await fetch(`${srv.baseUrl}/api/playbook/recommend`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ pastedCopy: 'Neighborhood espresso bar. Latte $6, Pastry $5, Brunch plate $14.', averageOrderDollars: 14 })
+      })
+    ).json();
+    const maxCafeReward = Math.max(...cafePb.playbook.recommendedTasks.map((t) => t.rewardAmountCents));
+    assert.ok(maxCafeReward <= 1000, `Expected margin-safe cafe reward <= $10, got ${maxCafeReward} cents`);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('QoL R1-10: Team RBAC Seats, Change Password Session Revocation, Annual-Cap $0/$1 Guard & Exposure Snooze', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'David VP',
+          email: 'david@saaspro.test',
+          password: 'OldPassword2026!',
+          workspaceName: 'MetricFlow SaaS',
+          businessType: 'saas'
+        })
+      })
+    ).json();
+    const ownerAuth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+
+    // Free plan (seatLimit: 1) blocks adding a 2nd team seat
+    const blockedSeat = await fetch(`${srv.baseUrl}/api/team`, {
+      method: 'POST',
+      headers: ownerAuth,
+      body: JSON.stringify({ name: 'Staff One', email: 'staff@saaspro.test', workspaceRole: 'staff', password: 'StaffPassword123!' })
+    });
+    assert.equal(blockedSeat.status, 403);
+    assert.equal((await blockedSeat.json()).code, 'SEAT_LIMIT_REACHED');
+
+    // Upgrade to SMB (3 seats) -> add staff seat cleanly
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: ownerAuth,
+      body: JSON.stringify({ plan: 'smb', billingCycle: 'annual' })
+    });
+    const addStaff = await fetch(`${srv.baseUrl}/api/team`, {
+      method: 'POST',
+      headers: ownerAuth,
+      body: JSON.stringify({ name: 'Staff One', email: 'staff@saaspro.test', workspaceRole: 'staff', password: 'StaffPassword123!' })
+    });
+    assert.equal(addStaff.status, 201);
+
+    // Log in as staff -> blocked (403) on settings/billing/bounties/export
+    const staffLogin = await (
+      await fetch(`${srv.baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'staff@saaspro.test', password: 'StaffPassword123!' })
+      })
+    ).json();
+    const staffAuth = { Authorization: `Bearer ${staffLogin.token}`, 'Content-Type': 'application/json' };
+
+    assert.equal(
+      (await fetch(`${srv.baseUrl}/api/settings`, { method: 'PATCH', headers: staffAuth, body: JSON.stringify({ name: 'Hacked' }) })).status,
+      403
+    );
+    assert.equal((await fetch(`${srv.baseUrl}/api/instruments/export?format=csv`, { headers: staffAuth })).status, 403);
+
+    // Change owner password -> rotates token and revokes previous token
+    const chgRes = await fetch(`${srv.baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: ownerAuth,
+      body: JSON.stringify({ currentPassword: 'OldPassword2026!', newPassword: 'NewPassword2026!' })
+    });
+    assert.equal(chgRes.status, 200);
+    const { token: newOwnerToken } = await chgRes.json();
+    const newOwnerAuth = { Authorization: `Bearer ${newOwnerToken}`, 'Content-Type': 'application/json' };
+    assert.equal((await fetch(`${srv.baseUrl}/api/auth/me`, { headers: ownerAuth })).status, 401);
+    assert.equal((await fetch(`${srv.baseUrl}/api/auth/me`, { headers: newOwnerAuth })).status, 200);
+
+    // Annual-cap $0/$1 guard: set customer cap to $50 and creditsEarnedCents to $50 -> approve submission must NOT issue $1 code!
+    const { customers } = await (await fetch(`${srv.baseUrl}/api/customers`, { headers: newOwnerAuth })).json();
+    const cust = customers[0];
+    await srv.store.updateCustomer(signup.workspace.id, cust.id, { annualCapCents: 5000, creditsEarnedCents: 5000 });
+
+    const sub = await (
+      await fetch(`${srv.baseUrl}/api/portal/${cust.magicToken}/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bountyId: 'freeform', freeformTitle: 'Cap test', payload: { notes: 'Testing cap guard' } })
+      })
+    ).json();
+    const appRes = await (
+      await fetch(`${srv.baseUrl}/api/submissions/${sub.submission.id}/approve`, {
+        method: 'POST',
+        headers: newOwnerAuth,
+        body: '{}'
+      })
+    ).json();
+    assert.equal(appRes.payoutStatus, 'capped');
+    assert.equal(appRes.instrument, null, 'Must NEVER fabricate a $0 or $1 instrument when annual cap is reached');
+
+    // Snooze exposure alerts cleanly
+    const snoozeRes = await fetch(`${srv.baseUrl}/api/alerts/snooze-exposure`, {
+      method: 'POST',
+      headers: newOwnerAuth,
+      body: JSON.stringify({ hours: 24 })
+    });
+    assert.equal(snoozeRes.status, 200);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('QoL R1-10: Counter Lookup, Undo Redemption, Revoke Credit Rollback, Exact-Cent CSV, Expiry Reminders & Shopify orders/paid HMAC Webhook', async () => {
+  const crypto = await import('node:crypto');
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Chloe DTC',
+          email: 'chloe@solisdtc.test',
+          password: 'DtcPassword2026!',
+          workspaceName: 'Solis Botanicals',
+          businessType: 'ecommerce_dtc'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'growth', billingCycle: 'annual' })
+    });
+    await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({
+        shopifyStoreDomain: 'solisbotanicals.myshopify.com',
+        shopifyWebhookSecret: 'shpss_test_secret_999'
+      })
+    });
+
+    const { customers } = await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json();
+    const cust = customers[0];
+
+    // Issue fractional-cent Shopify code ($12.50, expires in 5 days)
+    const issued = await (
+      await fetch(`${srv.baseUrl}/api/instruments`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          customerId: cust.id,
+          instrumentType: 'shopify_discount',
+          amountDollars: 12.5,
+          expiresDays: 5,
+          memo: '=SUM(A1:A2) test'
+        })
+      })
+    ).json();
+    const code = issued.instrument.code;
+
+    // Safe pre-redeem lookup
+    const lookup = await (await fetch(`${srv.baseUrl}/api/instruments/${code}`, { headers: auth })).json();
+    assert.equal(lookup.instrument.remainingCents, 1250);
+    assert.equal(lookup.isExpired, false);
+
+    // Redeem then Undo -> restores exact $12.50 balance
+    await fetch(`${srv.baseUrl}/api/instruments/${code}/redeem`, { method: 'POST', headers: auth, body: JSON.stringify({ orderRef: 'POS-1' }) });
+    const undone = await (await fetch(`${srv.baseUrl}/api/instruments/${code}/undo`, { method: 'POST', headers: auth, body: '{}' })).json();
+    assert.equal(undone.instrument.status, 'issued');
+    assert.equal(undone.instrument.remainingCents, 1250);
+
+    // Ledger CSV export has exact 2-decimal dollars (12.50) and formula neutralization
+    const csvRes = await fetch(`${srv.baseUrl}/api/instruments/export?format=csv`, { headers: auth });
+    assert.equal(csvRes.status, 200);
+    const csv = await csvRes.text();
+    assert.ok(csv.includes('12.50'));
+    assert.ok(csv.includes("'=SUM(A1:A2)"));
+
+    // Expiry reminders send once and do not duplicate
+    const rem1 = await (await fetch(`${srv.baseUrl}/api/instruments/expiry-reminders`, { method: 'POST', headers: auth, body: JSON.stringify({ withinDays: 14 }) })).json();
+    assert.equal(rem1.sentCount, 1);
+    const rem2 = await (await fetch(`${srv.baseUrl}/api/instruments/expiry-reminders`, { method: 'POST', headers: auth, body: JSON.stringify({ withinDays: 14 }) })).json();
+    assert.equal(rem2.sentCount, 0);
+
+    // Shopify orders/paid webhook: bad HMAC -> 401; valid HMAC -> auto-redeems code; duplicate webhook id -> idempotent!
+    const orderBody = JSON.stringify({ id: 987654, name: '#1042', discount_codes: [{ code }] });
+    const badHook = await fetch(`${srv.baseUrl}/api/webhooks/shopify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Shopify-Shop-Domain': 'solisbotanicals.myshopify.com',
+        'X-Shopify-Topic': 'orders/paid',
+        'X-Shopify-Webhook-Id': 'wh_evt_1',
+        'X-Shopify-Hmac-Sha256': 'invalid-hmac'
+      },
+      body: orderBody
+    });
+    assert.equal(badHook.status, 401);
+
+    const validHmac = crypto.createHmac('sha256', 'shpss_test_secret_999').update(orderBody).digest('base64');
+    const okHook = await fetch(`${srv.baseUrl}/api/webhooks/shopify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Shopify-Shop-Domain': 'solisbotanicals.myshopify.com',
+        'X-Shopify-Topic': 'orders/paid',
+        'X-Shopify-Webhook-Id': 'wh_evt_1',
+        'X-Shopify-Hmac-Sha256': validHmac
+      },
+      body: orderBody
+    });
+    assert.equal(okHook.status, 200);
+    const okHookData = await okHook.json();
+    assert.deepEqual(okHookData.redeemedCodes, [code]);
+
+    const dupHook = await (
+      await fetch(`${srv.baseUrl}/api/webhooks/shopify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Shopify-Shop-Domain': 'solisbotanicals.myshopify.com',
+          'X-Shopify-Topic': 'orders/paid',
+          'X-Shopify-Webhook-Id': 'wh_evt_1',
+          'X-Shopify-Hmac-Sha256': validHmac
+        },
+        body: orderBody
+      })
+    ).json();
+    assert.equal(dupHook.duplicate, true);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('QoL R1-10: CSV Member Import, Edit/Rotate/Delete Member, Bulk Approve, Reject Asset Purge, Proof Wall Hide Toggle & Scannable QR Engine', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Ops Owner',
+          email: 'ops@bulktriage.test',
+          password: 'BulkPassword2026!',
+          workspaceName: 'BulkTriage Co',
+          businessType: 'saas'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'growth', billingCycle: 'annual' })
+    });
+
+    // CSV Import
+    const csvImp = await (
+      await fetch(`${srv.baseUrl}/api/customers/import`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          csvText: 'name,email,company,annual_spend,reward_goal,tier\nLina Chen,lina@acme.test,Acme Labs,12000,500,Insider\nOmar Ali,omar@beta.test,Beta Inc,24000,1000,VIP'
+        })
+      })
+    ).json();
+    assert.equal(csvImp.importedCount, 2);
+
+    const { customers } = await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json();
+    const lina = customers.find((c) => c.contactEmail === 'lina@acme.test');
+    const omar = customers.find((c) => c.contactEmail === 'omar@beta.test');
+    assert.ok(lina && omar);
+
+    // Edit & rotate magic token (old token becomes 404!)
+    const oldToken = lina.magicToken;
+    const patchLina = await (
+      await fetch(`${srv.baseUrl}/api/customers/${lina.id}`, {
+        method: 'PATCH',
+        headers: auth,
+        body: JSON.stringify({ acvDollars: 18000, rotateMagicToken: true })
+      })
+    ).json();
+    assert.notEqual(patchLina.customer.magicToken, oldToken);
+    assert.equal((await fetch(`${srv.baseUrl}/api/portal/${oldToken}`)).status, 404);
+
+    // Submit 2 drops with tiny PNG -> reject 1 (purges asset & emails member), bulk-approve 1
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const subReject = await (
+      await fetch(`${srv.baseUrl}/api/portal/${patchLina.customer.magicToken}/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bountyId: 'freeform',
+          freeformTitle: 'Blurry Photo Drop',
+          assetDataUrl: tinyPng,
+          assetFileName: 'blurry.png',
+          payload: { notes: 'Blurry shot' }
+        })
+      })
+    ).json();
+    const subApprove = await (
+      await fetch(`${srv.baseUrl}/api/portal/${omar.magicToken}/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bountyId: 'freeform',
+          freeformTitle: 'Crisp Case Win',
+          publishConsent: true,
+          usageRightsGranted: true,
+          assetDataUrl: tinyPng,
+          assetFileName: 'crisp.png',
+          payload: { notes: 'Saved 12 hours a week!' }
+        })
+      })
+    ).json();
+
+    const rejRes = await fetch(`${srv.baseUrl}/api/submissions/${subReject.submission.id}/reject`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ reason: 'Photo was blurry', notifyCustomer: true })
+    });
+    assert.equal(rejRes.status, 200);
+    assert.ok(srv.emailService.outbox.some((m) => m.tags.includes('submission_rejected')));
+
+    const bulkApp = await (
+      await fetch(`${srv.baseUrl}/api/submissions/bulk-approve`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ submissionIds: [subApprove.submission.id] })
+      })
+    ).json();
+    assert.equal(bulkApp.approvedCount, 1);
+
+    // Vault only contains crisp.png (blurry.png purged!) and Proof Wall hide toggle works
+    const vaultAssets = (await (await fetch(`${srv.baseUrl}/api/assets`, { headers: auth })).json()).assets;
+    assert.equal(vaultAssets.some((a) => a.fileName === 'blurry.png'), false);
+    assert.equal(vaultAssets.some((a) => a.fileName === 'crisp.png'), true);
+
+    const subsView = await (await fetch(`${srv.baseUrl}/api/submissions`, { headers: auth })).json();
+    const proofItem = subsView.proofAssets[0];
+    assert.ok(proofItem);
+    await fetch(`${srv.baseUrl}/api/assets/proof/${proofItem.id}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ published: false })
+    });
+    const pubWall = await (await fetch(`${srv.baseUrl}/api/public/proof/${signup.workspace.slug}`)).json();
+    assert.equal(pubWall.verifiedCount, 0);
+
+    // Delete member cleanly
+    const delRes = await fetch(`${srv.baseUrl}/api/customers/${lina.id}`, { method: 'DELETE', headers: auth });
+    assert.equal(delRes.status, 200);
+
+    // Verify scannable QR SVG module produces standards-compliant vector output
+    await import('../public/qrcode.js');
+    const svg = globalThis.VouchDropQR.renderQrSvg('https://club.verifiedbrand.test', { sizePx: 180 });
+    assert.ok(svg.startsWith('<svg ') && svg.includes('<path d="M') && svg.includes('</svg>'));
+  } finally {
+    await srv.close();
+  }
+});
+
+

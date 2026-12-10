@@ -7,10 +7,17 @@ export const BUSINESS_TYPES = [
     tagline: 'Put a QR code at checkout and let regulars step up for store vouchers, Shopify perks, and insider drops.'
   },
   {
+    id: 'ecommerce_dtc',
+    name: 'Ecommerce / Shopify Brand',
+    shortLabel: 'Ecommerce / DTC',
+    examples: 'Shopify brands, skincare, apparel, coffee roasters, supplements, home goods',
+    tagline: 'Turn post-purchase unboxing moments into Shopify discount codes, UGC photos, and friend referrals.'
+  },
+  {
     id: 'smb_services',
     name: 'SMB & Local Services',
     shortLabel: 'SMB Services',
-    examples: 'Agencies, home services, dental/medspas, coaches, contractors',
+    examples: 'Agencies, home services, HVAC, dental/medspas, coaches, contractors',
     tagline: 'Turn satisfied clients into neighbor referrals, photo stories, and tracked invoice credit notes.'
   },
   {
@@ -21,6 +28,57 @@ export const BUSINESS_TYPES = [
     tagline: 'Replace blanket renewal discounts with earned credits, tracked credit notes, and peer reference calls.'
   }
 ];
+
+export const VERTICAL_VOICE = {
+  brick_and_mortar: {
+    clubName: 'Private Regulars Club',
+    memberNoun: 'Regular',
+    defaultCompany: 'Local Regular',
+    defaultPointsLabel: 'Club Stamps',
+    defaultExpiryDays: 60,
+    proofBadge: 'Verified Regular',
+    proofCta: 'Love us too? Join the Regulars Club for insider perks ->',
+    tone: 'casual'
+  },
+  ecommerce_dtc: {
+    clubName: 'VIP Insider Club',
+    memberNoun: 'VIP Insider',
+    defaultCompany: 'VIP Shopper',
+    defaultPointsLabel: 'VIP Points',
+    defaultExpiryDays: 90,
+    proofBadge: 'Verified Buyer',
+    proofCta: 'Love your order? Join the VIP Insider Club for store perks ->',
+    tone: 'casual'
+  },
+  smb_services: {
+    clubName: 'VIP Client Club',
+    memberNoun: 'VIP Client',
+    defaultCompany: 'Valued Client',
+    defaultPointsLabel: 'Client Credits',
+    defaultExpiryDays: 365,
+    proofBadge: 'Verified Client',
+    proofCta: 'Happy with our work? Join our VIP Client Club ->',
+    tone: 'formal'
+  },
+  saas: {
+    clubName: 'Customer Advisory Portal',
+    memberNoun: 'Advisory Partner',
+    defaultCompany: 'Customer Account',
+    defaultPointsLabel: 'Partner Credits',
+    defaultExpiryDays: 365,
+    proofBadge: 'Verified Customer',
+    proofCta: 'Already a customer? Open the Customer Advisory Portal ->',
+    tone: 'formal'
+  }
+};
+
+export function getVerticalVoice(businessType = 'brick_and_mortar') {
+  return VERTICAL_VOICE[businessType] || VERTICAL_VOICE.brick_and_mortar;
+}
+
+export function getDefaultExpiryDays(businessType = 'brick_and_mortar') {
+  return getVerticalVoice(businessType).defaultExpiryDays || 180;
+}
 
 export const BOUNTY_TYPES = [
   {
@@ -208,6 +266,117 @@ export const SEED_PRESETS = {
         tags: ['Weekend Regular'],
         referenceEligible: true,
         referenceCooldownDays: 90
+      }
+    ]
+  },
+  ecommerce_dtc: {
+    bounties: [
+      {
+        bountyType: 'referral',
+        title: 'Give $15, Get $15 Friend Pass',
+        description: 'Text your private invite link to a friend. They get $15 off their first order, and you unlock a $15 Shopify code.',
+        instructions: 'Share your invite link or drop your friend details below.',
+        rewardRail: 'shopify_discount',
+        rewardAmountCents: 1500,
+        pointsValue: 150,
+        discountPct: 0,
+        rewardLabel: '$15 Off Shopify Code (150 pts)',
+        routingTarget: 'sales_csm_alert',
+        cooldownDays: 7,
+        ftcDisclosureRequired: false,
+        autoApprove: false
+      },
+      {
+        bountyType: 'case_study',
+        title: 'Unboxing Photo + 2-Sentence Review',
+        description: 'Snap your delivery or routine photo and tell us what stood out. Cleared photos unlock 15% off your next box.',
+        instructions: 'Upload 1-4 clear photos and share a quick note on your favorite item.',
+        rewardRail: 'shopify_discount',
+        rewardAmountCents: 1200,
+        pointsValue: 120,
+        discountPct: 15,
+        rewardLabel: '15% Off Shopify Code ($12 val)',
+        routingTarget: 'proof_wall',
+        cooldownDays: 60,
+        ftcDisclosureRequired: false,
+        autoApprove: false
+      },
+      {
+        bountyType: 'product_feedback',
+        title: 'New Drop Early Taste / Formula Feedback',
+        description: 'Try our newest release and share candid notes with our product team for instant store credit.',
+        instructions: 'Tell us what worked and one thing we could improve on the next batch.',
+        rewardRail: 'custom_reward',
+        rewardAmountCents: 1000,
+        pointsValue: 100,
+        discountPct: 0,
+        rewardLabel: '$10 VIP Store Credit (100 pts)',
+        routingTarget: 'product_feedback',
+        cooldownDays: 30,
+        ftcDisclosureRequired: false,
+        autoApprove: true
+      },
+      {
+        bountyType: 'custom_ask',
+        title: 'Instagram / TikTok Story Tag Screenshot',
+        description: 'Tag us in a story or post and upload your screenshot or post URL for a single-use thank-you code.',
+        instructions: 'Paste your social post URL or upload a screenshot.',
+        rewardRail: 'shopify_discount',
+        rewardAmountCents: 1200,
+        pointsValue: 120,
+        discountPct: 15,
+        rewardLabel: '15% Off Shopify Code',
+        routingTarget: 'proof_wall',
+        cooldownDays: 30,
+        ftcDisclosureRequired: false,
+        autoApprove: false
+      },
+      {
+        bountyType: 'custom_ask',
+        title: 'Join Subscribe & Save / Auto-Replenish',
+        description: 'Switch your go-to staple to auto-replenish and unlock $20 off your next box.',
+        instructions: 'Drop your order number or subscription confirmation email.',
+        rewardRail: 'shopify_discount',
+        rewardAmountCents: 2000,
+        pointsValue: 200,
+        discountPct: 0,
+        rewardLabel: '$20 Off Next Box',
+        routingTarget: 'none',
+        cooldownDays: 180,
+        ftcDisclosureRequired: false,
+        autoApprove: false
+      }
+    ],
+    customers: [
+      {
+        companyName: 'VIP Shopper',
+        contactName: 'Sora Takahashi',
+        contactEmail: 'sora@dtcdemo.example',
+        stripeCustomerId: 'cus_dtc_sora',
+        acvCents: 48000,
+        renewalTargetCents: 6000,
+        annualCapCents: 15000,
+        pointsBalance: 420,
+        lifetimePoints: 620,
+        tier: 'Insider',
+        tags: ['Repeat Buyer', 'UGC Creator'],
+        referenceEligible: true,
+        referenceCooldownDays: 60
+      },
+      {
+        companyName: 'VIP Shopper',
+        contactName: 'Elena Vasquez',
+        contactEmail: 'elena@dtcdemo.example',
+        stripeCustomerId: 'cus_dtc_elena',
+        acvCents: 36000,
+        renewalTargetCents: 5000,
+        annualCapCents: 12000,
+        pointsBalance: 180,
+        lifetimePoints: 180,
+        tier: 'Regular',
+        tags: ['Subscriber'],
+        referenceEligible: true,
+        referenceCooldownDays: 60
       }
     ]
   },

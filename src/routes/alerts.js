@@ -51,9 +51,20 @@ export function createAlertsRouter({ store, requireAuth, shopifyService, fulfill
   router.post('/evaluate', requireAuth, async (req, res, next) => {
     try {
       const { workspace, user } = req.auth;
-      const triggered = await fulfillmentService.evaluateExposureAlert(workspace, user);
+      const triggered = await fulfillmentService.evaluateExposureAlert(workspace, user, { force: true });
       const exposure = await shopifyService.computeExposureSummary(workspace);
       return res.json({ ok: true, exposure, triggeredAlert: triggered || null });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/snooze-exposure', requireAuth, async (req, res, next) => {
+    try {
+      const hours = Number(req.body?.hours ?? 24);
+      const mutedUntil = hours > 0 ? new Date(Date.now() + Math.min(720, hours) * 3600 * 1000).toISOString() : null;
+      await store.updateWorkspace(req.auth.workspace.id, { exposureAlertsMutedUntil: mutedUntil });
+      return res.json({ ok: true, exposureAlertsMutedUntil: mutedUntil });
     } catch (err) {
       return next(err);
     }

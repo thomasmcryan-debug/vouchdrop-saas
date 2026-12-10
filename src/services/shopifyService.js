@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { isPaidPlan } from '../data/plans.js';
+import { getDefaultExpiryDays } from '../data/templates.js';
 
 function randomToken(len = 4) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -22,12 +23,47 @@ export function generateInstrumentCode(instrumentType = 'store_voucher') {
   return `VD-${randomToken(4)}-${randomToken(4)}`;
 }
 
-function isValidShopifyDomain(domain) {
+export function isValidShopifyDomain(domain) {
   return /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(String(domain || '').trim());
 }
 
 export function createShopifyAndInstrumentService({ store, fetchImpl = globalThis.fetch }) {
-  async function syncShopifyDiscountCode({ workspace, code, amountCents, discountPct, title }) {
+  let aparDispatcher = null;
+
+  function setAparDispatcher(fn) {
+    aparDispatcher = typeof fn === 'function' ? fn : null;
+  }
+
+  async function notifyAparIfCreditNote(workspace, eventName, instrument, extra = {}) {
+    if (!aparDispatcher || instrument.instrumentType !== 'credit_note') return;
+    try {
+      await aparDispatcher({
+        workspace,
+        submissionId: instrument.submissionId || null,
+        url: workspace.aparWebhookUrl,
+        channel: 'apar_credit_note',
+        targetLabel: `Finance / AP-AR (${instrument.code})`,
+        signWithSecret: workspace.usageWebhookSecret,
+        payloadObj: {
+          event: eventName,
+          code: instrument.code,
+          instrumentId: instrument.id,
+          customerId: instrument.customerId,
+          amountCents: instrument.amountCents,
+          remainingCents: instrument.remainingCents,
+          status: instrument.status,
+          invoiceRef: instrument.invoiceRef || '',
+          orderRef: instrument.orderRef || '',
+          expiresAt: instrument.expiresAt || null,
+          ...extra
+        }
+      });
+    } catch {
+      // Non-fatal webhook failure is logged inside dispatcher
+    }
+  }
+
+  async function syncShopifyDiscountCode({ workspace, code, amountCents, discountPct, title, expiresAt }) {
     const domain = String(workspace.shopifyStoreDomain || '').trim().toLowerCase();
     const token = String(workspace.shopifyAdminToken || '').trim();
 
@@ -46,7 +82,7 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
         : {
             value: {
               discountAmount: {
-                amount: (Math.max(100, Number(amountCents || 0)) / 100).toFixed(2),
+                amount: (Number(amountCents) / 100).toFixed(2),
                 appliesOnEachItem: false
               }
             },
@@ -67,6 +103,7 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
         title: title || `VouchDrop Member Drop ${code}`,
         code,
         startsAt: new Date().toISOString(),
+        ...(expiresAt ? { endsAt: expiresAt } : {}),
         usageLimit: 1,
         appliesOncePerCustomer: true,
         customerSelection: { all: true },
@@ -110,6 +147,82 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     }
   }
 
+  async function deactivateShopifyDiscountCode({ workspace, externalProviderId }) {
+    const domain = String(workspace.shopifyStoreDomain || '').trim().toLowerCase();
+    const token = String(workspace.shopifyAdminToken || '').trim();
+    if (!isPaidPlan(workspace.plan) || !domain || !token || !isValidShopifyDomain(domain) || !externalProviderId) {
+      return { ok: false, skipped: true };
+    }
+    const endpoint = `https://${domain}/admin/api/2025-01/graphql.json`;
+    const mutation = `
+      mutation discountCodeDeactivate($id: ID!) {
+        discountCodeDeactivate(id: $id) {
+          codeDiscountNode { id }
+          userErrors { field message }
+        }
+      }
+    `;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      const res = await fetchImpl(endpoint, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Shopify-Access-Token': token
+        },
+        body: JSON.stringify({ query: mutation, variables: { id: externalProviderId } }),
+        signal: controller.signal
+      });
+      return { ok: res.ok, status: res.status };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function testShopifyConnection(workspace) {
+    const domain = String(workspace.shopifyStoreDomain || '').trim().toLowerCase();
+    const token = String(workspace.shopifyAdminToken || '').trim();
+    if (!domain || !isValidShopifyDomain(domain)) {
+      return { ok: false, domain, error: 'Enter a valid *.myshopify.com store domain first.' };
+    }
+    if (!token) {
+      return { ok: false, domain, error: 'Add your Shopify Admin API access token first.' };
+    }
+    const endpoint = `https://${domain}/admin/api/2025-01/graphql.json`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      const res = await fetchImpl(endpoint, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Shopify-Access-Token': token
+        },
+        body: JSON.stringify({ query: '{ shop { name myshopifyDomain } }' }),
+        signal: controller.signal
+      });
+      const json = await res.json().catch(() => ({}));
+      const shop = json?.data?.shop;
+      if (res.ok && shop?.name) {
+        return { ok: true, shopName: shop.name, domain: shop.myshopifyDomain || domain };
+      }
+      return {
+        ok: false,
+        domain,
+        error: json?.errors?.[0]?.message || `Shopify returned HTTP ${res.status}`
+      };
+    } catch (err) {
+      return { ok: false, domain, error: err.message || 'Shopify connection failed.' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function issueInstrument({
     workspace,
     customer,
@@ -119,11 +232,23 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     discountPct = 0,
     invoiceRef = '',
     memo = '',
-    expiresDays = 180
+    expiresDays = null
   }) {
-    const expiresAt = new Date(Date.now() + Math.max(7, expiresDays) * 86400 * 1000).toISOString();
     const safeAmount = Number.isFinite(Number(amountCents)) ? Math.max(0, Math.round(Number(amountCents))) : 0;
     const safePct = Number.isFinite(Number(discountPct)) ? Math.max(0, Math.min(80, Math.round(Number(discountPct)))) : 0;
+    if (safeAmount <= 0 && safePct <= 0) {
+      const err = new Error('Cannot issue a reward code with $0 value and 0% discount.');
+      err.status = 400;
+      err.code = 'INVALID_INSTRUMENT_VALUE';
+      throw err;
+    }
+
+    const effectiveExpiryDays =
+      expiresDays !== null && Number.isFinite(Number(expiresDays))
+        ? Math.max(7, Math.min(730, Math.round(Number(expiresDays))))
+        : Math.max(7, Math.min(730, Number(workspace.voucherExpiryDays || getDefaultExpiryDays(workspace.businessType))));
+    const expiresAt = new Date(Date.now() + effectiveExpiryDays * 86400 * 1000).toISOString();
+
     let externalProvider = 'vouchdrop';
     let externalProviderId = `vd_inst_${crypto.randomBytes(4).toString('hex')}`;
 
@@ -163,7 +288,8 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
         code: instrument.code,
         amountCents: safeAmount,
         discountPct: safePct,
-        title: `${workspace.name} Member Reward (${customer.contactName})`
+        title: `${workspace.name} Member Reward (${customer.contactName})`,
+        expiresAt
       });
       externalProvider = sync.provider;
       externalProviderId = sync.externalProviderId;
@@ -172,6 +298,16 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
           externalProvider,
           externalProviderId
         })) || instrument;
+      if (sync.warning && workspace.shopifyAdminToken) {
+        await store.createAlert({
+          workspaceId: workspace.id,
+          alertType: 'shopify_sync',
+          severity: 'warning',
+          title: `Shopify Sync Fallback: ${instrument.code}`,
+          message: `Shopify API returned "${sync.warning}". Code ${instrument.code} was saved in sandbox ledger mode; check Settings > Webhooks & Shopify.`,
+          metadata: { code: instrument.code, warning: sync.warning }
+        });
+      }
     }
 
     await store.logRoutingDelivery({
@@ -182,10 +318,15 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
       status: instrumentType === 'shopify_discount' ? externalProvider : 'issued',
       payloadPreview:
         instrumentType === 'credit_note'
-          ? `Issued Credit Note ${instrument.code} for $${(instrument.amountCents / 100).toFixed(2)}`
+          ? `Issued Credit Note ${instrument.code} for $${(instrument.amountCents / 100).toFixed(2)} (exp ${expiresAt.slice(0, 10)})`
           : instrumentType === 'shopify_discount'
             ? `Issued Shopify Code ${instrument.code} (${safePct > 0 ? `${safePct}% off` : `$${(instrument.amountCents / 100).toFixed(2)} off`})`
-            : `Issued Store Voucher ${instrument.code}`
+            : `Issued Store Voucher ${instrument.code} for $${(instrument.amountCents / 100).toFixed(2)}`
+    });
+
+    await notifyAparIfCreditNote(workspace, 'vouchdrop.credit_note.issued', instrument, {
+      customerName: customer.contactName,
+      customerCompany: customer.companyName
     });
 
     return instrument;
@@ -249,6 +390,7 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     const ts = new Date().toISOString();
 
     const historyEntry = {
+      type: 'redeem',
       at: ts,
       appliedCents: requestedCents,
       remainingAfterCents: newRemaining,
@@ -295,7 +437,151 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
       metadata: { code: inst.code, appliedCents: requestedCents, remainingCents: newRemaining }
     });
 
+    await notifyAparIfCreditNote(workspace, 'vouchdrop.credit_note.redeemed', updated, {
+      appliedCents: requestedCents,
+      staffName
+    });
+
     return updated;
+  }
+
+  async function undoRedemption({ workspace, code, staffName = 'Merchant' }) {
+    const clean = String(code || '').trim().toUpperCase();
+    const inst = await store.findInstrumentByCode(workspace.id, clean);
+    if (!inst) {
+      const err = new Error(`Tracking code ${clean} not found.`);
+      err.status = 404;
+      err.code = 'INSTRUMENT_NOT_FOUND';
+      throw err;
+    }
+    if (inst.status !== 'redeemed' && inst.status !== 'partially_redeemed') {
+      const err = new Error(`Code ${clean} has no active redemption to undo.`);
+      err.status = 409;
+      err.code = 'NOTHING_TO_UNDO';
+      throw err;
+    }
+    const history = Array.isArray(inst.redemptionHistory) ? [...inst.redemptionHistory] : [];
+    let lastIdx = -1;
+    for (let i = history.length - 1; i >= 0; i -= 1) {
+      if ((history[i].type || 'redeem') === 'redeem' && !history[i].undone) {
+        lastIdx = i;
+        break;
+      }
+    }
+    if (lastIdx === -1) {
+      const err = new Error(`No undoable redemption found on ${clean}.`);
+      err.status = 409;
+      err.code = 'NOTHING_TO_UNDO';
+      throw err;
+    }
+    const lastEntry = history[lastIdx];
+    const ageMs = Date.now() - new Date(lastEntry.at).getTime();
+    if (ageMs > 7 * 86400 * 1000) {
+      const err = new Error('Redemptions older than 7 days cannot be undone automatically. Issue a replacement code instead.');
+      err.status = 409;
+      err.code = 'UNDO_WINDOW_EXPIRED';
+      throw err;
+    }
+
+    const restoredCents = Math.min(inst.amountCents, Number(inst.remainingCents || 0) + Number(lastEntry.appliedCents || 0));
+    const newStatus = restoredCents >= inst.amountCents ? 'issued' : 'partially_redeemed';
+    const ts = new Date().toISOString();
+    history[lastIdx] = { ...lastEntry, undone: true, undoneAt: ts };
+    history.push({
+      type: 'undo',
+      at: ts,
+      restoredCents: Number(lastEntry.appliedCents || 0),
+      remainingAfterCents: restoredCents,
+      staffName: String(staffName || 'Merchant').slice(0, 60)
+    });
+
+    const updated = await store.undoInstrumentRedemptionAtomic(workspace.id, inst.id, inst.remainingCents, {
+      remainingCents: restoredCents,
+      status: newStatus,
+      redeemedAt: null,
+      redemptionHistory: history
+    });
+
+    if (!updated) {
+      const err = new Error(`Code ${clean} changed concurrently. Refresh and retry.`);
+      err.status = 409;
+      err.code = 'INSTRUMENT_CONFLICT';
+      throw err;
+    }
+
+    if (inst.submissionId) {
+      await store.updateSubmission(workspace.id, inst.submissionId, { voucherRedeemedAt: null }).catch(() => {});
+    }
+
+    await store.logRoutingDelivery({
+      workspaceId: workspace.id,
+      submissionId: inst.submissionId,
+      channel: 'instrument_undo',
+      targetLabel: `${inst.instrumentType} (${inst.code})`,
+      status: newStatus,
+      payloadPreview: `Undid $${(Number(lastEntry.appliedCents || 0) / 100).toFixed(2)} redemption by ${staffName}. Restored balance: $${(restoredCents / 100).toFixed(2)}`
+    });
+
+    await notifyAparIfCreditNote(workspace, 'vouchdrop.credit_note.undone', updated, {
+      restoredCents: Number(lastEntry.appliedCents || 0),
+      staffName
+    });
+
+    return updated;
+  }
+
+  async function revokeInstrument({ workspace, code, reason = '', staffName = 'Merchant' }) {
+    const clean = String(code || '').trim().toUpperCase();
+    const inst = await store.findInstrumentByCode(workspace.id, clean);
+    if (!inst) {
+      const err = new Error(`Tracking code ${clean} not found.`);
+      err.status = 404;
+      err.code = 'INSTRUMENT_NOT_FOUND';
+      throw err;
+    }
+    if (inst.status === 'redeemed' || inst.status === 'revoked') {
+      const err = new Error(`Cannot revoke code ${clean} with status "${inst.status}".`);
+      err.status = 409;
+      err.code = 'INSTRUMENT_NOT_REVOCABLE';
+      throw err;
+    }
+
+    const rolledBackCents = Number(inst.remainingCents || 0);
+    const updated = await store.updateInstrument(workspace.id, inst.id, {
+      status: 'revoked',
+      remainingCents: 0,
+      memo: reason ? `${inst.memo ? `${inst.memo} | ` : ''}Revoked: ${String(reason).slice(0, 120)}` : inst.memo
+    });
+
+    if (rolledBackCents > 0) {
+      const cust = await store.getCustomer(workspace.id, inst.customerId);
+      if (cust) {
+        await store.updateCustomer(workspace.id, cust.id, {
+          creditsEarnedCents: Math.max(0, Number(cust.creditsEarnedCents || 0) - rolledBackCents)
+        });
+      }
+    }
+
+    if (inst.externalProvider === 'shopify_live' && inst.externalProviderId) {
+      await deactivateShopifyDiscountCode({ workspace, externalProviderId: inst.externalProviderId }).catch(() => {});
+    }
+
+    await store.logRoutingDelivery({
+      workspaceId: workspace.id,
+      submissionId: inst.submissionId,
+      channel: 'instrument_revoked',
+      targetLabel: `${inst.instrumentType} (${inst.code})`,
+      status: 'revoked',
+      payloadPreview: `Revoked by ${staffName}. Rolled back $${(rolledBackCents / 100).toFixed(2)} unredeemed credit.${reason ? ` Reason: ${reason}` : ''}`
+    });
+
+    await notifyAparIfCreditNote(workspace, 'vouchdrop.credit_note.revoked', updated, {
+      rolledBackCents,
+      reason,
+      staffName
+    });
+
+    return { instrument: updated, rolledBackCents };
   }
 
   async function computeExposureSummary(workspace) {
@@ -307,7 +593,15 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     const totalExposureCents = active.reduce((s, i) => s + Number(i.remainingCents || 0), 0);
     const totalRedeemedCents = instruments.reduce((sum, i) => {
       if (Array.isArray(i.redemptionHistory) && i.redemptionHistory.length > 0) {
-        return sum + i.redemptionHistory.reduce((hSum, h) => hSum + Number(h.appliedCents || 0), 0);
+        return (
+          sum +
+          i.redemptionHistory.reduce((hSum, h) => {
+            if ((h.type || 'redeem') === 'redeem' && !h.undone) {
+              return hSum + Number(h.appliedCents || 0);
+            }
+            return hSum;
+          }, 0)
+        );
       }
       if (i.status === 'redeemed' || i.status === 'partially_redeemed') {
         return sum + Math.max(0, Number(i.amountCents || 0) - Number(i.remainingCents || 0));
@@ -331,8 +625,13 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
   }
 
   return {
+    setAparDispatcher,
     issueInstrument,
     redeemInstrument,
+    undoRedemption,
+    revokeInstrument,
+    testShopifyConnection,
+    deactivateShopifyDiscountCode,
     computeExposureSummary
   };
 }
