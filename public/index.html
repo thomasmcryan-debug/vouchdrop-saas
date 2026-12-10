@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VouchDrop | Trade Invoice Credits for Verified Customer Proof</title>
+  <meta name="description" content="VouchDrop is the Stripe-native customer bounty and reference concierge platform. Replace blanket renewal discounts with verified case studies, referrals, reference calls, honest reviews, and product feedback." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="#overview" class="brand-logo" id="brand-logo" aria-label="VouchDrop Home">
+        <svg class="brand-mark" width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="7" fill="#0D1F1A" />
+          <path d="M10 18.5 L15.5 24 L26 12.5" fill="none" stroke="#0F9D68" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="27" cy="27" r="3" fill="#FFFFFF" />
+        </svg>
+        <span class="brand-wordmark">Vouch<span>Tab</span></span>
+      </a>
+
+      <nav class="mode-switcher" aria-label="Primary navigation" id="mode-switcher">
+        <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview">Overview</button>
+        <button type="button" class="nav-tab" data-view="bounties" id="tab-bounties">Bounty Studio</button>
+        <button type="button" class="nav-tab" data-view="customers" id="tab-customers">Renewals &amp; Roster</button>
+        <button type="button" class="nav-tab" data-view="portal" id="tab-portal">Customer Portal</button>
+        <button type="button" class="nav-tab" data-view="verify" id="tab-verify">Verify &amp; Proof</button>
+        <button type="button" class="nav-tab" data-view="settings" id="tab-settings">Settings &amp; Billing</button>
+      </nav>
+
+      <div class="header-actions" id="header-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
+        <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Launch Free</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+  <main class="site-main">
+    <!-- ==================== VIEW 1: PUBLIC OVERVIEW ==================== -->
+    <section class="view-section is-visible" id="view-overview" data-view-panel="overview">
+      <div class="hero-band">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow">CUSTOMER BOUNTY &amp; REFERENCE ENGINE FOR B2B SAAS</div>
+            <h1 class="hero-title">Stop giving discounts for nothing. Trade <span class="accent-emerald">invoice credits</span> for verified human proof.</h1>
+            <p class="hero-subtitle">
+              When AI floods every inbox and website, real customer proof is the only currency buyers trust. VouchDrop turns blanket renewal discounts into an a la carte bounty menu: customers earn Stripe credits, usage grants, or custom perks by taking reference calls, sharing case studies, submitting honest reviews, testing features, and referring peers.
+            </p>
+            <div class="hero-cta-row">
+              <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Create Free Sandbox</button>
+              <button type="button" class="btn btn-outline btn-lg" id="hero-roi-btn">Model Margin Savings</button>
+            </div>
+            <div class="hero-proof-strip">
+              <div class="proof-metric">
+                <span class="mono-num">4 Rails</span>
+                <span>Stripe, Coupons, Usage Webhooks, Custom</span>
+              </div>
+              <div class="proof-metric">
+                <span class="mono-num">FTC Safe</span>
+                <span>Neutral honest-review guardrails built in</span>
+              </div>
+              <div class="proof-metric">
+                <span class="mono-num">1-Click</span>
+                <span>Auto-publish Proof Wall &amp; Slack/Sales routing</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <div class="ledger-preview-card">
+              <div class="card-head-row">
+                <span class="micro-label">LIVE RENEWAL BOUNTY PREVIEW</span>
+                <span class="status-badge is-emerald" id="hero-demo-badge">$1,100 / $1,500 UNLOCKED</span>
+              </div>
+              <p class="ledger-account-title">Northstar Logistics | Annual Renewal ($36,000 ACV)</p>
+              <div class="progress-track">
+                <div class="progress-fill" id="hero-demo-bar" style="width: 73%;"></div>
+              </div>
+              <div class="preview-ledger-list" id="hero-demo-items">
+                <button type="button" class="ledger-item is-earned" data-demo-toggle="0">
+                  <div>
+                    <strong>15-Min Buyer Reference Call</strong>
+                    <span>Prospect: HarborFreight Cloud | 90d burnout cap armed</span>
+                  </div>
+                  <span class="mono-num accent-emerald">+$350</span>
+                </button>
+                <button type="button" class="ledger-item is-earned" data-demo-toggle="1">
+                  <div>
+                    <strong>3-Min Async Case Study &amp; Quote</strong>
+                    <span>Published to Verified Proof Wall with customer consent</span>
+                  </div>
+                  <span class="mono-num accent-emerald">+$250</span>
+                </button>
+                <button type="button" class="ledger-item is-earned" data-demo-toggle="2">
+                  <div>
+                    <strong>Warm Peer Referral Intro</strong>
+                    <span>Routed to #sales-referrals Slack &amp; CSM owner</span>
+                  </div>
+                  <span class="mono-num accent-emerald">+$500</span>
+                </button>
+                <button type="button" class="ledger-item" data-demo-toggle="3">
+                  <div>
+                    <strong>Beta UX Stress Test Feedback</strong>
+                    <span>Click to simulate unlocking +$150 usage credit</span>
+                  </div>
+                  <span class="mono-num">+$150</span>
+                </button>
+              </div>
+              <div class="preview-ledger-foot">
+                <span>Blanket 20% discount avoided: <strong class="mono-num">$7,200</strong></span>
+                <span class="accent-emerald"><strong>Net margin saved: <span class="mono-num" id="hero-demo-saved">$6,100</span></strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6-Bounty Balanced Grid (3x2, Zero Orphan Holes) -->
+      <div class="editorial-section">
+        <div class="container">
+          <div class="section-header">
+            <div class="eyebrow">A LA CARTE PARTICIPATION MENU</div>
+            <h2>Six verified customer acts. Four automated fulfillment rails.</h2>
+          </div>
+          <div class="bounty-overview-grid" id="overview-bounty-types"></div>
+        </div>
+      </div>
+
+      <!-- Margin & Proof ROI Calculator -->
+      <div class="editorial-section section-tinted" id="roi-section">
+        <div class="container">
+          <div class="section-header">
+            <div class="eyebrow">RENEWAL MARGIN &amp; PROOF ROI CALCULATOR</div>
+            <h2>See what replacing unconditioned discounts is worth.</h2>
+          </div>
+          <div class="roi-layout">
+            <div class="roi-controls">
+              <div class="control-group">
+                <div class="control-label-row">
+                  <label for="roi-customers">Active B2B Customer Accounts</label>
+                  <span class="mono-val" id="roi-customers-val">80 accounts</span>
+                </div>
+                <input type="range" id="roi-customers" min="10" max="500" step="5" value="80" />
+              </div>
+              <div class="control-group">
+                <div class="control-label-row">
+                  <label for="roi-acv">Average Annual Contract Value (ACV)</label>
+                  <span class="mono-val" id="roi-acv-val">$24,000</span>
+                </div>
+                <input type="range" id="roi-acv" min="3000" max="150000" step="1000" value="24000" />
+              </div>
+              <div class="control-group">
+                <div class="control-label-row">
+                  <label for="roi-discount-rate">Accounts Requesting Renewal Discounts</label>
+                  <span class="mono-val" id="roi-discount-rate-val">30%</span>
+                </div>
+                <input type="range" id="roi-discount-rate" min="10" max="70" step="5" value="30" />
+              </div>
+              <div class="control-group">
+                <div class="control-label-row">
+                  <label for="roi-blanket-pct">Typical Blanket Discount Given Today</label>
+                  <span class="mono-val" id="roi-blanket-pct-val">18%</span>
+                </div>
+                <input type="range" id="roi-blanket-pct" min="5" max="35" step="1" value="18" />
+              </div>
+            </div>
+
+            <div class="roi-results">
+              <div>
+                <span class="eyebrow">ESTIMATED ANNUAL CASH MARGIN PROTECTED</span>
+                <div class="roi-big-number" id="roi-margin-saved">$79,680</div>
+                <p class="muted-text" id="roi-summary-note">By capping participation credits at 6% average instead of 18% unconditioned concessions.</p>
+              </div>
+              <div class="roi-breakdown-grid">
+                <div class="roi-stat">
+                  <span class="roi-stat-label">Verified Proof Assets / Yr</span>
+                  <strong class="mono-num" id="roi-proof-assets">36 stories &amp; calls</strong>
+                </div>
+                <div class="roi-stat">
+                  <span class="roi-stat-label">Warm Referrals Generated</span>
+                  <strong class="mono-num" id="roi-referrals">14 warm intros</strong>
+                </div>
+                <div class="roi-stat">
+                  <span class="roi-stat-label">Recommended VouchDrop Plan</span>
+                  <strong id="roi-rec-plan">Starter ($122/mo annual)</strong>
+                </div>
+                <div class="roi-stat">
+                  <span class="roi-stat-label">Projected ROI Multiple</span>
+                  <strong class="mono-num accent-emerald" id="roi-multiple">54x</strong>
+                </div>
+              </div>
+              <button type="button" class="btn btn-emerald btn-full" id="roi-start-cta">Launch Your Customer Bounty Menu</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pricing Section -->
+      <div class="editorial-section" id="pricing-section">
+        <div class="container">
+          <div class="section-header section-header-split">
+            <div>
+              <div class="eyebrow">TRANSPARENT FOUNDER-FRIENDLY PRICING</div>
+              <h2>Start in the free sandbox. Scale when credits pay for themselves.</h2>
+            </div>
+            <div class="billing-toggle" role="group" aria-label="Billing interval">
+              <button type="button" class="toggle-btn is-active" data-cycle="monthly">Monthly</button>
+              <button type="button" class="toggle-btn" data-cycle="annual">Annual <span class="save-badge">Save 18%</span></button>
+            </div>
+          </div>
+          <div class="pricing-grid" id="overview-pricing-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: BOUNTY STUDIO ==================== -->
+    <section class="view-section" id="view-bounties" data-view-panel="bounties">
+      <div class="container app-container">
+        <div class="auth-gate-banner hidden" id="bounties-auth-banner">
+          <div>
+            <strong>Create a free VouchDrop sandbox to configure bounties, custom rewards, and magic-link portals.</strong>
+            <p>Preloaded with 6 B2B templates and 2 sample renewal accounts immediately on signup.</p>
+          </div>
+          <div class="banner-actions">
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Create Free Sandbox</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
+          </div>
+        </div>
+
+        <div class="section-header section-header-split">
+          <div>
+            <div class="eyebrow">A LA CARTE BOUNTY CATALOG</div>
+            <h2>Bounty Studio &amp; Custom Rewards</h2>
+          </div>
+          <span class="mono-val" id="bounty-quota-label">0 / 6 Bounties</span>
+        </div>
+
+        <div class="studio-split">
+          <form class="panel-card" id="bounty-create-form">
+            <h3>Create New Customer Bounty</h3>
+            <label class="micro-label" for="bnt-type">Bounty Type</label>
+            <select id="bnt-type" class="select-input"></select>
+
+            <label class="micro-label" for="bnt-title">Bounty Title</label>
+            <input type="text" id="bnt-title" class="text-input" placeholder="e.g., 15-Minute Executive Reference Call" required />
+
+            <label class="micro-label" for="bnt-desc">Customer-Facing Description</label>
+            <textarea id="bnt-desc" rows="3" class="text-input" placeholder="Explain clearly what the customer does and what they earn. For public reviews, reward honest feedback regardless of rating." required></textarea>
+
+            <div class="two-col-inputs">
+              <div>
+                <label class="micro-label" for="bnt-rail">Fulfillment Rail</label>
+                <select id="bnt-rail" class="select-input"></select>
+              </div>
+              <div>
+                <label class="micro-label" for="bnt-dollars">Credit Value ($ USD)</label>
+                <input type="number" id="bnt-dollars" class="text-input" min="0" max="50000" step="25" value="200" required />
+              </div>
+            </div>
+
+            <label class="micro-label" for="bnt-reward-label">Custom Reward Display Label</label>
+            <input type="text" id="bnt-reward-label" class="text-input" placeholder="e.g., $200 Stripe Credit or +50,000 API Credits" required />
+
+            <div class="two-col-inputs">
+              <div>
+                <label class="micro-label" for="bnt-routing">Downstream Routing</label>
+                <select id="bnt-routing" class="select-input">
+                  <option value="proof_wall">Publish to Verified Proof Wall</option>
+                  <option value="sales_csm_alert">Alert Sales / CSM (Slack &amp; Email)</option>
+                  <option value="product_feedback">Route to Product Feedback (Slack / Linear)</option>
+                  <option value="none">Reward Fulfillment Only</option>
+                </select>
+              </div>
+              <div>
+                <label class="micro-label" for="bnt-cooldown">Cooldown (Days)</label>
+                <input type="number" id="bnt-cooldown" class="text-input" min="0" max="365" value="90" />
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="bnt-auto-approve" />
+              <span>Auto-approve &amp; fulfill immediately upon submission</span>
+            </label>
+
+            <button type="submit" class="btn btn-emerald btn-full">Add Bounty to Customer Portal</button>
+          </form>
+
+          <div class="bounty-list-col" id="bounties-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: RENEWALS & REFERENCE ROSTER ==================== -->
+    <section class="view-section" id="view-customers" data-view-panel="customers">
+      <div class="container app-container">
+        <div class="section-header section-header-split">
+          <div>
+            <div class="eyebrow">RENEWAL MARGIN DEFENSE &amp; REFERENCE CONCIERGE</div>
+            <h2>Customer Accounts, Renewal Targets &amp; Burnout Caps</h2>
+          </div>
+          <span class="mono-val accent-emerald" id="total-ref-arr-label">Reference-Influenced ARR: $0</span>
+        </div>
+
+        <form class="panel-card customer-add-form" id="customer-create-form">
+          <div class="customer-form-grid">
+            <div>
+              <label class="micro-label" for="cust-company">Company Name</label>
+              <input type="text" id="cust-company" class="text-input" placeholder="Acme Robotics" required />
+            </div>
+            <div>
+              <label class="micro-label" for="cust-contact">Contact Name</label>
+              <input type="text" id="cust-contact" class="text-input" placeholder="Jordan Lee" required />
+            </div>
+            <div>
+              <label class="micro-label" for="cust-email">Contact Email</label>
+              <input type="email" id="cust-email" class="text-input" placeholder="jordan@acmerobotics.io" required />
+            </div>
+            <div>
+              <label class="micro-label" for="cust-acv">Annual ACV ($)</label>
+              <input type="number" id="cust-acv" class="text-input" value="30000" min="500" step="500" required />
+            </div>
+            <div>
+              <label class="micro-label" for="cust-target">Renewal Credit Goal ($)</label>
+              <input type="number" id="cust-target" class="text-input" value="1500" min="50" step="50" required />
+            </div>
+            <div>
+              <label class="micro-label" for="cust-renewal">Renewal Date</label>
+              <input type="date" id="cust-renewal" class="text-input" />
+            </div>
+          </div>
+          <div class="panel-actions">
+            <button type="submit" class="btn btn-ink">Add Customer &amp; Generate Magic Link</button>
+          </div>
+        </form>
+
+        <div class="customers-grid" id="customers-list"></div>
+
+        <div class="panel-card" style="margin-top:20px;">
+          <div class="card-head-row">
+            <h3>Completed Buyer Reference Calls</h3>
+            <span class="micro-label">BURNOUT CAP &amp; PIPELINE ATTRIBUTION</span>
+          </div>
+          <div id="reference-calls-list" class="muted-text">No reference calls logged yet.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: CUSTOMER MAGIC-LINK PORTAL ==================== -->
+    <section class="view-section" id="view-portal" data-view-panel="portal">
+      <div class="container app-container">
+        <div class="portal-switcher-bar hidden" id="portal-vendor-bar">
+          <span class="micro-label">VENDOR PREVIEW MODE</span>
+          <select id="portal-customer-select" class="select-input" style="max-width:300px;"></select>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-copy-portal-link">Copy Magic Link</button>
+        </div>
+
+        <div id="portal-content">
+          <div class="panel-card">
+            <h3>Customer Bounty Portal</h3>
+            <p class="muted-text">Sign in as a vendor to preview a customer's renewal magic-link portal, or open a customer magic link directly.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: VERIFY, PROOF WALL & ROI LEDGER ==================== -->
+    <section class="view-section" id="view-verify" data-view-panel="verify">
+      <div class="container app-container">
+        <div class="section-header section-header-split">
+          <div>
+            <div class="eyebrow">FULFILLMENT, PUBLISHING &amp; ATTRIBUTION</div>
+            <h2>Verification Queue, Verified Proof Wall &amp; CFO Ledger</h2>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-verify">Refresh Ledger</button>
+        </div>
+
+        <form class="panel-card" id="voucher-redeem-form" style="margin-bottom:18px;">
+          <div class="card-head-row">
+            <div>
+              <h3>Counter / Invoice Voucher Redemption</h3>
+              <p class="muted-text">Enter an approved customer voucher code (e.g., VD-XXXX-XXXX) to redeem once at checkout.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="text" id="voucher-redeem-code" class="text-input mono-val" placeholder="VD-XXXX-XXXX" style="width:190px;text-transform:uppercase;" required />
+              <button type="submit" class="btn btn-emerald btn-sm">Redeem Voucher</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="kpi-strip" id="roi-kpi-strip"></div>
+
+        <div class="verify-split">
+          <div class="panel-card">
+            <div class="card-head-row">
+              <h3>Customer Submissions Queue</h3>
+              <span class="micro-label">IDEMPOTENT 1-CLICK FULFILLMENT</span>
+            </div>
+            <div id="submissions-queue-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-head-row">
+              <h3>Internal Routing &amp; Payout Log</h3>
+              <span class="micro-label">STRIPE / SLACK / WEBHOOKS / RESEND</span>
+            </div>
+            <div id="routing-log-list"></div>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-top:20px;">
+          <div class="card-head-row">
+            <div>
+              <h3>Verified Proof Wall (Auto-Published)</h3>
+              <p class="muted-text">Drop this lightweight embed snippet onto your pricing or homepage to display customer-consented proof live.</p>
+            </div>
+            <button type="button" class="btn btn-ink btn-sm" id="btn-copy-embed">Copy Embed Snippet</button>
+          </div>
+          <pre class="embed-code-box" id="proof-embed-snippet"></pre>
+          <div class="proof-wall-grid" id="proof-wall-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: SETTINGS & BILLING ==================== -->
+    <section class="view-section" id="view-settings" data-view-panel="settings">
+      <div class="container app-container">
+        <div class="section-header">
+          <div class="eyebrow">WORKSPACE INTEGRATIONS &amp; VENDOR BILLING</div>
+          <h2>Settings, Outbound Webhooks &amp; Subscription</h2>
+        </div>
+
+        <div class="settings-grid">
+          <form class="panel-card" id="settings-form">
+            <h3>Brand &amp; Routing Webhooks</h3>
+            <label class="micro-label" for="set-ws-name">Workspace / Brand Name</label>
+            <input type="text" id="set-ws-name" class="text-input" required />
+
+            <div class="two-col-inputs">
+              <div>
+                <label class="micro-label" for="set-brand-color">Portal Accent Color</label>
+                <input type="color" id="set-brand-color" class="text-input" value="#0F9D68" />
+              </div>
+              <div>
+                <label class="micro-label" for="set-cap-pct">Default Annual Credit Cap (% ACV)</label>
+                <input type="number" id="set-cap-pct" class="text-input" min="1" max="50" value="15" />
+              </div>
+            </div>
+
+            <label class="micro-label" for="set-slack-sales">Sales / CSM Referral Webhook URL (Slack / CRM)</label>
+            <input type="url" id="set-slack-sales" class="text-input" placeholder="https://hooks.slack.com/services/..." />
+
+            <label class="micro-label" for="set-slack-product">Product Feedback Webhook URL (Slack / Linear)</label>
+            <input type="url" id="set-slack-product" class="text-input" placeholder="https://hooks.slack.com/services/..." />
+
+            <label class="micro-label" for="set-usage-webhook">In-App Usage Credits Webhook URL (HMAC-Signed)</label>
+            <input type="url" id="set-usage-webhook" class="text-input" placeholder="https://api.yourapp.com/vouchdrop/credits" />
+
+            <label class="micro-label" for="set-webhook-secret">Outbound HMAC Signing Secret (Read-Only)</label>
+            <input type="text" id="set-webhook-secret" class="text-input mono-val" readonly />
+
+            <div class="panel-actions">
+              <button type="submit" class="btn btn-ink">Save Integrations</button>
+              <button type="button" class="btn btn-outline" id="btn-logout-all">Log Out All Devices</button>
+            </div>
+          </form>
+
+          <div class="panel-card">
+            <div class="card-head-row">
+              <h3>Current VouchDrop Plan</h3>
+              <span class="status-badge is-emerald" id="set-plan-badge">FREE</span>
+            </div>
+            <p class="muted-text" id="set-plan-meta">Monthly billing | Active</p>
+            <div id="set-usage-meters" class="usage-meters"></div>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-outline" id="btn-billing-portal">Open Stripe Billing Portal</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-top:20px;">
+          <div class="section-header-split">
+            <div>
+              <h3>Upgrade or Downgrade VouchDrop</h3>
+              <p class="muted-text">Stripe Checkout handles live subscriptions cleanly. Annual saves 18%.</p>
+            </div>
+            <div class="billing-toggle" role="group" aria-label="Settings billing cycle">
+              <button type="button" class="toggle-btn is-active" data-settings-cycle="monthly">Monthly</button>
+              <button type="button" class="toggle-btn" data-settings-cycle="annual">Annual</button>
+            </div>
+          </div>
+          <div class="pricing-grid" id="settings-pricing-grid" style="margin-top:16px;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Auth Modal -->
+  <div class="modal-backdrop hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="auth-modal-title">Launch Free VouchDrop Sandbox</h2>
+        <button type="button" class="modal-close" id="btn-close-auth-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab is-active" id="auth-tab-signup">Sign Up (Free)</button>
+        <button type="button" class="auth-tab" id="auth-tab-login">Log In</button>
+      </div>
+      <form id="auth-form" class="auth-form">
+        <div id="signup-fields">
+          <label class="micro-label" for="auth-name">Full Name</label>
+          <input type="text" id="auth-name" class="text-input" placeholder="Alex Rivera" />
+          <label class="micro-label" for="auth-workspace">Business / Shop / Product Name</label>
+          <input type="text" id="auth-workspace" class="text-input" placeholder="RoastCraft Coffee or Acme Cloud" />
+          <label class="micro-label" for="auth-business-type">Business Playbook Preset</label>
+          <select id="auth-business-type" class="select-input">
+            <option value="brick_and_mortar">Brick &amp; Mortar / Local Shop</option>
+            <option value="smb_services">SMB &amp; Local Services</option>
+            <option value="saas">SaaS &amp; Subscriptions</option>
+          </select>
+        </div>
+        <label class="micro-label" for="auth-email">Work Email</label>
+        <input type="email" id="auth-email" class="text-input" placeholder="alex@acmecloud.io" required />
+        <label class="micro-label" for="auth-password">Password (min 8 chars)</label>
+        <input type="password" id="auth-password" class="text-input" minlength="8" placeholder="At least 8 characters" required />
+        <button type="submit" class="btn btn-emerald btn-full" id="auth-submit-btn">Create Free Sandbox</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Customer Submission Modal -->
+  <div class="modal-backdrop hidden" id="submit-modal" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 id="submit-modal-title">Complete Bounty</h2>
+        <button type="button" class="modal-close" id="btn-close-submit-modal" aria-label="Close">&times;</button>
+      </div>
+      <p class="muted-text" id="submit-modal-desc" style="margin-bottom:14px;"></p>
+      <form id="portal-submission-form" class="auth-form">
+        <div id="submit-dynamic-fields"></div>
+        <button type="submit" class="btn btn-emerald btn-full">Submit Verified Participation</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Log Reference Call Modal -->
+  <div class="modal-backdrop hidden" id="refcall-modal" role="dialog" aria-modal="true" aria-labelledby="refcall-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="refcall-modal-title">Log Buyer Reference Call</h2>
+        <button type="button" class="modal-close" id="btn-close-refcall-modal" aria-label="Close">&times;</button>
+      </div>
+      <p class="muted-text" id="refcall-customer-label" style="margin-bottom:12px;"></p>
+      <form id="refcall-form" class="auth-form">
+        <label class="micro-label" for="refcall-prospect">Prospect Company</label>
+        <input type="text" id="refcall-prospect" class="text-input" placeholder="e.g., Summit Global" required />
+        <label class="micro-label" for="refcall-arr">Pipeline / Deal ARR Influenced ($)</label>
+        <input type="number" id="refcall-arr" class="text-input" value="48000" min="0" step="1000" required />
+        <label class="micro-label" for="refcall-notes">Call Notes</label>
+        <textarea id="refcall-notes" rows="3" class="text-input" placeholder="Covered security review, onboarding speed, and ROI timeline..."></textarea>
+        <button type="submit" class="btn btn-ink btn-full">Log Call &amp; Activate Burnout Cooldown</button>
+      </form>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>VouchDrop</strong>
+        <span>Trade invoice credits for verified human proof.</span>
+      </div>
+      <div class="footer-meta">
+        <span>Stripe Billing + Customer Credits + Proof Wall + Resend</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

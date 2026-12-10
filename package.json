@@ -1,0 +1,21 @@
+{
+  "name": "vouchdrop-saas",
+  "version": "1.0.0",
+  "description": "VouchDrop: Stop giving discounts for nothing. Trade invoice credits and custom rewards for verified customer proof, referrals, product feedback, and reference calls.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "migrate": "node db/migrate.js",
+    "test": "node --test test/**/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "stripe": "^17.5.0"
+  }
+}
