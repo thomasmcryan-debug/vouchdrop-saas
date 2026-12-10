@@ -3,37 +3,44 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>VouchDrop | Trade Invoice Credits for Verified Customer Proof</title>
-  <meta name="description" content="VouchDrop is the Stripe-native customer bounty and reference concierge platform. Replace blanket renewal discounts with verified case studies, referrals, reference calls, honest reviews, and product feedback." />
+  <title>VouchDrop | Turn Your Happiest Customers Into Your Secret Sales Team</title>
+  <meta name="description" content="VouchDrop turns your happiest customers into your secret sales, referral, feedback, and proof team with QR walk-in passes, store vouchers, and Stripe invoice credits." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600;1,9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <div class="club-marquee">
+    <div class="container club-marquee-inner">
+      <span>PSST. YOUR REGULARS WANT IN &middot; NO BORING PUNCH CARDS &middot; JUST REAL PERKS</span>
+      <span class="marquee-gold">1 REFERRED CUSTOMER = PAID FOR THE YEAR</span>
+    </div>
+  </div>
   <header class="site-header" id="site-header">
     <div class="container header-inner">
       <a href="#overview" class="brand-logo" id="brand-logo" aria-label="VouchDrop Home">
-        <svg class="brand-mark" width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
-          <rect x="2" y="2" width="32" height="32" rx="7" fill="#0D1F1A" />
-          <path d="M10 18.5 L15.5 24 L26 12.5" fill="none" stroke="#0F9D68" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
-          <circle cx="27" cy="27" r="3" fill="#FFFFFF" />
+        <svg class="brand-mark" width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="18" fill="#0D7A52" stroke="#11211B" stroke-width="2" />
+          <circle cx="20" cy="20" r="14" fill="none" stroke="#F5C451" stroke-width="1.2" stroke-dasharray="2.5 2" />
+          <path d="M20 9 C20 9 12.5 17 12.5 22.3 C12.5 26.6 15.9 29.8 20 29.8 C24.1 29.8 27.5 26.6 27.5 22.3 C27.5 17 20 9 20 9 Z" fill="#F5C451" />
+          <path d="M16.5 22.4 L19.1 25 L24 19.6" fill="none" stroke="#11211B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-        <span class="brand-wordmark">Vouch<span>Tab</span></span>
+        <span class="brand-wordmark">Vouch<span>Drop</span></span>
       </a>
 
       <nav class="mode-switcher" aria-label="Primary navigation" id="mode-switcher">
-        <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview">Overview</button>
-        <button type="button" class="nav-tab" data-view="bounties" id="tab-bounties">Bounty Studio</button>
-        <button type="button" class="nav-tab" data-view="customers" id="tab-customers">Renewals &amp; Roster</button>
-        <button type="button" class="nav-tab" data-view="portal" id="tab-portal">Customer Portal</button>
-        <button type="button" class="nav-tab" data-view="verify" id="tab-verify">Verify &amp; Proof</button>
+        <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview">The Club</button>
+        <button type="button" class="nav-tab" data-view="bounties" id="tab-bounties">Task Menu</button>
+        <button type="button" class="nav-tab" data-view="customers" id="tab-customers">QR &amp; Roster</button>
+        <button type="button" class="nav-tab" data-view="portal" id="tab-portal">Member Pass</button>
+        <button type="button" class="nav-tab" data-view="verify" id="tab-verify">Approve &amp; Redeem</button>
         <button type="button" class="nav-tab" data-view="settings" id="tab-settings">Settings &amp; Billing</button>
       </nav>
 
       <div class="header-actions" id="header-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
-        <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Launch Free</button>
+        <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Open Your Club</button>
       </div>
     </div>
   </header>
@@ -46,27 +53,27 @@
       <div class="hero-band">
         <div class="container hero-grid">
           <div class="hero-copy">
-            <div class="eyebrow">CUSTOMER BOUNTY &amp; REFERENCE ENGINE FOR B2B SAAS</div>
-            <h1 class="hero-title">Stop giving discounts for nothing. Trade <span class="accent-emerald">invoice credits</span> for verified human proof.</h1>
+            <div class="stamp-tag">SECRET REGULARS CLUB &middot; SHOPS, SMBS &amp; SAAS</div>
+            <h1 class="hero-title">Turn your happiest customers into your <span class="accent-italic">secret sales team.</span></h1>
             <p class="hero-subtitle">
-              When AI floods every inbox and website, real customer proof is the only currency buyers trust. VouchDrop turns blanket renewal discounts into an a la carte bounty menu: customers earn Stripe credits, usage grants, or custom perks by taking reference calls, sharing case studies, submitting honest reviews, testing features, and referring peers.
+              Put a QR standee at checkout or a link in your emails. Your regulars tap in, complete 60-second favors (bring a friend, test something new, share a verified spotlight), and unlock store vouchers, Stripe invoice credits, or secret perks.
             </p>
             <div class="hero-cta-row">
-              <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Create Free Sandbox</button>
-              <button type="button" class="btn btn-outline btn-lg" id="hero-roi-btn">Model Margin Savings</button>
+              <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Open Free Club</button>
+              <button type="button" class="btn btn-outline btn-lg" id="hero-roi-btn">Napkin ROI Math</button>
             </div>
             <div class="hero-proof-strip">
               <div class="proof-metric">
-                <span class="mono-num">4 Rails</span>
-                <span>Stripe, Coupons, Usage Webhooks, Custom</span>
+                <span class="mono-num">5-Sec Join</span>
+                <span>Walk-in QR or magic-link pass</span>
               </div>
               <div class="proof-metric">
-                <span class="mono-num">FTC Safe</span>
-                <span>Neutral honest-review guardrails built in</span>
+                <span class="mono-num">1-Click Nod</span>
+                <span>Approve drops from phone or Slack</span>
               </div>
               <div class="proof-metric">
-                <span class="mono-num">1-Click</span>
-                <span>Auto-publish Proof Wall &amp; Slack/Sales routing</span>
+                <span class="mono-num">TOS-Safe</span>
+                <span>Google/Yelp &amp; FTC guardrails built in</span>
               </div>
             </div>
           </div>
