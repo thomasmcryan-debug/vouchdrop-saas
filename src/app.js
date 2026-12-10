@@ -8,12 +8,17 @@ import { createSlidingWindowRateLimiter } from './middleware/rateLimit.js';
 import { securityHeaders } from './middleware/securityHeaders.js';
 import { createEmailService } from './services/email.js';
 import { createFulfillmentService } from './services/fulfillment.js';
+import { createShopifyAndInstrumentService } from './services/shopifyService.js';
 import { createStripeService } from './services/stripeService.js';
+import { createAlertsRouter } from './routes/alerts.js';
+import { createAssetsRouter } from './routes/assets.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createBillingRouter } from './routes/billing.js';
 import { createBountiesRouter } from './routes/bounties.js';
 import { createCatalogRouter } from './routes/catalog.js';
 import { createCustomersRouter } from './routes/customers.js';
+import { createInstrumentsRouter } from './routes/instruments.js';
+import { createPlaybookRouter } from './routes/playbook.js';
 import { createPortalRouter } from './routes/portal.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createSubmissionsRouter } from './routes/submissions.js';
@@ -28,12 +33,15 @@ export function createApp(options = {}) {
   const store = options.store || createStore(config.databaseUrl);
   const emailService = options.emailService || createEmailService(config, options.fetchImpl);
   const stripeService = options.stripeService || createStripeService(config, store);
+  const shopifyService =
+    options.shopifyService || createShopifyAndInstrumentService({ store, fetchImpl: options.fetchImpl });
   const fulfillmentService =
     options.fulfillmentService ||
     createFulfillmentService({
       config,
       store,
       emailService,
+      shopifyService,
       fetchImpl: options.fetchImpl,
       lookupFn: options.lookupFn
     });
@@ -49,6 +57,11 @@ export function createApp(options = {}) {
     windowMs: limits.portalWindowMs || 5 * 60 * 1000,
     maxRequests: limits.portalMax || 100,
     message: 'Too many portal requests. Please wait briefly.'
+  });
+  const emailAccessLimiter = createSlidingWindowRateLimiter({
+    windowMs: limits.emailAccessWindowMs || 15 * 60 * 1000,
+    maxRequests: limits.emailAccessMax || 12,
+    message: 'Too many pass link requests. Please check your inbox or wait a few minutes.'
   });
   const generalApiLimiter = createSlidingWindowRateLimiter({
     windowMs: limits.apiWindowMs || 5 * 60 * 1000,
@@ -77,15 +90,19 @@ export function createApp(options = {}) {
   // Stripe webhook MUST mount before global express.json() for raw body verification
   app.use('/api/webhooks', createWebhookRouter({ config, stripeService }));
 
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
   app.use('/api', generalApiLimiter);
 
   app.use('/api', createCatalogRouter({ store }));
   app.use('/api/auth', createAuthRouter({ config, store, emailService, requireAuth, authRateLimiter }));
   app.use('/api/bounties', createBountiesRouter({ store, requireAuth }));
-  app.use('/api/customers', createCustomersRouter({ config, store, requireAuth, emailService }));
-  app.use('/api/portal', createPortalRouter({ config, store, emailService, fulfillmentService, portalRateLimiter }));
-  app.use('/api/submissions', createSubmissionsRouter({ config, store, requireAuth, fulfillmentService }));
+  app.use('/api/customers', createCustomersRouter({ config, store, requireAuth, emailService, fulfillmentService }));
+  app.use('/api/portal', createPortalRouter({ config, store, emailService, fulfillmentService, portalRateLimiter, emailAccessLimiter }));
+  app.use('/api/submissions', createSubmissionsRouter({ config, store, requireAuth, fulfillmentService, shopifyService }));
+  app.use('/api/playbook', createPlaybookRouter({ store, requireAuth, fetchImpl: options.fetchImpl, lookupFn: options.lookupFn }));
+  app.use('/api/instruments', createInstrumentsRouter({ store, requireAuth, shopifyService, fulfillmentService }));
+  app.use('/api/alerts', createAlertsRouter({ store, requireAuth, shopifyService, fulfillmentService }));
+  app.use('/api/assets', createAssetsRouter({ store, requireAuth }));
   app.use('/api/settings', createSettingsRouter({ store, requireAuth, lookupFn: options.lookupFn }));
   app.use('/api/billing', createBillingRouter({ stripeService, requireAuth }));
 
@@ -98,9 +115,10 @@ export function createApp(options = {}) {
     const status = err.status || (err.type === 'entity.too.large' ? 413 : 500);
     if (status >= 500) console.error('[vouchdrop] Unhandled error:', err);
     res.status(status).json({
-      error: status >= 500 && config.isProduction ? 'Internal server error.' : err.message || 'Request failed.'
+      error: status >= 500 && config.isProduction ? 'Internal server error.' : err.message || 'Request failed.',
+      ...(status < 500 && err.code ? { code: err.code } : {})
     });
   });
 
-  return { app, config, store, emailService, stripeService, fulfillmentService };
+  return { app, config, store, emailService, stripeService, shopifyService, fulfillmentService };
 }

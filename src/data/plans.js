@@ -2,73 +2,93 @@ export const PLANS = {
   free: {
     id: 'free',
     name: 'Free',
-    tagline: 'Launch your first proactive task board free',
+    tagline: 'Test your first 25 regulars free. No credit card required.',
     monthlyPrice: 0,
     annualMonthlyPrice: 0,
     customerLimit: 25,
     bountyLimit: 6,
     webhooksEnabled: false,
+    storeLogoEnabled: false,
+    whiteLabelEnabled: false,
+    customDomainEnabled: false,
+    shopifySyncEnabled: false,
+    assetExportEnabled: true,
     badge: 'Free Forever',
     highlights: [
-      'Up to 25 participating customers',
-      '6 proactive customer tasks & rewards',
-      'Counter QR Code + Magic-Link Portal',
-      '1-click Voucher Code redemption',
-      'Embeddable Verified Proof Wall'
+      'Up to 25 participating regulars',
+      '6 customizable a la carte tasks & perks',
+      'Counter QR Code + vouchdrop.com/yourbrand link',
+      'Free-form customer submissions & photo uploads',
+      '1-click Voucher redemption & Proof Wall (includes VouchDrop badge)'
     ]
   },
   smb: {
     id: 'smb',
     name: 'Local & SMB',
-    tagline: 'Built for shops, studios, clinics & local services',
+    tagline: 'One referred customer pays for the whole year. Full white-label included.',
     monthlyPrice: 49,
     annualMonthlyPrice: 39,
     customerLimit: 500,
     bountyLimit: 25,
     webhooksEnabled: true,
-    badge: 'Brick & Mortar Pick',
+    storeLogoEnabled: true,
+    whiteLabelEnabled: true,
+    customDomainEnabled: true,
+    shopifySyncEnabled: true,
+    assetExportEnabled: true,
+    badge: 'Best Value | White-Label',
     highlights: [
-      'Up to 500 active participating customers',
-      '25 custom tasks, perks & store vouchers',
-      'Printable Counter QR & receipt links',
-      'FTC-safe honest Google/Yelp/G2 review checks',
-      'Instant Referral & Feedback alerts (Email/Slack)'
+      'Your Store Logo, 100% White-Label & Custom Brand URL (zero VouchDrop branding)',
+      'Up to 500 active club members & 25 custom tasks',
+      'Shopify discount codes & tracked credit notes',
+      'Website Playbook Generator + Asset Export pack',
+      'Reward budget alerts, customer notes & invoice credit tracking'
     ]
   },
   growth: {
     id: 'growth',
     name: 'Growth',
-    tagline: 'Multi-location SMBs & subscription SaaS teams',
+    tagline: 'For growing Shopify brands, multi-site SMBs & SaaS teams scaling referrals.',
     monthlyPrice: 149,
     annualMonthlyPrice: 122,
     customerLimit: 5000,
     bountyLimit: 100,
     webhooksEnabled: true,
+    storeLogoEnabled: true,
+    whiteLabelEnabled: true,
+    customDomainEnabled: true,
+    shopifySyncEnabled: true,
+    assetExportEnabled: true,
     badge: 'Most Popular',
     highlights: [
-      'Up to 5,000 participating customers',
-      'Automated Stripe Invoice Credit issuance',
-      'Renewal & Membership Progress Goals',
-      'Reference Concierge with 90-day burnout caps',
-      'HMAC-signed Usage / Loyalty Credit Webhooks'
+      'Your Store Logo, 100% White-Label & Custom Brand URL (zero VouchDrop branding)',
+      'Up to 5,000 members & 100 customizable tasks',
+      'Automated Stripe credits, Shopify codes & Credit Notes',
+      'CRM + finance renewal note routing & webhooks',
+      'Reference burnout caps + real-time budget exposure alerts'
     ]
   },
   scale: {
     id: 'scale',
     name: 'Scale',
-    tagline: 'High-volume brands, franchises & SaaS scaleups',
+    tagline: 'High-volume franchises & brands running an always-on customer referral engine.',
     monthlyPrice: 399,
     annualMonthlyPrice: 329,
     customerLimit: 50000,
     bountyLimit: 500,
     webhooksEnabled: true,
+    storeLogoEnabled: true,
+    whiteLabelEnabled: true,
+    customDomainEnabled: true,
+    shopifySyncEnabled: true,
+    assetExportEnabled: true,
     badge: 'Multi-Location Scale',
     highlights: [
-      'Up to 50,000 customer accounts',
-      'Unlimited custom reward rails & routing rules',
-      'Reference & Referral Revenue Attribution Ledger',
-      'Custom branding & multi-location controls',
-      'Priority webhook & Stripe delivery SLA'
+      'Your Store Logo, 100% White-Label & Custom Brand URLs (zero VouchDrop branding)',
+      'Up to 50,000 member profiles & unlimited custom rules',
+      'Full Shopify, Stripe, Credit Note & invoice ledger sync',
+      'Bulk customer email invites & press-kit asset exports',
+      'Priority webhook & custom domain SLA'
     ]
   }
 };
@@ -77,6 +97,19 @@ export const PLAN_ORDER = ['free', 'smb', 'growth', 'scale'];
 
 export function getPlan(planId) {
   return PLANS[planId] || PLANS.free;
+}
+
+export function isPaidPlan(planId) {
+  return planId === 'smb' || planId === 'growth' || planId === 'scale';
+}
+
+export function sanitizeWorkspace(ws) {
+  if (!ws) return null;
+  return {
+    ...ws,
+    shopifyAdminToken: ws.shopifyAdminToken ? '••••••••' : '',
+    hasShopifyToken: Boolean(ws.shopifyAdminToken)
+  };
 }
 
 export function getPlanPriceCents(planId, billingCycle = 'monthly') {

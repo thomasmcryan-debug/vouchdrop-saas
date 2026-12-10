@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import Stripe from 'stripe';
+import { isPaidPlan } from '../data/plans.js';
 import { assertSafeOutboundUrl } from './ssrfGuard.js';
 
 export function signOutboundWebhook(secret, timestampSec, bodyString) {
@@ -7,22 +8,11 @@ export function signOutboundWebhook(secret, timestampSec, bodyString) {
   return `t=${timestampSec},v1=${sig}`;
 }
 
-function generateVoucherCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.randomBytes(8);
-  let out = '';
-  for (let i = 0; i < 8; i += 1) {
-    out += chars[bytes[i] % chars.length];
-    if (i === 3) out += '-';
-  }
-  return `VD-${out}`;
-}
-
-export function createFulfillmentService({ config, store, emailService, fetchImpl = globalThis.fetch, lookupFn }) {
+export function createFulfillmentService({ config, store, emailService, shopifyService, fetchImpl = globalThis.fetch, lookupFn }) {
   const stripe = config.stripeSecretKey ? new Stripe(config.stripeSecretKey) : null;
 
   async function dispatchSafeWebhook({ workspace, submissionId, url, channel, targetLabel, payloadObj, signWithSecret = '' }) {
-    if (!url || !url.trim()) {
+    if (!url || !url.trim() || !isPaidPlan(workspace.plan)) {
       return store.logRoutingDelivery({
         workspaceId: workspace.id,
         submissionId,
@@ -47,10 +37,16 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
       try {
         const res = await fetchImpl(url.trim(), {
           method: 'POST',
+          redirect: 'manual',
           headers,
           body: bodyStr,
           signal: controller.signal
         });
+        if (res.status >= 300 && res.status < 400) {
+          const err = new Error('Webhook redirects are blocked for SSRF protection.');
+          err.code = 'SSRF_REDIRECT_BLOCKED';
+          throw err;
+        }
         return store.logRoutingDelivery({
           workspaceId: workspace.id,
           submissionId,
@@ -74,114 +70,162 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
     }
   }
 
+  async function evaluateExposureAlert(workspace, ownerUser) {
+    if (!shopifyService) return null;
+    const summary = await shopifyService.computeExposureSummary(workspace);
+    if (!summary.thresholdExceeded) return null;
+    const alert = await store.createAlert({
+      workspaceId: workspace.id,
+      alertType: 'credit_exposure',
+      severity: 'warning',
+      title: `Credit Exposure Alert: $${(summary.totalExposureCents / 100).toFixed(0)} Unredeemed`,
+      message: `Unredeemed vouchers, Shopify codes, and credit notes ($${(summary.totalExposureCents / 100).toFixed(2)}) reached your $${(summary.thresholdCents / 100).toFixed(2)} alert threshold across ${summary.activeInstrumentCount} active codes.`,
+      metadata: summary
+    });
+    const alertTarget = workspace.alertEmail || ownerUser?.email;
+    if (alertTarget && emailService) {
+      emailService
+        .sendMerchantAlertEmail({
+          to: alertTarget,
+          workspaceName: workspace.name,
+          severity: 'warning',
+          title: alert.title,
+          message: alert.message
+        })
+        .catch(() => {});
+    }
+    return alert;
+  }
+
   async function approveAndFulfill({ workspace, ownerUser, submission, customer, bounty, reviewerNote = '' }) {
     if (submission.status === 'approved' && submission.payoutStatus === 'fulfilled') {
       return { alreadyFulfilled: true, submission, customer, deliveries: [] };
     }
 
+    const claimed = await store.claimSubmissionForFulfillment(workspace.id, submission.id);
+    if (!claimed) {
+      const latestSub = (await store.getSubmission(workspace.id, submission.id)) || submission;
+      const latestCust = (await store.getCustomer(workspace.id, customer.id)) || customer;
+      return { alreadyFulfilled: true, submission: latestSub, customer: latestCust, deliveries: [] };
+    }
+
+    const effectiveBounty = bounty || {
+      title: 'Free-Form Brand Assist',
+      routingTarget: 'proof_wall',
+      pointsValue: Math.max(50, Math.round((submission.rewardAmountCents || 1000) / 10)),
+      discountPct: 0,
+      ftcDisclosureRequired: false
+    };
+
     const remainingCapCents = Math.max(0, customer.annualCapCents - customer.creditsEarnedCents);
     const effectiveCreditCents = Math.min(submission.rewardAmountCents, remainingCapCents);
+    const pointsAwarded = Number(effectiveBounty.pointsValue || Math.round(effectiveCreditCents / 10));
     const idempotencyKey = `vd_pay_${submission.id}`;
 
     let payoutReference = '';
     let voucherCode = null;
+    let instrument = null;
     const deliveries = [];
 
-    if (submission.rewardRail === 'store_voucher') {
-      voucherCode = generateVoucherCode();
-      payoutReference = voucherCode;
-      deliveries.push(
-        await store.logRoutingDelivery({
-          workspaceId: workspace.id,
-          submissionId: submission.id,
-          channel: 'store_voucher',
-          targetLabel: `${customer.contactName} (${customer.companyName})`,
-          status: 'voucher_issued',
-          payloadPreview: `Issued redeemable store/invoice code ${voucherCode} (${submission.rewardLabel})`
-        })
-      );
-    } else if (submission.rewardRail === 'stripe_credit') {
-      if (
-        stripe &&
-        customer.stripeCustomerId &&
-        !customer.stripeCustomerId.startsWith('cus_demo_') &&
-        !customer.stripeCustomerId.startsWith('cus_local_') &&
-        !customer.stripeCustomerId.startsWith('cus_smb_') &&
-        effectiveCreditCents > 0
-      ) {
-        const tx = await stripe.customers.createBalanceTransaction(
-          customer.stripeCustomerId,
-          {
-            amount: -effectiveCreditCents,
-            currency: 'usd',
-            description: `VouchDrop Task Credit: ${bounty.title}`
-          },
-          { idempotencyKey }
-        );
-        payoutReference = tx.id;
-      } else {
-        payoutReference = `sbx_credit_${submission.id.slice(-8)}`;
-      }
-      deliveries.push(
-        await store.logRoutingDelivery({
-          workspaceId: workspace.id,
-          submissionId: submission.id,
-          channel: 'stripe_credit',
-          targetLabel: customer.stripeCustomerId || customer.companyName,
-          status: stripe ? 'fulfilled_stripe' : 'fulfilled_ledger',
-          payloadPreview: `Applied -$${(effectiveCreditCents / 100).toFixed(2)} invoice credit (${payoutReference})`
-        })
-      );
-    } else if (submission.rewardRail === 'renewal_discount' || submission.rewardRail === 'stripe_coupon') {
-      payoutReference = `vd_renewal_${submission.id.slice(-8)}`;
-      deliveries.push(
-        await store.logRoutingDelivery({
-          workspaceId: workspace.id,
-          submissionId: submission.id,
-          channel: 'renewal_discount',
-          targetLabel: `${customer.companyName} Membership / Renewal`,
-          status: 'queued_for_renewal',
-          payloadPreview: `Locked $${(effectiveCreditCents / 100).toFixed(2)} credit toward ${customer.renewalDate || 'next renewal'}`
-        })
-      );
-    } else if (submission.rewardRail === 'usage_webhook') {
-      payoutReference = `vd_usage_${submission.id.slice(-8)}`;
-      deliveries.push(
-        await dispatchSafeWebhook({
+    try {
+      if (submission.rewardRail === 'shopify_discount' || submission.rewardRail === 'credit_note' || submission.rewardRail === 'store_voucher') {
+        instrument = await shopifyService.issueInstrument({
           workspace,
+          customer,
           submissionId: submission.id,
-          url: workspace.usageCreditWebhook,
-          channel: 'usage_webhook',
-          targetLabel: 'Loyalty / App Credits Webhook',
-          signWithSecret: workspace.usageWebhookSecret,
-          payloadObj: {
-            event: 'vouchdrop.usage_credit.granted',
-            idempotencyKey,
-            customerEmail: customer.contactEmail,
-            stripeCustomerId: customer.stripeCustomerId,
-            bountyTitle: bounty.title,
-            rewardLabel: submission.rewardLabel,
-            creditValueCents: effectiveCreditCents
-          }
-        })
-      );
-    } else {
-      voucherCode = generateVoucherCode();
-      payoutReference = voucherCode;
-      deliveries.push(
-        await store.logRoutingDelivery({
-          workspaceId: workspace.id,
+          instrumentType: submission.rewardRail,
+          amountCents: effectiveCreditCents,
+          discountPct: Number(effectiveBounty.discountPct || 0),
+          memo: `Earned via ${effectiveBounty.title}`
+        });
+        voucherCode = instrument.code;
+        payoutReference = instrument.code;
+      } else if (submission.rewardRail === 'stripe_credit') {
+        if (
+          stripe &&
+          customer.stripeCustomerId &&
+          !customer.stripeCustomerId.startsWith('cus_demo_') &&
+          !customer.stripeCustomerId.startsWith('cus_local_') &&
+          !customer.stripeCustomerId.startsWith('cus_smb_') &&
+          effectiveCreditCents > 0
+        ) {
+          const tx = await stripe.customers.createBalanceTransaction(
+            customer.stripeCustomerId,
+            {
+              amount: -effectiveCreditCents,
+              currency: 'usd',
+              description: `VouchDrop Task Credit: ${effectiveBounty.title}`
+            },
+            { idempotencyKey }
+          );
+          payoutReference = tx.id;
+        } else {
+          payoutReference = `sbx_credit_${submission.id.slice(-8)}`;
+        }
+        deliveries.push(
+          await store.logRoutingDelivery({
+            workspaceId: workspace.id,
+            submissionId: submission.id,
+            channel: 'stripe_credit',
+            targetLabel: customer.stripeCustomerId || customer.companyName,
+            status: stripe ? 'fulfilled_stripe' : 'fulfilled_ledger',
+            payloadPreview: `Applied -$${(effectiveCreditCents / 100).toFixed(2)} invoice credit (${payoutReference})`
+          })
+        );
+      } else if (submission.rewardRail === 'renewal_discount' || submission.rewardRail === 'stripe_coupon') {
+        instrument = await shopifyService.issueInstrument({
+          workspace,
+          customer,
           submissionId: submission.id,
-          channel: 'custom_reward',
-          targetLabel: `${customer.contactName} (${customer.companyName})`,
-          status: 'fulfilled_custom',
-          payloadPreview: `Custom perk approved: ${submission.rewardLabel} (Claim code: ${voucherCode})`
-        })
-      );
+          instrumentType: 'credit_note',
+          amountCents: effectiveCreditCents,
+          discountPct: Number(effectiveBounty.discountPct || 0),
+          memo: `Renewal credit locked for ${customer.renewalDate || 'next renewal'}`
+        });
+        voucherCode = instrument.code;
+        payoutReference = instrument.code;
+      } else if (submission.rewardRail === 'usage_webhook') {
+        payoutReference = `vd_usage_${submission.id.slice(-8)}`;
+        deliveries.push(
+          await dispatchSafeWebhook({
+            workspace,
+            submissionId: submission.id,
+            url: workspace.usageCreditWebhook,
+            channel: 'usage_webhook',
+            targetLabel: 'Loyalty / App Credits Webhook',
+            signWithSecret: workspace.usageWebhookSecret,
+            payloadObj: {
+              event: 'vouchdrop.usage_credit.granted',
+              idempotencyKey,
+              customerEmail: customer.contactEmail,
+              stripeCustomerId: customer.stripeCustomerId,
+              bountyTitle: effectiveBounty.title,
+              rewardLabel: submission.rewardLabel,
+              creditValueCents: effectiveCreditCents,
+              pointsAwarded
+            }
+          })
+        );
+      } else {
+        instrument = await shopifyService.issueInstrument({
+          workspace,
+          customer,
+          submissionId: submission.id,
+          instrumentType: 'store_voucher',
+          amountCents: effectiveCreditCents,
+          memo: `Custom perk: ${submission.rewardLabel}`
+        });
+        voucherCode = instrument.code;
+        payoutReference = instrument.code;
+      }
+    } catch (err) {
+      await store.updateSubmission(workspace.id, submission.id, { payoutStatus: 'pending' }).catch(() => {});
+      throw err;
     }
 
     const updatedSubmission = await store.updateSubmission(workspace.id, submission.id, {
       status: 'approved',
+      pointsAwarded,
       payoutIdempotencyKey: idempotencyKey,
       payoutStatus: 'fulfilled',
       payoutReference,
@@ -190,14 +234,21 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
       reviewedAt: new Date().toISOString()
     });
 
+    const newPoints = Number(customer.pointsBalance || 0) + pointsAwarded;
+    const newLifetimePoints = Number(customer.lifetimePoints || 0) + pointsAwarded;
     const updatedCustomer = await store.updateCustomer(workspace.id, customer.id, {
-      creditsEarnedCents: customer.creditsEarnedCents + effectiveCreditCents
+      creditsEarnedCents: customer.creditsEarnedCents + effectiveCreditCents,
+      pointsBalance: newPoints,
+      lifetimePoints: newLifetimePoints
     });
 
-    // Auto-publish consented stories/reviews to Verified Proof Wall
+    // Auto-publish consented stories/reviews/freeform wins to Verified Proof Wall
     let publishedAsset = null;
     if (
-      (bounty.routingTarget === 'proof_wall' || submission.bountyType === 'case_study' || submission.bountyType === 'public_review') &&
+      (effectiveBounty.routingTarget === 'proof_wall' ||
+        submission.bountyType === 'case_study' ||
+        submission.bountyType === 'public_review' ||
+        submission.bountyType === 'freeform') &&
       submission.publishConsent
     ) {
       publishedAsset = await store.createProofAsset({
@@ -205,12 +256,12 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
         submissionId: submission.id,
         customerCompany: customer.companyName,
         authorName: customer.contactName,
-        authorTitle: String(submission.payload?.authorTitle || 'Verified Customer').slice(0, 80),
+        authorTitle: String(submission.payload?.authorTitle || 'Verified Member').slice(0, 80),
         assetType: submission.bountyType,
         headline: submission.distilledSummary?.headline || `${customer.contactName} verified spotlight`,
         quote: submission.distilledSummary?.quote || String(submission.payload?.outcome || submission.payload?.notes || ''),
         metricsHighlight: submission.distilledSummary?.metricsHighlight || '',
-        ftcDisclosed: Boolean(submission.ftcDisclosed || bounty.ftcDisclosureRequired),
+        ftcDisclosed: Boolean(submission.ftcDisclosed || effectiveBounty.ftcDisclosureRequired),
         published: true
       });
       deliveries.push(
@@ -226,7 +277,7 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
     }
 
     // Sales / Front-Desk Referral & Advocate Alerts
-    if (submission.bountyType === 'referral' || bounty.routingTarget === 'sales_csm_alert') {
+    if (submission.bountyType === 'referral' || effectiveBounty.routingTarget === 'sales_csm_alert') {
       const refInfo = submission.distilledSummary || {};
       if (submission.bountyType === 'referral' && ownerUser?.email) {
         await emailService
@@ -253,7 +304,7 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
             text:
               submission.bountyType === 'referral'
                 ? `[VouchDrop Referral] ${customer.contactName} (${customer.companyName}) referred ${refInfo.prospectName || 'a friend'} (${refInfo.prospectCompany || ''}).`
-                : `[VouchDrop Advocate] ${customer.contactName} stepped up for ${bounty.title}.`,
+                : `[VouchDrop Advocate] ${customer.contactName} stepped up for ${effectiveBounty.title}.`,
             customerCompany: customer.companyName,
             bountyType: submission.bountyType,
             summary: refInfo
@@ -263,7 +314,7 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
     }
 
     // Product / Ops Feedback Routing
-    if (submission.bountyType === 'product_feedback' || bounty.routingTarget === 'product_feedback') {
+    if (submission.bountyType === 'product_feedback' || effectiveBounty.routingTarget === 'product_feedback') {
       const brief = submission.distilledSummary || {};
       deliveries.push(
         await dispatchSafeWebhook({
@@ -273,7 +324,7 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
           channel: 'product_feedback',
           targetLabel: 'Product / Operations Feedback Router',
           payloadObj: {
-            text: `[VouchDrop Feedback] ${brief.ticketTitle || bounty.title}: ${brief.summary || ''}`,
+            text: `[VouchDrop Feedback] ${brief.ticketTitle || effectiveBounty.title}: ${brief.summary || ''}`,
             priority: brief.priority || 'Medium',
             customerName: customer.contactName
           }
@@ -281,26 +332,38 @@ export function createFulfillmentService({ config, store, emailService, fetchImp
       );
     }
 
+    const whiteLabel = Boolean(workspace.whiteLabelEnabled && isPaidPlan(workspace.plan));
     await emailService
       .sendRewardApprovedEmail({
         to: customer.contactEmail,
         contactName: customer.contactName,
         workspaceName: workspace.name,
-        bountyTitle: bounty.title,
-        rewardLabel: voucherCode ? `${submission.rewardLabel} (Code: ${voucherCode})` : submission.rewardLabel
+        bountyTitle: effectiveBounty.title,
+        rewardLabel: submission.rewardLabel,
+        code: voucherCode || '',
+        brand: {
+          whiteLabel,
+          logoUrl: workspace.logoUrl,
+          brandColor: workspace.brandColor
+        }
       })
       .catch(() => {});
+
+    // Check total unredeemed exposure threshold for merchant alerts
+    await evaluateExposureAlert(workspace, ownerUser).catch(() => {});
 
     return {
       alreadyFulfilled: false,
       submission: updatedSubmission,
       customer: updatedCustomer,
       effectiveCreditCents,
+      pointsAwarded,
       voucherCode,
+      instrument,
       publishedAsset,
       deliveries
     };
   }
 
-  return { approveAndFulfill };
+  return { approveAndFulfill, dispatchSafeWebhook, evaluateExposureAlert };
 }

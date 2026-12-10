@@ -4,48 +4,48 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>VouchDrop | Turn Your Happiest Customers Into Your Secret Sales Team</title>
-  <meta name="description" content="VouchDrop turns your happiest customers into your secret sales, referral, feedback, and proof team with QR walk-in passes, store vouchers, and Stripe invoice credits." />
+  <meta name="description" content="VouchDrop turns your happiest customers into your secret sales team with white-label member clubs, QR passes, Shopify discounts, tracked credit notes, and exportable customer assets." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600;1,9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,50,600;0,9..144,50,700;0,9..144,50,800;1,9..144,50,600;1,9..144,50,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="club-marquee">
     <div class="container club-marquee-inner">
-      <span>PSST. YOUR REGULARS WANT IN &middot; NO BORING PUNCH CARDS &middot; JUST REAL PERKS</span>
+      <span>PSST. YOUR REGULARS WANT IN &middot; WHITE-LABEL ON ANY PAID PLAN &middot; SHOPIFY &amp; CREDIT NOTES TRACKED</span>
       <span class="marquee-gold">1 REFERRED CUSTOMER = PAID FOR THE YEAR</span>
     </div>
   </div>
   <header class="site-header" id="site-header">
     <div class="container header-inner">
       <a href="#overview" class="brand-logo" id="brand-logo" aria-label="VouchDrop Home">
-        <svg class="brand-mark" width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
-          <circle cx="20" cy="20" r="18" fill="#0D7A52" stroke="#11211B" stroke-width="2" />
-          <circle cx="20" cy="20" r="14" fill="none" stroke="#F5C451" stroke-width="1.2" stroke-dasharray="2.5 2" />
-          <path d="M20 9 C20 9 12.5 17 12.5 22.3 C12.5 26.6 15.9 29.8 20 29.8 C24.1 29.8 27.5 26.6 27.5 22.3 C27.5 17 20 9 20 9 Z" fill="#F5C451" />
-          <path d="M16.5 22.4 L19.1 25 L24 19.6" fill="none" stroke="#11211B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        <svg class="brand-mark" width="36" height="36" viewBox="0 0 36 36" shape-rendering="geometricPrecision" aria-hidden="true">
+          <circle cx="18" cy="18" r="16.5" fill="#0D7A52" stroke="#11211B" stroke-width="2" />
+          <circle cx="18" cy="18" r="13" fill="none" stroke="#F5C451" stroke-width="1.25" stroke-dasharray="2 2" />
+          <path d="M18 8 C18 8 11.2 15.2 11.2 20.1 C11.2 24 14.2 27 18 27 C21.8 27 24.8 24 24.8 20.1 C24.8 15.2 18 8 18 8 Z" fill="#F5C451" />
+          <path d="M14.8 20.2 L17.2 22.6 L21.7 17.6" fill="none" stroke="#11211B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         <span class="brand-wordmark">Vouch<span>Drop</span></span>
       </a>
 
       <nav class="mode-switcher" aria-label="Primary navigation" id="mode-switcher">
-        <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview">The Club</button>
+        <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview" aria-current="page">The Club</button>
         <button type="button" class="nav-tab" data-view="bounties" id="tab-bounties">Task Menu</button>
-        <button type="button" class="nav-tab" data-view="customers" id="tab-customers">QR &amp; Roster</button>
+        <button type="button" class="nav-tab" data-view="customers" id="tab-customers">Members &amp; QR</button>
         <button type="button" class="nav-tab" data-view="portal" id="tab-portal">Member Pass</button>
-        <button type="button" class="nav-tab" data-view="verify" id="tab-verify">Approve &amp; Redeem</button>
-        <button type="button" class="nav-tab" data-view="settings" id="tab-settings">Settings &amp; Billing</button>
+        <button type="button" class="nav-tab" data-view="verify" id="tab-verify">Ledger <span class="nav-unread-pill hidden" id="nav-alerts-pill">0</span></button>
+        <button type="button" class="nav-tab" data-view="settings" id="tab-settings">White-Label</button>
       </nav>
 
       <div class="header-actions" id="header-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
-        <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Open Your Club</button>
+        <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Launch Free Club</button>
       </div>
     </div>
   </header>
 
-  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
 
   <main class="site-main">
     <!-- ==================== VIEW 1: PUBLIC OVERVIEW ==================== -->
@@ -53,23 +53,23 @@
       <div class="hero-band">
         <div class="container hero-grid">
           <div class="hero-copy">
-            <div class="stamp-tag">SECRET REGULARS CLUB &middot; SHOPS, SMBS &amp; SAAS</div>
+            <div class="stamp-tag">SECRET REGULARS CLUB &middot; SHOPS, SMBS, ECOM &amp; SAAS</div>
             <h1 class="hero-title">Turn your happiest customers into your <span class="accent-italic">secret sales team.</span></h1>
             <p class="hero-subtitle">
-              Put a QR standee at checkout or a link in your emails. Your regulars tap in, complete 60-second favors (bring a friend, test something new, share a verified spotlight), and unlock store vouchers, Stripe invoice credits, or secret perks.
+              Put a QR standee at checkout, share <code>vouchdrop.com/yourbrand</code>, or connect your own custom domain. Regulars drop in with zero password, share referrals, photos, or stories, and unlock tracked Shopify codes, credit notes, or store vouchers.
             </p>
             <div class="hero-cta-row">
-              <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Open Free Club</button>
-              <button type="button" class="btn btn-outline btn-lg" id="hero-roi-btn">Napkin ROI Math</button>
+              <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Launch Your Free Club</button>
+              <button type="button" class="btn btn-outline btn-lg" id="hero-roi-btn">Calculate Your ROI</button>
             </div>
             <div class="hero-proof-strip">
               <div class="proof-metric">
-                <span class="mono-num">5-Sec Join</span>
-                <span>Walk-in QR or magic-link pass</span>
+                <span class="mono-num">White-Label</span>
+                <span>Your logo &amp; domain from $39/mo</span>
               </div>
               <div class="proof-metric">
-                <span class="mono-num">1-Click Nod</span>
-                <span>Approve drops from phone or Slack</span>
+                <span class="mono-num">Shopify + CN</span>
+                <span>Unique tracked codes &amp; credit notes</span>
               </div>
               <div class="proof-metric">
                 <span class="mono-num">TOS-Safe</span>
@@ -79,91 +79,76 @@
           </div>
 
           <div class="hero-visual">
+            <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+              <div class="mode-pills-bar" role="group" aria-label="Preview business type">
+                <button type="button" class="mode-pill-btn is-active" data-hero-biz="local">Local Shop</button>
+                <button type="button" class="mode-pill-btn" data-hero-biz="smb">SMB Services</button>
+                <button type="button" class="mode-pill-btn" data-hero-biz="saas">SaaS</button>
+              </div>
+            </div>
             <div class="ledger-preview-card">
               <div class="card-head-row">
-                <span class="micro-label">LIVE RENEWAL BOUNTY PREVIEW</span>
-                <span class="status-badge is-emerald" id="hero-demo-badge">$1,100 / $1,500 UNLOCKED</span>
+                <span class="micro-label" id="hero-demo-kicker">VELVET ROAST REGULARS | PASS #CLUB-409</span>
+                <span class="status-badge is-emerald" id="hero-demo-badge">$45 / $60 UNLOCKED</span>
               </div>
-              <p class="ledger-account-title">Northstar Logistics | Annual Renewal ($36,000 ACV)</p>
+              <p class="ledger-account-title" id="hero-demo-title">Maya Lin | Gold Regular (450 Roast Stamps)</p>
               <div class="progress-track">
-                <div class="progress-fill" id="hero-demo-bar" style="width: 73%;"></div>
+                <div class="progress-fill" id="hero-demo-bar" style="width: 75%;"></div>
               </div>
-              <div class="preview-ledger-list" id="hero-demo-items">
-                <button type="button" class="ledger-item is-earned" data-demo-toggle="0">
-                  <div>
-                    <strong>15-Min Buyer Reference Call</strong>
-                    <span>Prospect: HarborFreight Cloud | 90d burnout cap armed</span>
-                  </div>
-                  <span class="mono-num accent-emerald">+$350</span>
-                </button>
-                <button type="button" class="ledger-item is-earned" data-demo-toggle="1">
-                  <div>
-                    <strong>3-Min Async Case Study &amp; Quote</strong>
-                    <span>Published to Verified Proof Wall with customer consent</span>
-                  </div>
-                  <span class="mono-num accent-emerald">+$250</span>
-                </button>
-                <button type="button" class="ledger-item is-earned" data-demo-toggle="2">
-                  <div>
-                    <strong>Warm Peer Referral Intro</strong>
-                    <span>Routed to #sales-referrals Slack &amp; CSM owner</span>
-                  </div>
-                  <span class="mono-num accent-emerald">+$500</span>
-                </button>
-                <button type="button" class="ledger-item" data-demo-toggle="3">
-                  <div>
-                    <strong>Beta UX Stress Test Feedback</strong>
-                    <span>Click to simulate unlocking +$150 usage credit</span>
-                  </div>
-                  <span class="mono-num">+$150</span>
-                </button>
-              </div>
+              <div class="preview-ledger-list" id="hero-demo-items"></div>
               <div class="preview-ledger-foot">
-                <span>Blanket 20% discount avoided: <strong class="mono-num">$7,200</strong></span>
-                <span class="accent-emerald"><strong>Net margin saved: <span class="mono-num" id="hero-demo-saved">$6,100</span></strong></span>
+                <span id="hero-demo-foot-left">Ad spend saved (2 referred regulars): <strong class="mono-num">$240</strong></span>
+                <span class="accent-emerald"><strong><span id="hero-demo-foot-right">Your reward cost:</span> <span class="mono-num" id="hero-demo-saved">$45</span></strong></span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 6-Bounty Balanced Grid (3x2, Zero Orphan Holes) -->
+      <!-- A La Carte Participation Menu Overview -->
       <div class="editorial-section">
         <div class="container">
           <div class="section-header">
-            <div class="eyebrow">A LA CARTE PARTICIPATION MENU</div>
-            <h2>Six verified customer acts. Four automated fulfillment rails.</h2>
+            <div class="eyebrow">CUSTOMIZABLE A LA CARTE MENU</div>
+            <h2>Custom tasks, points, and perks. Tracked automatically at checkout or on invoices.</h2>
           </div>
           <div class="bounty-overview-grid" id="overview-bounty-types"></div>
         </div>
       </div>
 
-      <!-- Margin & Proof ROI Calculator -->
+      <!-- 60-Second Growth & Margin ROI Calculator -->
       <div class="editorial-section section-tinted" id="roi-section">
         <div class="container">
-          <div class="section-header">
-            <div class="eyebrow">RENEWAL MARGIN &amp; PROOF ROI CALCULATOR</div>
-            <h2>See what replacing unconditioned discounts is worth.</h2>
+          <div class="section-header section-header-split">
+            <div>
+              <div class="eyebrow">60-SECOND GROWTH &amp; MARGIN CALCULATOR</div>
+              <h2>See how fast 1 referred customer pays for VouchDrop all year.</h2>
+            </div>
+            <div class="mode-pills-bar" role="group" aria-label="ROI calculator presets">
+              <button type="button" class="mode-pill-btn is-active" data-roi-preset="local">Local Shop ($1.2k/yr)</button>
+              <button type="button" class="mode-pill-btn" data-roi-preset="smb">SMB ($8k/yr)</button>
+              <button type="button" class="mode-pill-btn" data-roi-preset="saas">SaaS ($24k/yr)</button>
+            </div>
           </div>
           <div class="roi-layout">
             <div class="roi-controls">
               <div class="control-group">
                 <div class="control-label-row">
-                  <label for="roi-customers">Active B2B Customer Accounts</label>
-                  <span class="mono-val" id="roi-customers-val">80 accounts</span>
+                  <label for="roi-customers">Active Regulars / Customer Accounts</label>
+                  <span class="mono-val" id="roi-customers-val">120 customers</span>
                 </div>
-                <input type="range" id="roi-customers" min="10" max="500" step="5" value="80" />
+                <input type="range" id="roi-customers" min="10" max="500" step="5" value="120" />
               </div>
               <div class="control-group">
                 <div class="control-label-row">
-                  <label for="roi-acv">Average Annual Contract Value (ACV)</label>
-                  <span class="mono-val" id="roi-acv-val">$24,000</span>
+                  <label for="roi-acv">Average Annual Spend per Customer</label>
+                  <span class="mono-val" id="roi-acv-val">$1,200</span>
                 </div>
-                <input type="range" id="roi-acv" min="3000" max="150000" step="1000" value="24000" />
+                <input type="range" id="roi-acv" min="200" max="100000" step="200" value="1200" />
               </div>
               <div class="control-group">
                 <div class="control-label-row">
-                  <label for="roi-discount-rate">Accounts Requesting Renewal Discounts</label>
+                  <label for="roi-discount-rate">Customers Asking for Discounts or Perks</label>
                   <span class="mono-val" id="roi-discount-rate-val">30%</span>
                 </div>
                 <input type="range" id="roi-discount-rate" min="10" max="70" step="5" value="30" />
@@ -180,28 +165,28 @@
             <div class="roi-results">
               <div>
                 <span class="eyebrow">ESTIMATED ANNUAL CASH MARGIN PROTECTED</span>
-                <div class="roi-big-number" id="roi-margin-saved">$79,680</div>
-                <p class="muted-text" id="roi-summary-note">By capping participation credits at 6% average instead of 18% unconditioned concessions.</p>
+                <div class="roi-big-number" id="roi-margin-saved">$5,184</div>
+                <p class="muted-text" id="roi-summary-note">By rewarding real referrals and content (capped around 6%) instead of handing out flat 18% discounts for nothing.</p>
               </div>
               <div class="roi-breakdown-grid">
                 <div class="roi-stat">
-                  <span class="roi-stat-label">Verified Proof Assets / Yr</span>
-                  <strong class="mono-num" id="roi-proof-assets">36 stories &amp; calls</strong>
+                  <span class="roi-stat-label">Verified Brand Assets / Yr</span>
+                  <strong class="mono-num" id="roi-proof-assets">54 photos &amp; stories</strong>
                 </div>
                 <div class="roi-stat">
                   <span class="roi-stat-label">Warm Referrals Generated</span>
-                  <strong class="mono-num" id="roi-referrals">14 warm intros</strong>
+                  <strong class="mono-num" id="roi-referrals">20 warm intros</strong>
                 </div>
                 <div class="roi-stat">
                   <span class="roi-stat-label">Recommended VouchDrop Plan</span>
-                  <strong id="roi-rec-plan">Starter ($122/mo annual)</strong>
+                  <strong id="roi-rec-plan">Local &amp; SMB ($39/mo annual)</strong>
                 </div>
                 <div class="roi-stat">
                   <span class="roi-stat-label">Projected ROI Multiple</span>
-                  <strong class="mono-num accent-emerald" id="roi-multiple">54x</strong>
+                  <strong class="mono-num accent-emerald" id="roi-multiple">11x</strong>
                 </div>
               </div>
-              <button type="button" class="btn btn-emerald btn-full" id="roi-start-cta">Launch Your Customer Bounty Menu</button>
+              <button type="button" class="btn btn-emerald btn-full" id="roi-start-cta">Launch Your Free Club</button>
             </div>
           </div>
         </div>
@@ -212,12 +197,12 @@
         <div class="container">
           <div class="section-header section-header-split">
             <div>
-              <div class="eyebrow">TRANSPARENT FOUNDER-FRIENDLY PRICING</div>
-              <h2>Start in the free sandbox. Scale when credits pay for themselves.</h2>
+              <div class="eyebrow">WHITE-LABEL FROM $39/MO &middot; NO ENTERPRISE TAX</div>
+              <h2>Start free. Put your logo and custom domain on any paid plan.</h2>
             </div>
             <div class="billing-toggle" role="group" aria-label="Billing interval">
-              <button type="button" class="toggle-btn is-active" data-cycle="monthly">Monthly</button>
-              <button type="button" class="toggle-btn" data-cycle="annual">Annual <span class="save-badge">Save 18%</span></button>
+              <button type="button" class="toggle-btn" data-cycle="monthly">Monthly</button>
+              <button type="button" class="toggle-btn is-active" data-cycle="annual">Annual <span class="save-badge">Save 18%</span></button>
             </div>
           </div>
           <div class="pricing-grid" id="overview-pricing-grid"></div>
@@ -225,282 +210,575 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 2: BOUNTY STUDIO ==================== -->
+    <!-- ==================== VIEW 2: TASK MENU & PLAYBOOK ENGINE ==================== -->
     <section class="view-section" id="view-bounties" data-view-panel="bounties">
       <div class="container app-container">
         <div class="auth-gate-banner hidden" id="bounties-auth-banner">
           <div>
-            <strong>Create a free VouchDrop sandbox to configure bounties, custom rewards, and magic-link portals.</strong>
-            <p>Preloaded with 6 B2B templates and 2 sample renewal accounts immediately on signup.</p>
+            <strong>Open a free VouchDrop club to customize your menu, build your Website Playbook, and issue tracked reward codes.</strong>
+            <p>Preloaded with editable tasks, sample members, and your self-serve QR link immediately on signup.</p>
           </div>
           <div class="banner-actions">
-            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Create Free Sandbox</button>
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Launch Free Club</button>
             <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
           </div>
         </div>
 
-        <div class="section-header section-header-split">
-          <div>
-            <div class="eyebrow">A LA CARTE BOUNTY CATALOG</div>
-            <h2>Bounty Studio &amp; Custom Rewards</h2>
+        <div id="bounties-authed-body">
+          <!-- Program Playbook Recommendation Engine -->
+          <div class="panel-card" style="margin-bottom:22px;border-left:5px solid var(--amber);">
+            <div class="card-head-row">
+              <div>
+                <span class="eyebrow">PROGRAM PLAYBOOK RECOMMENDATION ENGINE</span>
+                <h3>Scan Your Website or Pricing to Generate Your Custom Program Playbook</h3>
+                <p class="muted-text">Enter your website URL or paste pricing copy. VouchDrop detects your ticket size and generates margin-safe tasks, points, discounts, and reward caps.</p>
+              </div>
+            </div>
+            <form id="playbook-gen-form" class="auth-form" style="margin-top:14px;">
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="pb-url">Your Website URL</label>
+                  <input type="url" id="pb-url" class="text-input" placeholder="https://yourbrand.com/pricing" />
+                </div>
+                <div>
+                  <label class="micro-label" for="pb-aov">Optional Avg Order / Contract ($ USD)</label>
+                  <input type="number" id="pb-aov" class="text-input" min="0" step="5" placeholder="Auto-detect from site" />
+                </div>
+              </div>
+              <label class="micro-label" for="pb-copy">Or Paste Your Website / Pricing Copy Directly</label>
+              <textarea id="pb-copy" rows="2" class="text-input" placeholder="e.g., Velvet Roast Shopify storefront. Espresso blends $24, Cold Brew Pack $48, Monthly Club Box $65/mo..."></textarea>
+              <div class="panel-actions">
+                <button type="submit" class="btn btn-ink">Generate Custom Playbook</button>
+              </div>
+            </form>
+            <div id="playbook-results" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1.5px dashed var(--border);"></div>
           </div>
-          <span class="mono-val" id="bounty-quota-label">0 / 6 Bounties</span>
-        </div>
 
-        <div class="studio-split">
-          <form class="panel-card" id="bounty-create-form">
-            <h3>Create New Customer Bounty</h3>
-            <label class="micro-label" for="bnt-type">Bounty Type</label>
-            <select id="bnt-type" class="select-input"></select>
-
-            <label class="micro-label" for="bnt-title">Bounty Title</label>
-            <input type="text" id="bnt-title" class="text-input" placeholder="e.g., 15-Minute Executive Reference Call" required />
-
-            <label class="micro-label" for="bnt-desc">Customer-Facing Description</label>
-            <textarea id="bnt-desc" rows="3" class="text-input" placeholder="Explain clearly what the customer does and what they earn. For public reviews, reward honest feedback regardless of rating." required></textarea>
-
-            <div class="two-col-inputs">
-              <div>
-                <label class="micro-label" for="bnt-rail">Fulfillment Rail</label>
-                <select id="bnt-rail" class="select-input"></select>
-              </div>
-              <div>
-                <label class="micro-label" for="bnt-dollars">Credit Value ($ USD)</label>
-                <input type="number" id="bnt-dollars" class="text-input" min="0" max="50000" step="25" value="200" required />
-              </div>
+          <div class="section-header section-header-split">
+            <div>
+              <div class="eyebrow">CUSTOMIZABLE A LA CARTE TASK MENU</div>
+              <h2>Customize Tasks, Points, Discounts &amp; Reward Formats</h2>
             </div>
+            <span class="mono-val" id="bounty-quota-label">0 / 6 Tasks</span>
+          </div>
 
-            <label class="micro-label" for="bnt-reward-label">Custom Reward Display Label</label>
-            <input type="text" id="bnt-reward-label" class="text-input" placeholder="e.g., $200 Stripe Credit or +50,000 API Credits" required />
+          <div class="studio-split">
+            <form class="panel-card" id="bounty-create-form">
+              <h3>Add Custom A La Carte Task</h3>
+              <label class="micro-label" for="bnt-type">Task Category</label>
+              <select id="bnt-type" class="select-input"></select>
 
-            <div class="two-col-inputs">
-              <div>
-                <label class="micro-label" for="bnt-routing">Downstream Routing</label>
-                <select id="bnt-routing" class="select-input">
-                  <option value="proof_wall">Publish to Verified Proof Wall</option>
-                  <option value="sales_csm_alert">Alert Sales / CSM (Slack &amp; Email)</option>
-                  <option value="product_feedback">Route to Product Feedback (Slack / Linear)</option>
-                  <option value="none">Reward Fulfillment Only</option>
-                </select>
+              <label class="micro-label" for="bnt-title">Task Title</label>
+              <input type="text" id="bnt-title" class="text-input" placeholder="e.g., Unboxing Photo + Story Tag" required />
+
+              <label class="micro-label" for="bnt-desc">Member-Facing Description</label>
+              <textarea id="bnt-desc" rows="3" class="text-input" placeholder="Explain clearly what members do and what they unlock." required></textarea>
+
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="bnt-rail">Reward Format</label>
+                  <select id="bnt-rail" class="select-input"></select>
+                </div>
+                <div>
+                  <label class="micro-label" for="bnt-dollars">Credit Value ($ USD)</label>
+                  <input type="number" id="bnt-dollars" class="text-input" min="0" max="50000" step="5" value="25" required />
+                </div>
               </div>
-              <div>
-                <label class="micro-label" for="bnt-cooldown">Cooldown (Days)</label>
-                <input type="number" id="bnt-cooldown" class="text-input" min="0" max="365" value="90" />
+
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="bnt-points">Custom Points Awarded</label>
+                  <input type="number" id="bnt-points" class="text-input" min="0" max="100000" step="25" value="250" />
+                </div>
+                <div>
+                  <label class="micro-label" for="bnt-discount-pct">Optional Discount %</label>
+                  <input type="number" id="bnt-discount-pct" class="text-input" min="0" max="80" step="1" value="15" />
+                </div>
               </div>
-            </div>
 
-            <label class="checkbox-row">
-              <input type="checkbox" id="bnt-auto-approve" />
-              <span>Auto-approve &amp; fulfill immediately upon submission</span>
-            </label>
+              <label class="micro-label" for="bnt-reward-label">Custom Reward Display Label</label>
+              <input type="text" id="bnt-reward-label" class="text-input" placeholder="e.g., 15% Off Shopify Code (250 pts)" required />
 
-            <button type="submit" class="btn btn-emerald btn-full">Add Bounty to Customer Portal</button>
-          </form>
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="bnt-routing">Where Should Submissions Go?</label>
+                  <select id="bnt-routing" class="select-input">
+                    <option value="proof_wall">Publish to Verified Proof Wall</option>
+                    <option value="sales_csm_alert">Alert Sales / Team (Slack &amp; Email)</option>
+                    <option value="product_feedback">Route to Product Feedback</option>
+                    <option value="none">Issue Reward Only</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="micro-label" for="bnt-cooldown">Cooldown (Days)</label>
+                  <input type="number" id="bnt-cooldown" class="text-input" min="0" max="365" value="30" />
+                </div>
+              </div>
 
-          <div class="bounty-list-col" id="bounties-list"></div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="bnt-auto-approve" />
+                <span>Auto-approve &amp; issue reward immediately upon submission</span>
+              </label>
+
+              <button type="submit" class="btn btn-emerald btn-full">Add Task to A La Carte Menu</button>
+            </form>
+
+            <div class="bounty-list-col" id="bounties-list"></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: RENEWALS & REFERENCE ROSTER ==================== -->
+    <!-- ==================== VIEW 3: MEMBERS, QR DISTRIBUTION & ACCOUNT NOTES ==================== -->
     <section class="view-section" id="view-customers" data-view-panel="customers">
       <div class="container app-container">
-        <div class="section-header section-header-split">
+        <div class="auth-gate-banner hidden" id="customers-auth-banner">
           <div>
-            <div class="eyebrow">RENEWAL MARGIN DEFENSE &amp; REFERENCE CONCIERGE</div>
-            <h2>Customer Accounts, Renewal Targets &amp; Burnout Caps</h2>
+            <strong>Sign in to view your Counter QR code, branded club links, member profiles, and CRM / finance notes.</strong>
+            <p>Launch a free club in 20 seconds to test zero-password customer onboarding.</p>
           </div>
-          <span class="mono-val accent-emerald" id="total-ref-arr-label">Reference-Influenced ARR: $0</span>
+          <div class="banner-actions">
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Launch Free Club</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
+          </div>
         </div>
 
-        <form class="panel-card customer-add-form" id="customer-create-form">
-          <div class="customer-form-grid">
+        <div id="customers-authed-body">
+          <div class="section-header section-header-split">
             <div>
-              <label class="micro-label" for="cust-company">Company Name</label>
-              <input type="text" id="cust-company" class="text-input" placeholder="Acme Robotics" required />
+              <div class="eyebrow">CUSTOMER INVITES, PROFILES &amp; ACCOUNT NOTES</div>
+              <h2>Distribution Channels, Member Profiles &amp; Renewal Notes</h2>
             </div>
-            <div>
-              <label class="micro-label" for="cust-contact">Contact Name</label>
-              <input type="text" id="cust-contact" class="text-input" placeholder="Jordan Lee" required />
-            </div>
-            <div>
-              <label class="micro-label" for="cust-email">Contact Email</label>
-              <input type="email" id="cust-email" class="text-input" placeholder="jordan@acmerobotics.io" required />
-            </div>
-            <div>
-              <label class="micro-label" for="cust-acv">Annual ACV ($)</label>
-              <input type="number" id="cust-acv" class="text-input" value="30000" min="500" step="500" required />
-            </div>
-            <div>
-              <label class="micro-label" for="cust-target">Renewal Credit Goal ($)</label>
-              <input type="number" id="cust-target" class="text-input" value="1500" min="50" step="50" required />
-            </div>
-            <div>
-              <label class="micro-label" for="cust-renewal">Renewal Date</label>
-              <input type="date" id="cust-renewal" class="text-input" />
-            </div>
+            <span class="mono-val accent-emerald" id="total-ref-arr-label">Referral Revenue Influenced: $0</span>
           </div>
-          <div class="panel-actions">
-            <button type="submit" class="btn btn-ink">Add Customer &amp; Generate Magic Link</button>
-          </div>
-        </form>
 
-        <div class="customers-grid" id="customers-list"></div>
-
-        <div class="panel-card" style="margin-top:20px;">
-          <div class="card-head-row">
-            <h3>Completed Buyer Reference Calls</h3>
-            <span class="micro-label">BURNOUT CAP &amp; PIPELINE ATTRIBUTION</span>
+          <!-- Merchant Customer Sending & Distribution Channels -->
+          <div class="panel-card" style="margin-bottom:20px;">
+            <div class="card-head-row">
+              <div>
+                <h3>Customer Sending &amp; Entry Channels</h3>
+                <p class="muted-text">Members enter with zero password via Counter QR, your hosted VouchDrop link, your custom brand domain, or direct email invite.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-copy-brand-url">Copy Brand Link</button>
+                <button type="button" class="btn btn-emerald btn-sm" id="btn-bulk-invite">Email Pass to Roster</button>
+              </div>
+            </div>
+            <div class="roi-breakdown-grid" style="margin-top:14px;">
+              <div class="roi-stat">
+                <span class="roi-stat-label">Hosted Brand &amp; QR URL</span>
+                <strong class="mono-num" id="dist-hosted-url">vouchdrop.com/your-brand</strong>
+              </div>
+              <div class="roi-stat">
+                <span class="roi-stat-label">Custom Brand Domain (Any Paid Plan)</span>
+                <strong class="mono-num" id="dist-custom-domain">Configure in White-Label</strong>
+              </div>
+              <div class="roi-stat">
+                <span class="roi-stat-label">Walk-In QR Preview Link</span>
+                <strong class="mono-num" id="dist-qr-url">/#join/your-brand</strong>
+              </div>
+              <div class="roi-stat">
+                <span class="roi-stat-label">Zero-Password Email Pass</span>
+                <strong class="mono-num" id="dist-email-access">Instant magic-link delivery</strong>
+              </div>
+            </div>
           </div>
-          <div id="reference-calls-list" class="muted-text">No reference calls logged yet.</div>
+
+          <form class="panel-card customer-add-form" id="customer-create-form">
+            <div class="customer-form-grid">
+              <div>
+                <label class="micro-label" for="cust-company">Company / Member Group</label>
+                <input type="text" id="cust-company" class="text-input" placeholder="Acme Robotics or VIP Regular" required />
+              </div>
+              <div>
+                <label class="micro-label" for="cust-contact">Member Name</label>
+                <input type="text" id="cust-contact" class="text-input" placeholder="Jordan Lee" required />
+              </div>
+              <div>
+                <label class="micro-label" for="cust-email">Member Email</label>
+                <input type="email" id="cust-email" class="text-input" placeholder="jordan@acmerobotics.io" required />
+              </div>
+              <div>
+                <label class="micro-label" for="cust-acv">Est. Annual Customer Spend ($)</label>
+                <input type="number" id="cust-acv" class="text-input" value="1800" min="100" step="100" required />
+              </div>
+              <div>
+                <label class="micro-label" for="cust-target">Reward Goal ($)</label>
+                <input type="number" id="cust-target" class="text-input" value="150" min="25" step="25" required />
+              </div>
+              <div>
+                <label class="micro-label" for="cust-renewal">Renewal / Milestone Date</label>
+                <input type="date" id="cust-renewal" class="text-input" />
+              </div>
+            </div>
+            <div class="panel-actions">
+              <button type="submit" class="btn btn-ink">Add Member Profile &amp; Magic Link</button>
+            </div>
+          </form>
+
+          <div class="panel-card" style="margin-bottom:16px;padding:12px 16px;">
+            <div class="two-col-inputs">
+              <div>
+                <label class="micro-label" for="cust-search">Search Members (Name, Email, Code)</label>
+                <input type="search" id="cust-search" class="text-input" placeholder="Filter roster..." />
+              </div>
+              <div>
+                <label class="micro-label" for="cust-filter-ref">Reference Eligibility Filter</label>
+                <select id="cust-filter-ref" class="select-input">
+                  <option value="all">All Members</option>
+                  <option value="eligible">Reference Ready Only</option>
+                  <option value="cooldown">In Burnout Cooldown</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="customers-grid" id="customers-list"></div>
+
+          <div class="panel-card" style="margin-top:20px;">
+            <div class="card-head-row">
+              <h3>Completed Buyer Reference Calls</h3>
+              <span class="micro-label">90-DAY COOLDOWN &amp; REFERRED REVENUE</span>
+            </div>
+            <div id="reference-calls-list" class="muted-text">No reference calls logged yet.</div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 4: CUSTOMER MAGIC-LINK PORTAL ==================== -->
+    <!-- ==================== VIEW 4: CUSTOMER MAGIC-LINK MEMBER PASS ==================== -->
     <section class="view-section" id="view-portal" data-view-panel="portal">
       <div class="container app-container">
         <div class="portal-switcher-bar hidden" id="portal-vendor-bar">
-          <span class="micro-label">VENDOR PREVIEW MODE</span>
-          <select id="portal-customer-select" class="select-input" style="max-width:300px;"></select>
+          <span class="micro-label">MERCHANT PREVIEW MODE</span>
+          <select id="portal-customer-select" class="select-input" style="max-width:280px;" aria-label="Select member to preview"></select>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-preview-walkin">Preview Walk-In QR Screen</button>
           <button type="button" class="btn btn-outline btn-sm" id="btn-copy-portal-link">Copy Magic Link</button>
         </div>
 
         <div id="portal-content">
           <div class="panel-card">
-            <h3>Customer Bounty Portal</h3>
-            <p class="muted-text">Sign in as a vendor to preview a customer's renewal magic-link portal, or open a customer magic link directly.</p>
+            <h3>Member Pass &amp; Free-Form Brand Drop</h3>
+            <p class="muted-text">Sign in as a merchant to preview a member's white-label pass, or open a member magic link or branded club URL directly.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 5: VERIFY, PROOF WALL & ROI LEDGER ==================== -->
+    <!-- ==================== VIEW 5: LEDGER, SHOPIFY/CN, ALERTS & ASSET EXPORT ==================== -->
     <section class="view-section" id="view-verify" data-view-panel="verify">
       <div class="container app-container">
-        <div class="section-header section-header-split">
+        <div class="auth-gate-banner hidden" id="verify-auth-banner">
           <div>
-            <div class="eyebrow">FULFILLMENT, PUBLISHING &amp; ATTRIBUTION</div>
-            <h2>Verification Queue, Verified Proof Wall &amp; CFO Ledger</h2>
+            <strong>Sign in to track Shopify codes, partial credit notes, budget alerts, and export customer brand assets.</strong>
+            <p>Every reward code and uploaded customer photo is tracked cleanly in one ledger.</p>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-verify">Refresh Ledger</button>
-        </div>
-
-        <form class="panel-card" id="voucher-redeem-form" style="margin-bottom:18px;">
-          <div class="card-head-row">
-            <div>
-              <h3>Counter / Invoice Voucher Redemption</h3>
-              <p class="muted-text">Enter an approved customer voucher code (e.g., VD-XXXX-XXXX) to redeem once at checkout.</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <input type="text" id="voucher-redeem-code" class="text-input mono-val" placeholder="VD-XXXX-XXXX" style="width:190px;text-transform:uppercase;" required />
-              <button type="submit" class="btn btn-emerald btn-sm">Redeem Voucher</button>
-            </div>
-          </div>
-        </form>
-
-        <div class="kpi-strip" id="roi-kpi-strip"></div>
-
-        <div class="verify-split">
-          <div class="panel-card">
-            <div class="card-head-row">
-              <h3>Customer Submissions Queue</h3>
-              <span class="micro-label">IDEMPOTENT 1-CLICK FULFILLMENT</span>
-            </div>
-            <div id="submissions-queue-list"></div>
-          </div>
-
-          <div class="panel-card">
-            <div class="card-head-row">
-              <h3>Internal Routing &amp; Payout Log</h3>
-              <span class="micro-label">STRIPE / SLACK / WEBHOOKS / RESEND</span>
-            </div>
-            <div id="routing-log-list"></div>
+          <div class="banner-actions">
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Launch Free Club</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
           </div>
         </div>
 
-        <div class="panel-card" style="margin-top:20px;">
-          <div class="card-head-row">
+        <div id="verify-authed-body">
+          <div class="section-header section-header-split">
             <div>
-              <h3>Verified Proof Wall (Auto-Published)</h3>
-              <p class="muted-text">Drop this lightweight embed snippet onto your pricing or homepage to display customer-consented proof live.</p>
+              <div class="eyebrow">SHOPIFY CODES, CREDIT NOTES, EXPOSURE ALERTS &amp; ASSET EXPORTS</div>
+              <h2>Tracking Ledger, Merchant Alerts &amp; Brand Asset Vault</h2>
             </div>
-            <button type="button" class="btn btn-ink btn-sm" id="btn-copy-embed">Copy Embed Snippet</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-eval-alerts">Check Exposure Alerts</button>
+              <button type="button" class="btn btn-ink btn-sm" id="btn-refresh-verify">Refresh All</button>
+            </div>
           </div>
-          <pre class="embed-code-box" id="proof-embed-snippet"></pre>
-          <div class="proof-wall-grid" id="proof-wall-grid"></div>
+
+          <div class="kpi-strip" id="roi-kpi-strip"></div>
+
+          <!-- Merchant Alerts Center -->
+          <div class="panel-card" style="margin-bottom:20px;">
+            <div class="card-head-row">
+              <div>
+                <h3>Merchant Alerts Feed</h3>
+                <p class="muted-text">Monitors credit exposure thresholds, redemptions, new member signups, and uploaded brand assets.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="status-badge is-emerald" id="alerts-unread-badge">0 UNREAD</span>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-ack-all-alerts">Acknowledge All</button>
+              </div>
+            </div>
+            <div id="merchant-alerts-list" class="muted-text" style="margin-top:12px;">No alerts yet.</div>
+          </div>
+
+          <!-- Shopify Discounts, Credit Notes & Vouchers Issuing + Redemption -->
+          <div class="verify-split" style="margin-bottom:20px;">
+            <form class="panel-card" id="instrument-issue-form">
+              <h3>Issue Tracked Shopify Code or Credit Note</h3>
+              <label class="micro-label" for="inst-customer">Member Profile</label>
+              <select id="inst-customer" class="select-input"></select>
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="inst-type">Reward Type</label>
+                  <select id="inst-type" class="select-input">
+                    <option value="shopify_discount">Shopify Discount Code (VD-SHOP-*)</option>
+                    <option value="credit_note">Tracked Credit Note (CN-YYYY-*)</option>
+                    <option value="store_voucher">Counter Voucher (VD-*)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="micro-label" for="inst-amount">Amount ($ USD)</label>
+                  <input type="number" id="inst-amount" class="text-input" min="0" step="5" value="50" />
+                </div>
+              </div>
+              <div class="two-col-inputs">
+                <div id="inst-pct-wrap">
+                  <label class="micro-label" for="inst-pct">Discount % (Optional)</label>
+                  <input type="number" id="inst-pct" class="text-input" min="0" max="80" value="15" />
+                </div>
+                <div>
+                  <label class="micro-label" for="inst-invoice">Invoice / Order Ref</label>
+                  <input type="text" id="inst-invoice" class="text-input" placeholder="INV-2026-881" />
+                </div>
+              </div>
+              <label class="micro-label" for="inst-memo">Internal or Checkout Note</label>
+              <input type="text" id="inst-memo" class="text-input" placeholder="Apply to Q4 renewal or VIP Shopify order" />
+              <button type="submit" class="btn btn-emerald btn-full">Issue Unique Tracked Code</button>
+            </form>
+
+            <form class="panel-card" id="voucher-redeem-form">
+              <h3>Redeem Tracked Code (Full or Partial Credit Note)</h3>
+              <p class="muted-text" style="margin-bottom:10px;">Click any open code below to prefill, or enter a <code>VD-SHOP-*</code>, <code>CN-YYYY-*</code>, or <code>VD-*</code> code.</p>
+              <label class="micro-label" for="voucher-redeem-code">Tracking Code</label>
+              <input type="text" id="voucher-redeem-code" class="text-input mono-val" placeholder="CN-2026-XXXX or VD-SHOP-XXXX" style="text-transform:uppercase;" required />
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="redeem-partial-amt">Partial Amount $ (Credit Notes Only)</label>
+                  <input type="number" id="redeem-partial-amt" class="text-input" min="0" step="1" placeholder="Full balance" />
+                </div>
+                <div>
+                  <label class="micro-label" for="redeem-ref">Order or Invoice Ref</label>
+                  <input type="text" id="redeem-ref" class="text-input" placeholder="ORD-1042 or INV-904" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-ink btn-full">Record Redemption</button>
+              <div id="instruments-ledger-list" style="margin-top:14px;"></div>
+            </form>
+          </div>
+
+          <div class="verify-split">
+            <div class="panel-card">
+              <div class="card-head-row">
+                <h3>Member Submissions Queue</h3>
+                <span class="micro-label">1-CLICK APPROVE &amp; ISSUE</span>
+              </div>
+              <div id="submissions-queue-list"></div>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-head-row">
+                <h3>Routing, CRM &amp; Finance Audit Log</h3>
+                <span class="micro-label">SHOPIFY / STRIPE / CRM / RESEND</span>
+              </div>
+              <div id="routing-log-list"></div>
+            </div>
+          </div>
+
+          <!-- Customer Uploaded Assets Vault & Rights-Safe Export -->
+          <div class="panel-card" style="margin-top:20px;">
+            <div class="card-head-row">
+              <div>
+                <h3>Customer Uploaded Brand Assets Vault</h3>
+                <p class="muted-text">Export member photos, quotes, and case studies with marketing usage-rights records ready to post.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <label class="checkbox-row" style="font-size:12px;">
+                  <input type="checkbox" id="export-cleared-only" checked />
+                  <span>Rights-Cleared Only</span>
+                </label>
+                <button type="button" class="btn btn-outline btn-sm" data-export-assets="csv">Export CSV</button>
+                <button type="button" class="btn btn-outline btn-sm" data-export-assets="json">Export JSON</button>
+                <button type="button" class="btn btn-emerald btn-sm" data-export-assets="presskit">Download Press Kit</button>
+              </div>
+            </div>
+            <div class="proof-wall-grid" id="customer-assets-grid" style="margin-top:14px;"></div>
+          </div>
+
+          <div class="panel-card" style="margin-top:20px;">
+            <div class="card-head-row">
+              <div>
+                <h3>Verified Proof Wall (Auto-Published)</h3>
+                <p class="muted-text">Drop this lightweight embed snippet onto your pricing or homepage to display customer-consented proof live.</p>
+              </div>
+              <button type="button" class="btn btn-ink btn-sm" id="btn-copy-embed">Copy Embed Snippet</button>
+            </div>
+            <pre class="embed-code-box" id="proof-embed-snippet"></pre>
+            <div class="proof-wall-grid" id="proof-wall-grid"></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 6: SETTINGS & BILLING ==================== -->
+    <!-- ==================== VIEW 6: WHITE-LABEL, SHOPIFY & BILLING SETTINGS ==================== -->
     <section class="view-section" id="view-settings" data-view-panel="settings">
       <div class="container app-container">
-        <div class="section-header">
-          <div class="eyebrow">WORKSPACE INTEGRATIONS &amp; VENDOR BILLING</div>
-          <h2>Settings, Outbound Webhooks &amp; Subscription</h2>
-        </div>
-
-        <div class="settings-grid">
-          <form class="panel-card" id="settings-form">
-            <h3>Brand &amp; Routing Webhooks</h3>
-            <label class="micro-label" for="set-ws-name">Workspace / Brand Name</label>
-            <input type="text" id="set-ws-name" class="text-input" required />
-
-            <div class="two-col-inputs">
-              <div>
-                <label class="micro-label" for="set-brand-color">Portal Accent Color</label>
-                <input type="color" id="set-brand-color" class="text-input" value="#0F9D68" />
-              </div>
-              <div>
-                <label class="micro-label" for="set-cap-pct">Default Annual Credit Cap (% ACV)</label>
-                <input type="number" id="set-cap-pct" class="text-input" min="1" max="50" value="15" />
-              </div>
-            </div>
-
-            <label class="micro-label" for="set-slack-sales">Sales / CSM Referral Webhook URL (Slack / CRM)</label>
-            <input type="url" id="set-slack-sales" class="text-input" placeholder="https://hooks.slack.com/services/..." />
-
-            <label class="micro-label" for="set-slack-product">Product Feedback Webhook URL (Slack / Linear)</label>
-            <input type="url" id="set-slack-product" class="text-input" placeholder="https://hooks.slack.com/services/..." />
-
-            <label class="micro-label" for="set-usage-webhook">In-App Usage Credits Webhook URL (HMAC-Signed)</label>
-            <input type="url" id="set-usage-webhook" class="text-input" placeholder="https://api.yourapp.com/vouchdrop/credits" />
-
-            <label class="micro-label" for="set-webhook-secret">Outbound HMAC Signing Secret (Read-Only)</label>
-            <input type="text" id="set-webhook-secret" class="text-input mono-val" readonly />
-
-            <div class="panel-actions">
-              <button type="submit" class="btn btn-ink">Save Integrations</button>
-              <button type="button" class="btn btn-outline" id="btn-logout-all">Log Out All Devices</button>
-            </div>
-          </form>
-
-          <div class="panel-card">
-            <div class="card-head-row">
-              <h3>Current VouchDrop Plan</h3>
-              <span class="status-badge is-emerald" id="set-plan-badge">FREE</span>
-            </div>
-            <p class="muted-text" id="set-plan-meta">Monthly billing | Active</p>
-            <div id="set-usage-meters" class="usage-meters"></div>
-            <div class="panel-actions">
-              <button type="button" class="btn btn-outline" id="btn-billing-portal">Open Stripe Billing Portal</button>
-            </div>
+        <div class="auth-gate-banner hidden" id="settings-auth-banner">
+          <div>
+            <strong>Sign in to upload your Store Logo, activate full White-Label, connect Shopify, and manage billing.</strong>
+            <p>Store Logo, White-Label, and Custom Brand URLs are included on every paid plan starting at $39/mo annual.</p>
+          </div>
+          <div class="banner-actions">
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Launch Free Club</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
           </div>
         </div>
 
-        <div class="panel-card" style="margin-top:20px;">
-          <div class="section-header-split">
-            <div>
-              <h3>Upgrade or Downgrade VouchDrop</h3>
-              <p class="muted-text">Stripe Checkout handles live subscriptions cleanly. Annual saves 18%.</p>
-            </div>
-            <div class="billing-toggle" role="group" aria-label="Settings billing cycle">
-              <button type="button" class="toggle-btn is-active" data-settings-cycle="monthly">Monthly</button>
-              <button type="button" class="toggle-btn" data-settings-cycle="annual">Annual</button>
+        <div id="settings-authed-body">
+          <div class="section-header">
+            <div class="eyebrow">WHITE-LABEL STUDIO, INTEGRATIONS &amp; PLAN BILLING</div>
+            <h2>Store Logo, White-Label, Custom Domain &amp; Integrations</h2>
+          </div>
+
+          <div class="settings-grid">
+            <form class="panel-card" id="settings-form">
+              <h3>Brand, White-Label &amp; Custom Economics</h3>
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="set-ws-name">Brand / Shop Name</label>
+                  <input type="text" id="set-ws-name" class="text-input" required />
+                </div>
+                <div>
+                  <label class="micro-label" for="set-slug">Hosted URL Slug (vouchdrop.com/...)</label>
+                  <input type="text" id="set-slug" class="text-input mono-val" placeholder="your-brand" />
+                </div>
+              </div>
+
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="set-logo-url">Store Logo URL (Any Paid Plan)</label>
+                  <input type="url" id="set-logo-url" class="text-input" placeholder="https://yourbrand.com/logo.png" />
+                </div>
+                <div>
+                  <label class="micro-label" for="set-logo-file">Or Upload Logo Image</label>
+                  <input type="file" id="set-logo-file" class="text-input" accept="image/png,image/jpeg,image/webp,image/gif" />
+                </div>
+              </div>
+
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="set-custom-domain">Custom Brand URL (Any Paid Plan)</label>
+                  <input type="text" id="set-custom-domain" class="text-input mono-val" placeholder="club.yourbrand.com" />
+                </div>
+                <div>
+                  <label class="micro-label" for="set-brand-color">Club Accent Color</label>
+                  <input type="color" id="set-brand-color" class="text-input" value="#0D7A52" />
+                </div>
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="set-white-label" />
+                <span>Enable Full White-Label (remove VouchDrop branding on Member Pass &amp; emails - included on any paid plan)</span>
+              </label>
+
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="set-points-label">Points / Stamps Label</label>
+                  <input type="text" id="set-points-label" class="text-input" placeholder="Points, Stamps, Stars" value="Points" />
+                </div>
+                <div>
+                  <label class="micro-label" for="set-points-rate">Points per $1 Reward</label>
+                  <input type="number" id="set-points-rate" class="text-input" min="1" max="1000" value="10" />
+                </div>
+              </div>
+
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="set-default-disc">Default Discount %</label>
+                  <input type="number" id="set-default-disc" class="text-input" min="1" max="50" value="15" />
+                </div>
+                <div>
+                  <label class="micro-label" for="set-cap-pct">Annual Credit Cap (% Spend)</label>
+                  <input type="number" id="set-cap-pct" class="text-input" min="1" max="50" value="15" />
+                </div>
+              </div>
+
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="set-shopify-domain">Shopify Store Domain</label>
+                  <input type="text" id="set-shopify-domain" class="text-input mono-val" placeholder="yourstore.myshopify.com" />
+                </div>
+                <div>
+                  <label class="micro-label" for="set-shopify-token">Shopify Admin Token</label>
+                  <input type="password" id="set-shopify-token" class="text-input" placeholder="shpat_..." />
+                </div>
+              </div>
+
+              <div class="two-col-inputs">
+                <div>
+                  <label class="micro-label" for="set-alert-threshold">Credit Exposure Alert Threshold ($)</label>
+                  <input type="number" id="set-alert-threshold" class="text-input" min="50" step="50" value="1000" />
+                </div>
+                <div>
+                  <label class="micro-label" for="set-alert-email">Merchant Alert Email</label>
+                  <input type="email" id="set-alert-email" class="text-input" placeholder="owner@yourbrand.com" />
+                </div>
+              </div>
+
+              <label class="micro-label" for="set-crm-webhook">CRM Notes Webhook URL (HubSpot / Salesforce / Zapier)</label>
+              <input type="url" id="set-crm-webhook" class="text-input" placeholder="https://hooks.zapier.com/..." />
+
+              <label class="micro-label" for="set-apar-webhook">Finance &amp; Renewal Notes Webhook URL</label>
+              <input type="url" id="set-apar-webhook" class="text-input" placeholder="https://finance.yourbrand.com/hooks/credit-notes" />
+
+              <label class="micro-label" for="set-slack-sales">Sales / Referral Alert Webhook URL</label>
+              <input type="url" id="set-slack-sales" class="text-input" placeholder="https://hooks.slack.com/services/..." />
+
+              <label class="micro-label" for="set-slack-product">Product Feedback Webhook URL</label>
+              <input type="url" id="set-slack-product" class="text-input" placeholder="https://hooks.slack.com/services/..." />
+
+              <label class="micro-label" for="set-usage-webhook">App Points / Loyalty Credits Webhook URL</label>
+              <input type="url" id="set-usage-webhook" class="text-input" placeholder="https://api.yourapp.com/vouchdrop/credits" />
+
+              <label class="micro-label" for="set-webhook-secret">Outbound Signing Secret (Read-Only)</label>
+              <input type="text" id="set-webhook-secret" class="text-input mono-val" readonly />
+
+              <div class="panel-actions">
+                <button type="submit" class="btn btn-ink">Save White-Label &amp; Settings</button>
+                <button type="button" class="btn btn-outline" id="btn-clear-logo">Clear Logo</button>
+                <button type="button" class="btn btn-ghost" id="btn-logout-all">Log Out All Devices</button>
+              </div>
+            </form>
+
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="panel-card" id="settings-wl-preview">
+                <span class="eyebrow">LIVE WHITE-LABEL MEMBER CARD PREVIEW</span>
+                <div id="settings-wl-preview-body"></div>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head-row">
+                  <h3>Current VouchDrop Plan</h3>
+                  <span class="status-badge is-emerald" id="set-plan-badge">FREE</span>
+                </div>
+                <p class="muted-text" id="set-plan-meta">Monthly billing | Active</p>
+                <div id="set-usage-meters" class="usage-meters"></div>
+                <div class="panel-actions">
+                  <button type="button" class="btn btn-outline" id="btn-billing-portal">Open Stripe Billing Portal</button>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="pricing-grid" id="settings-pricing-grid" style="margin-top:16px;"></div>
+
+          <div class="panel-card" style="margin-top:20px;">
+            <div class="section-header-split">
+              <div>
+                <h3>Upgrade or Downgrade VouchDrop</h3>
+                <p class="muted-text">Any paid plan unlocks Store Logo, full White-Label, Custom Brand URL, and Shopify sync. Annual saves 18%.</p>
+              </div>
+              <div class="billing-toggle" role="group" aria-label="Settings billing cycle">
+                <button type="button" class="toggle-btn" data-settings-cycle="monthly">Monthly</button>
+                <button type="button" class="toggle-btn is-active" data-settings-cycle="annual">Annual <span class="save-badge">Save 18%</span></button>
+              </div>
+            </div>
+            <div class="pricing-grid" id="settings-pricing-grid" style="margin-top:16px;"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -510,8 +788,8 @@
   <div class="modal-backdrop hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="auth-modal-title">Launch Free VouchDrop Sandbox</h2>
-        <button type="button" class="modal-close" id="btn-close-auth-modal" aria-label="Close">&times;</button>
+        <h2 id="auth-modal-title">Launch Your Free VouchDrop Club</h2>
+        <button type="button" class="modal-close" data-close-modal="auth-modal" aria-label="Close">&times;</button>
       </div>
       <div class="auth-tabs">
         <button type="button" class="auth-tab is-active" id="auth-tab-signup">Sign Up (Free)</button>
@@ -521,9 +799,9 @@
         <div id="signup-fields">
           <label class="micro-label" for="auth-name">Full Name</label>
           <input type="text" id="auth-name" class="text-input" placeholder="Alex Rivera" />
-          <label class="micro-label" for="auth-workspace">Business / Shop / Product Name</label>
-          <input type="text" id="auth-workspace" class="text-input" placeholder="RoastCraft Coffee or Acme Cloud" />
-          <label class="micro-label" for="auth-business-type">Business Playbook Preset</label>
+          <label class="micro-label" for="auth-workspace">Business / Shop / Brand Name</label>
+          <input type="text" id="auth-workspace" class="text-input" placeholder="Velvet Roast Coffee or Acme Cloud" />
+          <label class="micro-label" for="auth-business-type">Business Mode</label>
           <select id="auth-business-type" class="select-input">
             <option value="brick_and_mortar">Brick &amp; Mortar / Local Shop</option>
             <option value="smb_services">SMB &amp; Local Services</option>
@@ -534,7 +812,47 @@
         <input type="email" id="auth-email" class="text-input" placeholder="alex@acmecloud.io" required />
         <label class="micro-label" for="auth-password">Password (min 8 chars)</label>
         <input type="password" id="auth-password" class="text-input" minlength="8" placeholder="At least 8 characters" required />
-        <button type="submit" class="btn btn-emerald btn-full" id="auth-submit-btn">Create Free Sandbox</button>
+        <button type="submit" class="btn btn-emerald btn-full" id="auth-submit-btn">Launch Free Club</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Task Edit Modal (replaces native browser prompt) -->
+  <div class="modal-backdrop hidden" id="bounty-edit-modal" role="dialog" aria-modal="true" aria-labelledby="bounty-edit-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 id="bounty-edit-title">Edit A La Carte Task</h2>
+        <button type="button" class="modal-close" data-close-modal="bounty-edit-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="bounty-edit-form" class="auth-form">
+        <input type="hidden" id="edit-bnt-id" />
+        <label class="micro-label" for="edit-bnt-title">Task Title</label>
+        <input type="text" id="edit-bnt-title" class="text-input" required />
+        <label class="micro-label" for="edit-bnt-desc">Description</label>
+        <textarea id="edit-bnt-desc" rows="2" class="text-input" required></textarea>
+        <div class="two-col-inputs">
+          <div>
+            <label class="micro-label" for="edit-bnt-rail">Reward Format</label>
+            <select id="edit-bnt-rail" class="select-input"></select>
+          </div>
+          <div>
+            <label class="micro-label" for="edit-bnt-dollars">Value ($ USD)</label>
+            <input type="number" id="edit-bnt-dollars" class="text-input" min="0" step="5" required />
+          </div>
+        </div>
+        <div class="two-col-inputs">
+          <div>
+            <label class="micro-label" for="edit-bnt-points">Points Awarded</label>
+            <input type="number" id="edit-bnt-points" class="text-input" min="0" step="25" required />
+          </div>
+          <div>
+            <label class="micro-label" for="edit-bnt-disc">Discount %</label>
+            <input type="number" id="edit-bnt-disc" class="text-input" min="0" max="80" step="1" />
+          </div>
+        </div>
+        <label class="micro-label" for="edit-bnt-label">Display Reward Label</label>
+        <input type="text" id="edit-bnt-label" class="text-input" required />
+        <button type="submit" class="btn btn-emerald btn-full">Save Task Changes</button>
       </form>
     </div>
   </div>
@@ -543,14 +861,25 @@
   <div class="modal-backdrop hidden" id="submit-modal" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title">
     <div class="modal-card modal-wide">
       <div class="modal-head">
-        <h2 id="submit-modal-title">Complete Bounty</h2>
-        <button type="button" class="modal-close" id="btn-close-submit-modal" aria-label="Close">&times;</button>
+        <h2 id="submit-modal-title">Claim Your Insider Perk</h2>
+        <button type="button" class="modal-close" data-close-modal="submit-modal" aria-label="Close">&times;</button>
       </div>
       <p class="muted-text" id="submit-modal-desc" style="margin-bottom:14px;"></p>
       <form id="portal-submission-form" class="auth-form">
         <div id="submit-dynamic-fields"></div>
-        <button type="submit" class="btn btn-emerald btn-full">Submit Verified Participation</button>
+        <button type="submit" class="btn btn-emerald btn-full">Claim My Reward</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Customer Profile & CRM / Finance Notes Modal -->
+  <div class="modal-backdrop hidden" id="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 id="profile-modal-title">Customer Profile</h2>
+        <button type="button" class="modal-close" data-close-modal="profile-modal" aria-label="Close">&times;</button>
+      </div>
+      <div id="profile-modal-body"></div>
     </div>
   </div>
 
@@ -559,16 +888,16 @@
     <div class="modal-card">
       <div class="modal-head">
         <h2 id="refcall-modal-title">Log Buyer Reference Call</h2>
-        <button type="button" class="modal-close" id="btn-close-refcall-modal" aria-label="Close">&times;</button>
+        <button type="button" class="modal-close" data-close-modal="refcall-modal" aria-label="Close">&times;</button>
       </div>
       <p class="muted-text" id="refcall-customer-label" style="margin-bottom:12px;"></p>
       <form id="refcall-form" class="auth-form">
         <label class="micro-label" for="refcall-prospect">Prospect Company</label>
         <input type="text" id="refcall-prospect" class="text-input" placeholder="e.g., Summit Global" required />
-        <label class="micro-label" for="refcall-arr">Pipeline / Deal ARR Influenced ($)</label>
-        <input type="number" id="refcall-arr" class="text-input" value="48000" min="0" step="1000" required />
+        <label class="micro-label" for="refcall-arr">Pipeline / Deal Value Influenced ($)</label>
+        <input type="number" id="refcall-arr" class="text-input" value="18000" min="0" step="500" required />
         <label class="micro-label" for="refcall-notes">Call Notes</label>
-        <textarea id="refcall-notes" rows="3" class="text-input" placeholder="Covered security review, onboarding speed, and ROI timeline..."></textarea>
+        <textarea id="refcall-notes" rows="3" class="text-input" placeholder="Covered onboarding speed, quality, and ROI..."></textarea>
         <button type="submit" class="btn btn-ink btn-full">Log Call &amp; Activate Burnout Cooldown</button>
       </form>
     </div>
@@ -578,10 +907,10 @@
     <div class="container footer-inner">
       <div>
         <strong>VouchDrop</strong>
-        <span>Trade invoice credits for verified human proof.</span>
+        <span>Turn your happiest customers into your secret sales team.</span>
       </div>
       <div class="footer-meta">
-        <span>Stripe Billing + Customer Credits + Proof Wall + Resend</span>
+        <span>White-Label Club + Shopify Codes + Credit Notes + Asset Exports</span>
       </div>
     </div>
   </footer>

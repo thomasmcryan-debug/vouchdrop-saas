@@ -15,23 +15,34 @@
   }
 
   fetch(`${origin}/api/public/proof/${encodeURIComponent(slug)}`)
-    .then((r) => r.json())
+    .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
+      if (!data) return;
       const assets = data.assets || [];
       if (!assets.length) return;
-      container.innerHTML = assets
+      const accent = /^#[0-9a-fA-F]{6}$/.test(String(data.workspace?.brandColor || '')) ? data.workspace.brandColor : '#0D7A52';
+      const clubUrl = `${origin}/${encodeURIComponent(slug)}`;
+      const cardsHtml = assets
         .map(
           (a) => `
-        <article style="background:#FFFFFF;border:1.5px solid #0D1F1A;padding:18px;border-radius:6px;">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#0F9D68;margin-bottom:6px;">
-            Verified Customer Proof${a.ftcDisclosed ? ' | Incentivized Honest Review' : ''}
+        <article style="background:#FFFDF8;border:2px solid #11211B;box-shadow:4px 4px 0 #11211B;padding:18px;border-radius:4px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${accent};margin-bottom:6px;">
+            Verified Regular${a.ftcDisclosed ? ' | Disclosed Honest Review' : ''}
           </div>
-          <h4 style="margin:0 0 8px;font-size:16px;color:#0D1F1A;">${esc(a.headline)}</h4>
-          <p style="margin:0 0 12px;font-size:14px;color:#354741;line-height:1.5;">"${esc(a.quote)}"</p>
-          <div style="font-size:12px;font-weight:600;color:#0D1F1A;">${esc(a.authorName)}, ${esc(a.customerCompany)}</div>
+          <h4 style="margin:0 0 8px;font-size:16px;color:#11211B;">${esc(a.headline)}</h4>
+          <p style="margin:0 0 12px;font-size:14px;color:#485A52;line-height:1.5;">"${esc(a.quote)}"</p>
+          <div style="font-size:12px;font-weight:600;color:#11211B;">${esc(a.authorName)}, ${esc(a.customerCompany)}</div>
         </article>`
         )
         .join('');
+      const footerHtml = `
+        <div style="grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#F5F0E5;border:1.5px dashed #11211B;font-size:12.5px;">
+          <a href="${esc(clubUrl)}" target="_blank" rel="noopener noreferrer" style="color:#11211B;font-weight:700;text-decoration:underline;">
+            Love us too? Join the Regulars Club for insider perks &rarr;
+          </a>
+          ${data.whiteLabelEnabled ? '' : `<a href="${esc(origin)}" target="_blank" rel="noopener noreferrer" style="color:#485A52;font-size:11px;text-decoration:none;">Powered by VouchDrop</a>`}
+        </div>`;
+      container.innerHTML = cardsHtml + footerHtml;
     })
     .catch(() => {});
 })();

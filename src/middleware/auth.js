@@ -7,7 +7,13 @@ export function extractBearerToken(req) {
   if (cookie) {
     for (const part of cookie.split(';')) {
       const [k, ...rest] = part.trim().split('=');
-      if (k === 'vd_token') return decodeURIComponent(rest.join('='));
+      if (k === 'vd_token') {
+        try {
+          return decodeURIComponent(rest.join('='));
+        } catch {
+          return null;
+        }
+      }
     }
   }
   return null;

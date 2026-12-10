@@ -62,6 +62,12 @@ export function isPrivateIPv6(ip) {
   if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && (g[5] === 0xffff || g[5] === 0)) {
     return isPrivateIPv4(`${(g[6] >>> 8) & 255}.${g[6] & 255}.${(g[7] >>> 8) & 255}.${g[7] & 255}`);
   }
+  // NAT64 well-known prefix 64:ff9b::/96 (embedded IPv4)
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) {
+    return isPrivateIPv4(`${(g[6] >>> 8) & 255}.${g[6] & 255}.${(g[7] >>> 8) & 255}.${g[7] & 255}`);
+  }
+  if (g[0] === 0x2002) return true; // 6to4
+  if ((g[0] & 0xffc0) === 0xfec0) return true; // deprecated site-local fec0::/10
   if ((g[0] & 0xfe00) === 0xfc00) return true;
   if ((g[0] & 0xffc0) === 0xfe80) return true;
   if ((g[0] & 0xff00) === 0xff00) return true;
@@ -98,7 +104,7 @@ export async function assertSafeOutboundUrl(rawUrl, lookupFn = (h) => dns.lookup
     err.status = 400;
     throw err;
   }
-  const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
   if (BLOCKED_HOSTNAMES.has(host) || host.endsWith('.local') || host.endsWith('.internal')) {
     const err = new Error('Blocked internal webhook hostname.');
     err.code = 'SSRF_BLOCKED_HOST';

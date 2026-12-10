@@ -5,10 +5,12 @@ function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-export function createSubmissionsRouter({ config, store, requireAuth, fulfillmentService }) {
+export function createSubmissionsRouter({ config, store, requireAuth, fulfillmentService, shopifyService }) {
   const router = express.Router();
 
   // 1-Click Signed Owner Approval Endpoint (works directly from phone email or Slack!)
@@ -30,10 +32,10 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
 
       const [customer, bounty, ownerUser] = await Promise.all([
         store.getCustomer(workspace.id, submission.customerId),
-        store.getBounty(workspace.id, submission.bountyId),
+        submission.bountyId ? store.getBounty(workspace.id, submission.bountyId) : Promise.resolve(null),
         store.findWorkspaceOwner(workspace.id)
       ]);
-      if (!customer || !bounty) {
+      if (!customer || (submission.bountyId && !bounty)) {
         return res.status(404).json({ error: 'Linked customer or task not found.' });
       }
 
@@ -50,16 +52,18 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
         return res.json(result);
       }
 
+      const taskTitle = bounty?.title || 'Free-Form Brand Assist';
+      const rewardText = bounty?.rewardLabel || submission.rewardLabel;
       return res.status(200).type('html').send(`<!doctype html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VouchDrop Approved</title></head>
-<body style="font-family:system-ui,sans-serif;background:#F8F9F7;color:#0D1F1A;padding:32px;">
-  <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:2px solid #0D1F1A;padding:24px;">
-    <div style="font-size:12px;font-weight:700;color:#0F9D68;text-transform:uppercase;margin-bottom:8px;">VouchDrop 1-Click Approval</div>
+<body style="font-family:system-ui,sans-serif;background:#F5F0E5;color:#11211B;padding:32px;">
+  <div style="max-width:480px;margin:0 auto;background:#FFFDF8;border:2px solid #11211B;padding:24px;">
+    <div style="font-size:12px;font-weight:700;color:#0D7A52;text-transform:uppercase;margin-bottom:8px;">VouchDrop 1-Click Approval</div>
     <h1 style="margin:0 0 12px;font-size:22px;">${result.alreadyFulfilled ? 'Already Approved' : 'Reward Issued Cleanly'}</h1>
-    <p style="margin:0 0 10px;font-size:15px;"><strong>${escapeHtml(customer.contactName)}</strong> completed <strong>${escapeHtml(bounty.title)}</strong>.</p>
-    <p style="margin:0 0 16px;font-size:14px;">Reward: <strong>${escapeHtml(bounty.rewardLabel)}</strong>${result.voucherCode ? ` (Voucher Code: <code>${escapeHtml(result.voucherCode)}</code>)` : ''}</p>
-    <a href="${escapeHtml(config.appUrl)}/#verify" style="display:inline-block;padding:10px 16px;background:#0F9D68;color:#FFFFFF;text-decoration:none;font-weight:600;">Open VouchDrop Dashboard</a>
+    <p style="margin:0 0 10px;font-size:15px;"><strong>${escapeHtml(customer.contactName)}</strong> completed <strong>${escapeHtml(taskTitle)}</strong>.</p>
+    <p style="margin:0 0 16px;font-size:14px;">Reward: <strong>${escapeHtml(rewardText)}</strong>${result.voucherCode ? ` (Code: <code>${escapeHtml(result.voucherCode)}</code>)` : ''}</p>
+    <a href="${escapeHtml(config.appUrl)}/#verify" style="display:inline-block;padding:10px 16px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;">Open VouchDrop Dashboard</a>
   </div>
 </body>
 </html>`);
@@ -71,12 +75,14 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
   router.get('/', requireAuth, async (req, res, next) => {
     try {
       const workspaceId = req.auth.workspace.id;
-      const [submissions, proofAssets, routingDeliveries, referenceCalls, customers] = await Promise.all([
+      const [submissions, proofAssets, routingDeliveries, referenceCalls, customers, instruments, assets] = await Promise.all([
         store.listSubmissions(workspaceId),
         store.listProofAssets(workspaceId),
         store.listRoutingDeliveries(workspaceId, 50),
         store.listReferenceCalls(workspaceId),
-        store.listCustomers(workspaceId)
+        store.listCustomers(workspaceId),
+        store.listInstruments(workspaceId),
+        store.listCustomerAssets(workspaceId)
       ]);
 
       const approvedSubs = submissions.filter((s) => s.status === 'approved');
@@ -89,15 +95,27 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
       const engagedCustomers = customers.filter((c) => c.creditsEarnedCents > 0);
       const blanketDiscountBaselineCents = engagedCustomers.reduce((sum, c) => sum + Math.round(c.acvCents * 0.2), 0);
       const cashMarginProtectedCents = Math.max(0, blanketDiscountBaselineCents - totalCreditsIssuedCents);
+      const nowMs = Date.now();
+      const totalExposureCents = instruments
+        .filter(
+          (i) =>
+            (i.status === 'issued' || i.status === 'partially_redeemed') &&
+            !(i.expiresAt && new Date(i.expiresAt).getTime() <= nowMs)
+        )
+        .reduce((sum, i) => sum + Number(i.remainingCents || 0), 0);
 
       return res.json({
         submissions,
         proofAssets,
         routingDeliveries,
+        instruments,
+        assets,
         roiLedger: {
           totalCreditsIssuedCents,
+          totalExposureCents,
           cashMarginProtectedCents,
           publishedProofCount: proofAssets.filter((p) => p.published).length,
+          uploadedAssetsCount: assets.length,
           referralsRouted,
           productInsights,
           vouchersIssued,
@@ -120,9 +138,9 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
 
       const [customer, bounty] = await Promise.all([
         store.getCustomer(workspace.id, submission.customerId),
-        store.getBounty(workspace.id, submission.bountyId)
+        submission.bountyId ? store.getBounty(workspace.id, submission.bountyId) : Promise.resolve(null)
       ]);
-      if (!customer || !bounty) return res.status(404).json({ error: 'Linked customer or task not found.' });
+      if (!customer || (submission.bountyId && !bounty)) return res.status(404).json({ error: 'Linked customer or task not found.' });
 
       const result = await fulfillmentService.approveAndFulfill({
         workspace,
@@ -153,6 +171,26 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
           error: `Voucher ${code} was already redeemed on ${submission.voucherRedeemedAt.slice(0, 10)}.`,
           code: 'VOUCHER_ALREADY_REDEEMED'
         });
+      }
+
+      const inst = await store.findInstrumentByCode(workspace.id, code);
+      if (inst && shopifyService) {
+        try {
+          const updatedInst = await shopifyService.redeemInstrument({
+            workspace,
+            code,
+            amountCents: null,
+            orderRef: 'Counter Checkout',
+            staffName: req.auth.user?.name || 'Merchant'
+          });
+          const updatedSub = await store.getSubmission(workspace.id, submission.id);
+          return res.json({ ok: true, submission: updatedSub, instrument: updatedInst });
+        } catch (err) {
+          if (err.status) {
+            return res.status(err.status).json({ error: err.message, code: err.code });
+          }
+          throw err;
+        }
       }
 
       const redeemedAt = new Date().toISOString();

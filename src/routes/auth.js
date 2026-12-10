@@ -1,5 +1,5 @@
 import express from 'express';
-import { getPlan } from '../data/plans.js';
+import { getPlan, sanitizeWorkspace } from '../data/plans.js';
 import { hashPassword, signJwt, verifyPasswordWithTimingGuard } from '../services/authCrypto.js';
 
 function sanitizeUser(u) {
@@ -21,7 +21,6 @@ function clearCookie(res, config) {
 export function createAuthRouter({ config, store, emailService, requireAuth, authRateLimiter }) {
   const router = express.Router();
 
-  // Free-locked signup supporting Brick & Mortar, SMB Services, and SaaS preset seeding
   router.post('/signup', authRateLimiter, async (req, res, next) => {
     try {
       const name = String(req.body?.name || '').trim();
@@ -58,7 +57,7 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
       return res.status(201).json({
         token: signed.token,
         user: sanitizeUser(user),
-        workspace,
+        workspace: sanitizeWorkspace(workspace),
         plan: getPlan(workspace.plan)
       });
     } catch (err) {
@@ -85,7 +84,7 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
       );
       setCookie(res, signed.token, config);
 
-      return res.json({ token: signed.token, user: sanitizeUser(user), workspace, plan: getPlan(workspace.plan) });
+      return res.json({ token: signed.token, user: sanitizeUser(user), workspace: sanitizeWorkspace(workspace), plan: getPlan(workspace.plan) });
     } catch (err) {
       return next(err);
     }
@@ -115,21 +114,23 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
   router.get('/me', requireAuth, async (req, res, next) => {
     try {
       const { user, workspace } = req.auth;
-      const [bounties, customers, submissions] = await Promise.all([
+      const [bounties, customers, submissions, assets] = await Promise.all([
         store.listBounties(workspace.id),
         store.listCustomers(workspace.id),
-        store.listSubmissions(workspace.id)
+        store.listSubmissions(workspace.id),
+        store.listCustomerAssets(workspace.id)
       ]);
       const plan = getPlan(workspace.plan);
       return res.json({
         user: sanitizeUser(user),
-        workspace,
+        workspace: sanitizeWorkspace(workspace),
         plan,
         usage: {
           bountiesUsed: bounties.length,
           bountyLimit: plan.bountyLimit,
           customersUsed: customers.length,
           customerLimit: plan.customerLimit,
+          assetsUsed: assets.length,
           pendingSubmissions: submissions.filter((s) => s.status === 'pending').length
         }
       });

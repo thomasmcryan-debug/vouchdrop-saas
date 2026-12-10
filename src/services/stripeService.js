@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { getPlan, getPlanPriceCents, PLAN_ORDER } from '../data/plans.js';
+import { getPlan, getPlanPriceCents, PLAN_ORDER, sanitizeWorkspace } from '../data/plans.js';
 
 export function createStripeService(config, store) {
   const stripe = config.stripeSecretKey ? new Stripe(config.stripeSecretKey) : null;
@@ -21,9 +21,10 @@ export function createStripeService(config, store) {
         plan: 'free',
         billingCycle: 'monthly',
         subscriptionStatus: 'active',
-        stripeSubscriptionId: null
+        stripeSubscriptionId: null,
+        whiteLabelEnabled: false
       });
-      return { mode: stripe ? 'stripe' : 'local', immediate: true, workspace: updated, message: 'Moved to Free Sandbox.' };
+      return { mode: stripe ? 'stripe' : 'local', immediate: true, workspace: sanitizeWorkspace(updated), message: 'Moved to Free Plan.' };
     }
 
     if (stripe) {
@@ -78,8 +79,8 @@ export function createStripeService(config, store) {
     return {
       mode: 'simulation',
       immediate: true,
-      workspace: updated,
-      message: `Sandbox updated workspace to ${plan.name} (${cycle}). Add STRIPE_SECRET_KEY for live Stripe Checkout.`
+      workspace: sanitizeWorkspace(updated),
+      message: `Updated workspace to ${plan.name} (${cycle}). Add STRIPE_SECRET_KEY for live Stripe Checkout.`
     };
   }
 
@@ -99,7 +100,7 @@ export function createStripeService(config, store) {
     return {
       mode: 'simulation',
       portalUrl: `${config.appUrl}/#settings?portal=sandbox`,
-      message: 'Running in local billing sandbox. Add STRIPE_SECRET_KEY to launch live Stripe Billing Portal.'
+      message: 'Running in local billing mode. Add STRIPE_SECRET_KEY to launch live Stripe Billing Portal.'
     };
   }
 
@@ -127,7 +128,13 @@ export function createStripeService(config, store) {
           ? await store.findWorkspaceByStripeCustomerId(obj.customer)
           : null;
       if (ws) {
-        await store.updateWorkspace(ws.id, { plan: 'free', billingCycle: 'monthly', subscriptionStatus: 'canceled', stripeSubscriptionId: null });
+        await store.updateWorkspace(ws.id, {
+          plan: 'free',
+          billingCycle: 'monthly',
+          subscriptionStatus: 'canceled',
+          stripeSubscriptionId: null,
+          whiteLabelEnabled: false
+        });
       }
     }
     return { processed: true, duplicate: false };
