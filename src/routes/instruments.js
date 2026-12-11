@@ -1,7 +1,6 @@
 import express from 'express';
-import { isPaidPlan } from '../data/plans.js';
 import { requireRole } from '../middleware/auth.js';
-import { buildPortalUrl } from '../services/urlHelper.js';
+import { runExpirySweepForWorkspace } from '../services/expirySweep.js';
 
 const VALID_INSTRUMENTS = new Set(['shopify_discount', 'credit_note', 'store_voucher']);
 
@@ -54,6 +53,7 @@ export function createInstrumentsRouter({ config, store, requireAuth, shopifySer
         const amountCents = Number(i.amountCents || 0);
         const remainingCents = Number(i.remainingCents || 0);
         const redeemedCents = Math.max(0, amountCents - remainingCents);
+        const attributedRevenueCents = Number(i.attributedRevenueCents || 0);
         return {
           code: i.code,
           instrumentType: i.instrumentType,
@@ -64,6 +64,7 @@ export function createInstrumentsRouter({ config, store, requireAuth, shopifySer
           amountDollars: (amountCents / 100).toFixed(2),
           remainingDollars: (remainingCents / 100).toFixed(2),
           redeemedDollars: (redeemedCents / 100).toFixed(2),
+          attributedRevenueDollars: (attributedRevenueCents / 100).toFixed(2),
           discountPct: Number(i.discountPct || 0),
           invoiceRef: i.invoiceRef || '',
           orderRef: i.orderRef || '',
@@ -91,6 +92,7 @@ export function createInstrumentsRouter({ config, store, requireAuth, shopifySer
         'amountDollars',
         'remainingDollars',
         'redeemedDollars',
+        'attributedRevenueDollars',
         'discountPct',
         'invoiceRef',
         'orderRef',
@@ -109,58 +111,20 @@ export function createInstrumentsRouter({ config, store, requireAuth, shopifySer
     }
   });
 
-  // Trigger pre-expiry reminder emails for active codes expiring within N days
+  // Trigger expiry status sweep & pre-expiry reminder emails for active codes expiring within N days
   router.post('/expiry-reminders', requireAuth, requireRole('owner', 'manager', 'finance'), async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const withinDays = Math.max(1, Math.min(90, Number(req.body?.withinDays) || 14));
-      const nowMs = Date.now();
-      const cutoffMs = nowMs + withinDays * 86400 * 1000;
-      const instruments = await store.listInstruments(workspace.id);
-      const whiteLabel = Boolean(workspace.whiteLabelEnabled && isPaidPlan(workspace.plan));
-
-      let sentCount = 0;
-      let skippedCount = 0;
-      const notifiedCodes = [];
-
-      for (const inst of instruments) {
-        if (inst.status !== 'issued' && inst.status !== 'partially_redeemed') continue;
-        if (!inst.expiresAt || inst.expiryReminderSentAt) {
-          skippedCount += 1;
-          continue;
-        }
-        const expMs = new Date(inst.expiresAt).getTime();
-        if (expMs <= nowMs || expMs > cutoffMs) continue;
-
-        const cust = await store.getCustomer(workspace.id, inst.customerId);
-        if (!cust || !cust.contactEmail) {
-          skippedCount += 1;
-          continue;
-        }
-
-        const portalUrl = buildPortalUrl(config, workspace, cust.magicToken);
-        const remainingDollars = (Number(inst.remainingCents || inst.amountCents || 0) / 100).toFixed(2);
-        const expiresDate = inst.expiresAt.slice(0, 10);
-        if (emailService) {
-          await emailService
-            .sendExpiryReminderEmail({
-              to: cust.contactEmail,
-              contactName: cust.contactName,
-              workspaceName: workspace.name,
-              code: inst.code,
-              remainingDollars,
-              expiresDate,
-              portalUrl,
-              brand: { whiteLabel, logoUrl: workspace.logoUrl, brandColor: workspace.brandColor }
-            })
-            .catch(() => {});
-        }
-        await store.updateInstrument(workspace.id, inst.id, { expiryReminderSentAt: new Date().toISOString() });
-        sentCount += 1;
-        notifiedCodes.push(inst.code);
-      }
-
-      return res.json({ ok: true, withinDays, sentCount, skippedCount, notifiedCodes });
+      const result = await runExpirySweepForWorkspace({
+        config,
+        store,
+        workspace,
+        emailService,
+        withinDays,
+        sendReminders: true
+      });
+      return res.json({ ok: true, ...result });
     } catch (err) {
       return next(err);
     }
@@ -279,14 +243,15 @@ export function createInstrumentsRouter({ config, store, requireAuth, shopifySer
     }
   });
 
-  // Undo mistaken counter redemption within 7 days
+  // Undo mistaken counter redemption (owner/manager/finance up to 7 days; staff within 10-minute grace window)
   router.post('/:code/undo', requireAuth, async (req, res, next) => {
     try {
       const { workspace, user } = req.auth;
       const updated = await shopifyService.undoRedemption({
         workspace,
         code: req.params.code,
-        staffName: user.name
+        staffName: user.name,
+        actorRole: user.workspaceRole
       });
       return res.json({ ok: true, instrument: updated });
     } catch (err) {

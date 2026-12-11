@@ -1,12 +1,15 @@
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createStore } from '../db/store.js';
 import { loadConfig } from './config.js';
+import { isPaidPlan } from './data/plans.js';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { createSlidingWindowRateLimiter } from './middleware/rateLimit.js';
 import { securityHeaders } from './middleware/securityHeaders.js';
 import { createEmailService } from './services/email.js';
+import { runGlobalExpirySweep } from './services/expirySweep.js';
 import { createFulfillmentService } from './services/fulfillment.js';
 import { createShopifyAndInstrumentService } from './services/shopifyService.js';
 import { createStripeService } from './services/stripeService.js';
@@ -29,9 +32,22 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const publicDir = path.resolve(__dirname, '..', 'public');
 
+function timingSafeSecretEqual(provided, expected) {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(String(provided), 'utf8');
+  const b = Buffer.from(String(expected), 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export function createApp(options = {}) {
   const config = loadConfig(options.envOverrides || {});
-  const store = options.store || createStore(config.databaseUrl);
+  const store =
+    options.store ||
+    createStore(config.databaseUrl, {
+      secretsEncryptionKey: config.secretsEncryptionKey,
+      jwtSecret: config.jwtSecret
+    });
   const emailService = options.emailService || createEmailService(config, options.fetchImpl);
   const stripeService = options.stripeService || createStripeService(config, store);
   const shopifyService =
@@ -110,6 +126,30 @@ export function createApp(options = {}) {
   app.use(express.json({ limit: '4mb' }));
   app.use('/api', generalApiLimiter);
 
+  // Secret-guarded cron endpoint for automated voucher expiration and pre-expiry reminders
+  app.post('/api/cron/expiry-sweep', async (req, res, next) => {
+    try {
+      if (!config.cronSecret) {
+        return res.status(503).json({
+          error: 'CRON_SECRET is not configured on this server.',
+          code: 'CRON_NOT_CONFIGURED'
+        });
+      }
+      const authHeader = String(req.headers.authorization || '');
+      const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const provided = bearer || String(req.headers['x-cron-secret'] || '').trim();
+      if (!timingSafeSecretEqual(provided, config.cronSecret)) {
+        return res.status(401).json({ error: 'Invalid cron secret.', code: 'INVALID_CRON_SECRET' });
+      }
+      const withinDays = Math.max(1, Math.min(90, Number(req.body?.withinDays) || 14));
+      const sendReminders = req.body?.sendReminders !== false;
+      const summary = await runGlobalExpirySweep({ config, store, emailService, withinDays, sendReminders });
+      return res.json(summary);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   app.use('/api', createCatalogRouter({ config, store }));
   app.use('/api/auth', createAuthRouter({ config, store, emailService, requireAuth, authRateLimiter }));
   app.use('/api/team', createTeamRouter({ config, store, emailService, requireAuth }));
@@ -149,6 +189,31 @@ export function createApp(options = {}) {
   app.use('/api/billing', createBillingRouter({ stripeService, requireAuth }));
 
   app.use('/api/*', (_req, res) => res.status(404).json({ error: 'API endpoint not found.' }));
+
+  // Verified Custom Domain Host routing: visiting https://rewards.mybrand.com/ lands directly in that club's join flow
+  app.get('/', async (req, res, next) => {
+    try {
+      const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim()
+        .toLowerCase()
+        .replace(/:\d+$/, '');
+      if (rawHost && rawHost !== 'localhost' && rawHost !== '127.0.0.1' && typeof store.findWorkspaceByVerifiedCustomDomain === 'function') {
+        const ws = await store.findWorkspaceByVerifiedCustomDomain(rawHost);
+        if (ws && isPaidPlan(ws.plan)) {
+          const ref = typeof req.query?.ref === 'string' ? req.query.ref.trim().slice(0, 32) : '';
+          const target = ref ? `/j/${encodeURIComponent(ws.slug)}?ref=${encodeURIComponent(ref)}` : `/j/${encodeURIComponent(ws.slug)}`;
+          return res.redirect(302, target);
+        }
+      }
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  app.get('/j/:slug', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+  app.get('/p/:token', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 
   app.use(express.static(publicDir, { maxAge: config.isProduction ? '1h' : 0 }));
   app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));

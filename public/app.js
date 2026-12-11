@@ -577,7 +577,21 @@ function openAuthModal(mode = 'signup') {
   document.getElementById('auth-name').required = isSignup;
   document.getElementById('auth-tab-signup').classList.toggle('is-active', isSignup);
   document.getElementById('auth-tab-login').classList.toggle('is-active', !isSignup);
+  document.getElementById('auth-form').classList.remove('hidden');
+  document.getElementById('forgot-password-form').classList.add('hidden');
+  document.getElementById('auth-forgot-row').classList.toggle('hidden', isSignup);
   openModal('auth-modal');
+}
+
+function openResetPasswordModal(token, isInvite = false) {
+  document.getElementById('reset-action-token').value = token || '';
+  document.getElementById('reset-modal-title').textContent = isInvite ? 'Set Password & Join Team' : 'Choose a New Password';
+  document.getElementById('reset-modal-desc').textContent = isInvite
+    ? 'Welcome aboard! Choose your password (8+ characters) to activate your team seat.'
+    : 'Enter a fresh password (8+ characters). All older sessions will be signed out automatically.';
+  document.getElementById('reset-new-password').value = '';
+  document.getElementById('reset-confirm-password').value = '';
+  openModal('reset-password-modal');
 }
 
 async function handleAuthSubmit(evt) {
@@ -2362,13 +2376,13 @@ function openSubmitModal(bounty, triggerEl) {
           <input type="text" id="sub-pname" class="text-input" required placeholder="Jamie Morgan" />
         </div>
         <div>
-          <label class="micro-label" for="sub-pemail">Friend or Peer Email</label>
-          <input type="email" id="sub-pemail" class="text-input" required placeholder="jamie@company.com" />
+          <label class="micro-label" for="sub-pemail">Friend or Peer Email (or enter Phone below)</label>
+          <input type="email" id="sub-pemail" class="text-input" placeholder="jamie@company.com" />
         </div>
       </div>
       <div class="two-col-inputs">
         <div>
-          <label class="micro-label" for="sub-pphone">Phone Number (Optional)</label>
+          <label class="micro-label" for="sub-pphone">Phone Number (Optional if Email given)</label>
           <input type="tel" id="sub-pphone" class="text-input" placeholder="(555) 234-5678" />
         </div>
         <div>
@@ -2773,10 +2787,11 @@ async function loadVerifyView() {
 
 function renderRoiKpis(metrics = {}) {
   const l = state.roiLedger || {};
+  const attrCents = Number(l.dtcAttributedRevenueCents || 0);
   document.getElementById('roi-kpi-strip').innerHTML = `
     <div class="kpi-box"><span class="micro-label">UNREDEEMED EXPOSURE</span><strong class="mono-num" style="color:${metrics.thresholdExceeded ? '#8A5804' : 'var(--ink)'};">${fmtCents(metrics.totalExposureCents || 0, { exact: true })}</strong></div>
     <div class="kpi-box"><span class="micro-label">CREDITS REDEEMED</span><strong class="mono-num accent-emerald">${fmtCents(metrics.totalRedeemedCents || 0, { exact: true })}</strong></div>
-    <div class="kpi-box"><span class="micro-label">MARGIN PROTECTED</span><strong class="mono-num accent-emerald">${fmtCents(l.cashMarginProtectedCents || 0)}</strong></div>
+    <div class="kpi-box"><span class="micro-label">${attrCents > 0 ? 'SHOPIFY ATTRIBUTED REV' : 'MARGIN PROTECTED'}</span><strong class="mono-num accent-emerald">${fmtCents(attrCents > 0 ? attrCents : l.cashMarginProtectedCents || 0)}</strong></div>
     <div class="kpi-box"><span class="micro-label">BRAND ASSETS &middot; K-FACTOR</span><strong class="mono-num">${l.uploadedAssetsCount || 0} files &middot; ${l.kFactor ?? 0}x</strong></div>
   `;
 }
@@ -3388,6 +3403,7 @@ async function loadTeamMembers() {
                 ? `<select class="select-input team-role-sel" data-uid="${m.id}" style="padding:4px 8px;font-size:12px;">
                      ${['manager', 'staff', 'finance'].map((r) => `<option value="${r}" ${m.workspaceRole === r ? 'selected' : ''}>${esc(labelOf(r))}</option>`).join('')}
                    </select>
+                   <button type="button" class="btn btn-outline btn-sm team-resend-btn" data-uid="${m.id}">Resend Link</button>
                    <button type="button" class="btn btn-danger-outline btn-sm team-rm-btn" data-uid="${m.id}" data-name="${esc(m.name)}">Remove</button>`
                 : `<span class="status-badge is-emerald">${esc(labelOf(m.workspaceRole))}</span>`
             }
@@ -3410,6 +3426,19 @@ async function loadTeamMembers() {
           showToast(err.message, true);
         }
       });
+    });
+
+    listEl.querySelectorAll('.team-resend-btn').forEach((btn) => {
+      btn.addEventListener('click', () =>
+        withButtonBusy(btn, 'Sending...', async () => {
+          try {
+            const res = await apiFetch(`/api/team/${btn.dataset.uid}/resend-invite`, { method: 'POST', body: '{}' });
+            showToast(res.message || 'Fresh setup link sent.');
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        })
+      );
     });
 
     listEl.querySelectorAll('.team-rm-btn').forEach((btn) => {
@@ -3474,6 +3503,8 @@ async function loadSettingsView() {
     document.getElementById('set-shopify-domain').value = ws.shopifyStoreDomain || '';
     document.getElementById('set-shopify-token').value = ws.hasShopifyToken ? '••••••••' : '';
     document.getElementById('set-shopify-wh-secret').value = ws.hasShopifyWebhookSecret ? '••••••••' : '';
+    document.getElementById('set-shopify-min-order').value = Number(((ws.shopifyMinOrderCents || 0) / 100).toFixed(2));
+    document.getElementById('set-shopify-allow-stacking').checked = Boolean(ws.shopifyAllowStacking);
     document.getElementById('set-crm-webhook').value = ws.crmWebhookUrl || '';
     document.getElementById('set-apar-webhook').value = ws.aparWebhookUrl || '';
     document.getElementById('set-slack-sales').value = ws.slackSalesWebhook || '';
@@ -3526,6 +3557,8 @@ async function handleSettingsSave(evt) {
         shopifyStoreDomain: document.getElementById('set-shopify-domain').value.trim(),
         shopifyAdminToken: document.getElementById('set-shopify-token').value.trim(),
         shopifyWebhookSecret: document.getElementById('set-shopify-wh-secret').value.trim(),
+        shopifyMinOrderDollars: Number(document.getElementById('set-shopify-min-order').value || 0),
+        shopifyAllowStacking: document.getElementById('set-shopify-allow-stacking').checked,
         alertExposureThresholdDollars: Number(document.getElementById('set-alert-threshold').value),
         alertEmail: document.getElementById('set-alert-email').value.trim(),
         crmWebhookUrl: document.getElementById('set-crm-webhook').value.trim(),
@@ -3929,23 +3962,92 @@ async function init() {
     if (val) copyText(val, 'Copied outbound webhook signing secret.');
   });
 
+  document.getElementById('btn-forgot-password').addEventListener('click', () => {
+    document.getElementById('auth-form').classList.add('hidden');
+    document.getElementById('forgot-password-form').classList.remove('hidden');
+    const prefill = document.getElementById('auth-email').value.trim();
+    if (prefill) document.getElementById('forgot-email').value = prefill;
+  });
+  document.getElementById('btn-back-to-login').addEventListener('click', () => {
+    document.getElementById('forgot-password-form').classList.add('hidden');
+    document.getElementById('auth-form').classList.remove('hidden');
+  });
+  document.getElementById('forgot-password-form').addEventListener('submit', async (evt) => {
+    evt.preventDefault();
+    const form = evt.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    await withButtonBusy(btn, 'Sending...', async () => {
+      try {
+        const res = await apiFetch('/api/auth/forgot-password', {
+          method: 'POST',
+          noAuth: true,
+          body: JSON.stringify({ email: document.getElementById('forgot-email').value.trim() })
+        });
+        form.reset();
+        showToast(res.message || 'If an account matches that email, we sent a password reset link.');
+        closeModal('auth-modal');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+  document.getElementById('reset-password-form').addEventListener('submit', async (evt) => {
+    evt.preventDefault();
+    const form = evt.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    const pw = document.getElementById('reset-new-password').value;
+    const confirm = document.getElementById('reset-confirm-password').value;
+    if (pw !== confirm) {
+      showToast('Passwords do not match.', true);
+      return;
+    }
+    await withButtonBusy(btn, 'Saving...', async () => {
+      try {
+        const res = await apiFetch('/api/auth/reset-password', {
+          method: 'POST',
+          noAuth: true,
+          body: JSON.stringify({
+            token: document.getElementById('reset-action-token').value.trim(),
+            newPassword: pw
+          })
+        });
+        if (res.token) {
+          state.token = res.token;
+          localStorage.setItem('vd_auth_token', res.token);
+        }
+        form.reset();
+        closeModal('reset-password-modal');
+        await hydrateSession();
+        showToast(res.message || 'Password updated and signed in.');
+        setActiveView('bounties');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+
   document.getElementById('team-invite-form').addEventListener('submit', async (evt) => {
     evt.preventDefault();
     const form = evt.currentTarget;
     const submitBtn = form.querySelector('button[type="submit"]');
-    await withButtonBusy(submitBtn, 'Adding...', async () => {
+    await withButtonBusy(submitBtn, 'Inviting...', async () => {
       try {
-        await apiFetch('/api/team', {
+        const pw = document.getElementById('team-inv-pass').value;
+        const res = await apiFetch('/api/team', {
           method: 'POST',
           body: JSON.stringify({
             name: document.getElementById('team-inv-name').value.trim(),
             email: document.getElementById('team-inv-email').value.trim(),
             workspaceRole: document.getElementById('team-inv-role').value,
-            password: document.getElementById('team-inv-pass').value
+            ...(pw ? { password: pw } : {})
           })
         });
         form.reset();
-        showToast('Team seat added and invite dispatched.');
+        showToast(
+          res.inviteMode === 'email_link'
+            ? 'Team invite sent with a secure 72-hour password setup link.'
+            : 'Team seat added with temporary password.'
+        );
         loadTeamMembers();
       } catch (err) {
         showToast(err.message, true);
@@ -4036,16 +4138,39 @@ async function init() {
   renderPricingGrids();
   await hydrateSession();
 
-  // Branded path routing: vouchdrop.com/<slug> lands directly on that brand's walk-in club screen
-  const pathSeg = window.location.pathname.replace(/^\/+|\/+$/g, '');
-  if (pathSeg && /^[a-z0-9][a-z0-9-]{2,38}[a-z0-9]$/.test(pathSeg)) {
+  // Branded path routing: /j/<slug>, /p/<token>, or /<slug>
+  const pathRaw = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  if (pathRaw.startsWith('j/')) {
+    const slug = pathRaw.slice(2).split('/')[0];
+    if (slug) {
+      setActiveView('portal', '', { skipLoad: true, preserveUrl: true });
+      loadBrandJoinPortal(slug);
+      return;
+    }
+  }
+  if (pathRaw.startsWith('p/')) {
+    const tok = pathRaw.slice(2).split('/')[0];
+    if (tok) {
+      setActiveView('portal', tok);
+      return;
+    }
+  }
+  if (pathRaw && /^[a-z0-9][a-z0-9-]{2,38}[a-z0-9]$/.test(pathRaw)) {
     setActiveView('portal', '', { skipLoad: true, preserveUrl: true });
-    loadBrandJoinPortal(pathSeg);
+    loadBrandJoinPortal(pathRaw);
     return;
   }
 
   const rawHash = window.location.hash.replace(/^#/, '');
   const cleanHash = rawHash.split('?')[0];
+  if (cleanHash.startsWith('reset-password/')) {
+    openResetPasswordModal(cleanHash.slice('reset-password/'.length), false);
+    return;
+  }
+  if (cleanHash.startsWith('accept-invite/')) {
+    openResetPasswordModal(cleanHash.slice('accept-invite/'.length), true);
+    return;
+  }
   if (cleanHash.startsWith('portal/')) {
     setActiveView('portal', cleanHash.slice('portal/'.length));
     return;
@@ -4064,10 +4189,10 @@ async function init() {
   const host = window.location.hostname.toLowerCase();
   if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.endsWith('.vouchdrop.com') && host !== 'vouchdrop.com') {
     try {
-      const resolved = await apiFetch('/api/portal/resolve-host', { noAuth: true });
-      if (resolved?.workspace?.slug) {
+      const ctx = await apiFetch('/api/domain-context', { noAuth: true });
+      if (ctx?.customDomainActive && ctx?.slug) {
         setActiveView('portal', '', { skipLoad: true, preserveUrl: true });
-        loadBrandJoinPortal(resolved.workspace.slug);
+        loadBrandJoinPortal(ctx.slug);
         return;
       }
     } catch {

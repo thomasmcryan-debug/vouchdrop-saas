@@ -1,19 +1,41 @@
 import crypto from 'node:crypto';
 
 const fallbackSecret = crypto.randomBytes(32).toString('hex');
+const PLACEHOLDER_SECRET_RE = /(replace-with|change-me|changeme|your-secret|example|dev-secret|default-secret)/i;
 
 export function loadConfig(overrides = {}) {
   const env = { ...process.env, ...overrides };
   const nodeEnv = env.NODE_ENV || 'development';
+  const isProduction = nodeEnv === 'production';
+
+  const rawJwtSecret = String(env.JWT_SECRET || '').trim();
+  if (isProduction) {
+    if (!rawJwtSecret || rawJwtSecret.length < 32 || PLACEHOLDER_SECRET_RE.test(rawJwtSecret)) {
+      throw new Error(
+        '[vouchdrop] Fatal config error: JWT_SECRET must be set to a non-placeholder random secret of at least 32 characters when NODE_ENV=production.'
+      );
+    }
+  }
+
+  const rawEncKey = String(env.SECRETS_ENCRYPTION_KEY || '').trim();
+  if (isProduction && rawEncKey && rawEncKey.length < 32) {
+    throw new Error(
+      '[vouchdrop] Fatal config error: SECRETS_ENCRYPTION_KEY must be at least 32 characters (or 64 hex chars) when provided in production.'
+    );
+  }
 
   return {
     nodeEnv,
-    isProduction: nodeEnv === 'production',
+    isProduction,
     port: Number(env.PORT || 3000),
     appUrl: (env.APP_URL || 'http://localhost:3000').replace(/\/$/, ''),
+    customDomainCnameTarget: String(env.CUSTOM_DOMAIN_CNAME_TARGET || 'clubs.vouchdrop.com').trim().toLowerCase(),
     databaseUrl: env.DATABASE_URL || '',
-    jwtSecret: env.JWT_SECRET || fallbackSecret,
+    jwtSecret: rawJwtSecret || fallbackSecret,
     jwtTtlSeconds: Number(env.JWT_TTL_SECONDS || 60 * 60 * 24 * 7),
+    secretsEncryptionKey: rawEncKey,
+    cronSecret: String(env.CRON_SECRET || '').trim(),
+    enableExpirySweepInterval: env.ENABLE_EXPIRY_SWEEP_INTERVAL !== 'false',
     stripeSecretKey: env.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
     stripeWebhookSecretPrevious: env.STRIPE_WEBHOOK_SECRET_PREVIOUS || '',

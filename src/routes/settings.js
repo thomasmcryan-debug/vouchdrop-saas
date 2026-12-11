@@ -262,6 +262,15 @@ export function createSettingsRouter({
       if (incomingShopifyWebhookSecret !== undefined) {
         patch.shopifyWebhookSecret = incomingShopifyWebhookSecret.slice(0, 200);
       }
+      if (req.body?.shopifyMinOrderDollars !== undefined) {
+        const minDollars = Math.max(0, Math.min(10000, Number(req.body.shopifyMinOrderDollars) || 0));
+        patch.shopifyMinOrderCents = Math.round(minDollars * 100);
+      } else if (req.body?.shopifyMinOrderCents !== undefined) {
+        patch.shopifyMinOrderCents = Math.max(0, Math.min(1000000, Math.round(Number(req.body.shopifyMinOrderCents) || 0)));
+      }
+      if (req.body?.shopifyAllowStacking !== undefined) {
+        patch.shopifyAllowStacking = Boolean(req.body.shopifyAllowStacking);
+      }
 
       if (req.body?.alertExposureThresholdDollars !== undefined) {
         const dollars = Math.max(50, Number(req.body.alertExposureThresholdDollars) || 1000);

@@ -157,6 +157,102 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
     }
   });
 
+  // Self-serve password reset request (anti-enumeration: always returns generic 200)
+  router.post('/forgot-password', authRateLimiter, async (req, res, next) => {
+    try {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ error: 'Provide a valid email address.' });
+      }
+      const user = await store.findUserByEmail(email);
+      if (user) {
+        const workspace = await store.getWorkspace(user.workspaceId);
+        await store.invalidateAuthActionTokens(user.id, 'password_reset');
+        const { rawToken } = await store.createAuthActionToken({
+          userId: user.id,
+          workspaceId: user.workspaceId,
+          purpose: 'password_reset',
+          ttlSeconds: 3600
+        });
+        const resetUrl = `${config.appUrl}/#reset-password/${rawToken}`;
+        if (emailService) {
+          emailService
+            .sendPasswordResetEmail({
+              to: user.email,
+              name: user.name,
+              workspaceName: workspace?.name || 'VouchDrop',
+              resetUrl
+            })
+            .catch(() => {});
+        }
+      }
+      return res.json({
+        ok: true,
+        message: 'If an account matches that email, we sent a single-use password reset link.'
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Complete password reset or accept a token-based team invite
+  router.post('/reset-password', authRateLimiter, async (req, res, next) => {
+    try {
+      const token = String(req.body?.token || '').trim();
+      const newPassword = String(req.body?.newPassword || '');
+      if (!token || token.length < 16) {
+        return res.status(400).json({ error: 'Valid reset or invite token is required.', code: 'INVALID_ACTION_TOKEN' });
+      }
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        return res.status(400).json({ error: 'New password must be 8 to 128 characters.' });
+      }
+
+      const consumed = await store.consumeAuthActionToken(token, ['password_reset', 'team_invite']);
+      if (!consumed) {
+        return res.status(400).json({
+          error: 'This link is invalid, expired, or has already been used. Request a fresh link.',
+          code: 'INVALID_ACTION_TOKEN'
+        });
+      }
+
+      const user = await store.findUserById(consumed.userId);
+      const workspace = user ? await store.getWorkspace(user.workspaceId) : null;
+      if (!user || !workspace) {
+        return res.status(404).json({ error: 'Account not found.' });
+      }
+
+      const nextHash = await hashPassword(newPassword);
+      const nextTokenVersion = Number(user.tokenVersion || 1) + 1;
+      const updatedUser = await store.updateUser(workspace.id, user.id, {
+        passwordHash: nextHash,
+        tokenVersion: nextTokenVersion
+      });
+      await store.invalidateAuthActionTokens(user.id, consumed.purpose);
+
+      const signed = signJwt(
+        { userId: updatedUser.id, workspaceId: workspace.id, tokenVersion: updatedUser.tokenVersion },
+        config.jwtSecret,
+        config.jwtTtlSeconds
+      );
+      setCookie(res, signed.token, config);
+
+      return res.json({
+        ok: true,
+        purpose: consumed.purpose,
+        token: signed.token,
+        user: sanitizeUser(updatedUser),
+        workspace: sanitizeWorkspace(workspace),
+        plan: getPlan(workspace.plan),
+        message:
+          consumed.purpose === 'team_invite'
+            ? 'Password set! You are now signed in to your team workspace.'
+            : 'Password reset complete. All older sessions were signed out.'
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.get('/me', requireAuth, async (req, res, next) => {
     try {
       const { user, workspace } = req.auth;

@@ -61,6 +61,8 @@ ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS referral_referrer_cents INTEGER 
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS referral_referrer_points INTEGER NOT NULL DEFAULT 150;
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS referral_auto_reward BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS tier_thresholds JSONB NOT NULL DEFAULT '{"Regular":0,"Insider":500,"VIP":1500,"Ambassador":5000}'::jsonb;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS shopify_min_order_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS shopify_allow_stacking BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_workspaces_custom_domain_unique ON workspaces (LOWER(custom_domain)) WHERE custom_domain <> '';
 
 CREATE TABLE IF NOT EXISTS users (
@@ -227,13 +229,16 @@ CREATE TABLE IF NOT EXISTS reward_instruments (
   issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   redeemed_at TIMESTAMPTZ,
   expires_at TIMESTAMPTZ,
-  expiry_reminder_sent_at TIMESTAMPTZ
+  expiry_reminder_sent_at TIMESTAMPTZ,
+  attributed_revenue_cents INTEGER NOT NULL DEFAULT 0
 );
 
 ALTER TABLE reward_instruments ADD COLUMN IF NOT EXISTS expiry_reminder_sent_at TIMESTAMPTZ;
+ALTER TABLE reward_instruments ADD COLUMN IF NOT EXISTS attributed_revenue_cents INTEGER NOT NULL DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_reward_instruments_workspace_id ON reward_instruments(workspace_id);
 CREATE INDEX IF NOT EXISTS idx_reward_instruments_customer_id ON reward_instruments(customer_id);
+CREATE INDEX IF NOT EXISTS idx_reward_instruments_expiry ON reward_instruments(workspace_id, status, expires_at);
 
 CREATE TABLE IF NOT EXISTS customer_assets (
   id TEXT PRIMARY KEY,
@@ -333,3 +338,15 @@ CREATE TABLE IF NOT EXISTS shopify_events (
   topic TEXT NOT NULL,
   processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS auth_action_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  purpose TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_action_tokens_user_purpose ON auth_action_tokens(user_id, purpose);

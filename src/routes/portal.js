@@ -589,8 +589,18 @@ export function createPortalRouter({
       if (bounty?.bountyType === 'referral') {
         const pName = String(payload.prospectName || '').trim();
         const pEmail = String(payload.prospectEmail || '').trim();
-        if (!pName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pEmail)) {
-          return res.status(400).json({ error: 'Provide your friend or peer name and a valid email for referrals.' });
+        const pPhone = String(payload.prospectPhone || '').trim();
+        const hasValidEmail = pEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pEmail);
+        const phoneDigits = pPhone.replace(/\D/g, '');
+        const hasValidPhone = phoneDigits.length >= 7 && phoneDigits.length <= 15;
+        if (!pName) {
+          return res.status(400).json({ error: 'Provide your friend, neighbor, or peer name for referrals.' });
+        }
+        if (pEmail && !hasValidEmail) {
+          return res.status(400).json({ error: 'Please enter a valid email address (or leave email blank and provide a phone number).' });
+        }
+        if (!hasValidEmail && !hasValidPhone) {
+          return res.status(400).json({ error: 'Provide either a valid email address or a phone number (7+ digits) for your referral.' });
         }
       }
 
@@ -728,21 +738,33 @@ export function createPortalRouter({
       // Instant Referral Lead Alert: fire immediately on submission so Sales/Dispatch never waits for reward approval
       if (syntheticBounty.bountyType === 'referral') {
         const refInfo = distilledSummary || {};
-        if (ownerUser?.email && emailService) {
-          await emailService
-            .sendReferralAlert({
-              to: ownerUser.email,
-              workspaceName: workspace.name,
-              referrerCompany: customer.companyName,
-              referrerName: customer.contactName,
-              prospectName: refInfo.prospectName || 'Referred Contact',
-              prospectCompany: refInfo.prospectCompany || 'Warm Lead',
-              prospectEmail: refInfo.prospectEmail || '',
-              prospectPhone: refInfo.prospectPhone || '',
-              context: refInfo.context || '',
-              statusLabel: 'NEW WARM LEAD - UNVERIFIED REWARD'
-            })
-            .catch(() => {});
+        if (emailService) {
+          const teamUsers = typeof store.listUsersByWorkspace === 'function' ? await store.listUsersByWorkspace(workspace.id) : [];
+          const recipientSet = new Set();
+          if (ownerUser?.email) recipientSet.add(ownerUser.email.toLowerCase());
+          if (workspace.alertEmail) recipientSet.add(workspace.alertEmail.toLowerCase());
+          for (const u of teamUsers) {
+            if ((u.workspaceRole === 'owner' || u.workspaceRole === 'manager') && u.email) {
+              recipientSet.add(u.email.toLowerCase());
+            }
+          }
+          const recipients = Array.from(recipientSet);
+          if (recipients.length) {
+            await emailService
+              .sendReferralAlert({
+                to: recipients.length === 1 ? recipients[0] : recipients,
+                workspaceName: workspace.name,
+                referrerCompany: customer.companyName,
+                referrerName: customer.contactName,
+                prospectName: refInfo.prospectName || 'Referred Contact',
+                prospectCompany: refInfo.prospectCompany || 'Warm Lead',
+                prospectEmail: refInfo.prospectEmail || '',
+                prospectPhone: refInfo.prospectPhone || '',
+                context: refInfo.context || '',
+                statusLabel: 'NEW WARM LEAD - UNVERIFIED REWARD'
+              })
+              .catch(() => {});
+          }
         }
         if (fulfillmentService) {
           await fulfillmentService

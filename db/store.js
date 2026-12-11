@@ -1,9 +1,37 @@
 import crypto from 'node:crypto';
 import pg from 'pg';
 import { getSeedPreset, getDefaultExpiryDays, getVerticalVoice } from '../src/data/templates.js';
+import { createSecretBox } from '../src/services/secretsCrypto.js';
 import { runMigrations } from './migrate.js';
 
 const DEFAULT_TIER_THRESHOLDS = { Regular: 0, Insider: 500, VIP: 1500, Ambassador: 5000 };
+const WORKSPACE_SECRET_FIELDS = ['shopifyAdminToken', 'shopifyWebhookSecret', 'usageWebhookSecret'];
+
+function hashActionToken(rawToken) {
+  return crypto.createHash('sha256').update(String(rawToken || ''), 'utf8').digest('hex');
+}
+
+function encryptWorkspacePatch(patch, secretBox) {
+  if (!patch || !secretBox) return patch;
+  const out = { ...patch };
+  for (const f of WORKSPACE_SECRET_FIELDS) {
+    if (out[f] !== undefined && out[f] !== '') {
+      out[f] = secretBox.encrypt(out[f]);
+    }
+  }
+  return out;
+}
+
+function decryptWorkspace(ws, secretBox) {
+  if (!ws) return null;
+  const out = { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+  if (secretBox) {
+    for (const f of WORKSPACE_SECRET_FIELDS) {
+      if (out[f]) out[f] = secretBox.decrypt(out[f]);
+    }
+  }
+  return out;
+}
 
 function nowIso() {
   return new Date().toISOString();
@@ -49,10 +77,10 @@ function normalizeTierThresholds(raw) {
   };
 }
 
-function mapWorkspace(row) {
+function mapWorkspace(row, secretBox = null) {
   if (!row) return null;
   const businessType = row.business_type || 'brick_and_mortar';
-  return {
+  const mapped = {
     id: row.id,
     name: row.name,
     slug: row.slug,
@@ -80,6 +108,8 @@ function mapWorkspace(row) {
     shopifyStoreDomain: row.shopify_store_domain || '',
     shopifyAdminToken: row.shopify_admin_token || '',
     shopifyWebhookSecret: row.shopify_webhook_secret || '',
+    shopifyMinOrderCents: Number(row.shopify_min_order_cents ?? 0),
+    shopifyAllowStacking: Boolean(row.shopify_allow_stacking),
     slackSalesWebhook: row.slack_sales_webhook || '',
     slackProductWebhook: row.slack_product_webhook || '',
     usageCreditWebhook: row.usage_credit_webhook || '',
@@ -98,6 +128,7 @@ function mapWorkspace(row) {
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString()
   };
+  return decryptWorkspace(mapped, secretBox);
 }
 
 function mapUser(row) {
@@ -243,7 +274,8 @@ function mapInstrument(row) {
     issuedAt: new Date(row.issued_at).toISOString(),
     redeemedAt: row.redeemed_at ? new Date(row.redeemed_at).toISOString() : null,
     expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
-    expiryReminderSentAt: row.expiry_reminder_sent_at ? new Date(row.expiry_reminder_sent_at).toISOString() : null
+    expiryReminderSentAt: row.expiry_reminder_sent_at ? new Date(row.expiry_reminder_sent_at).toISOString() : null,
+    attributedRevenueCents: Number(row.attributed_revenue_cents || 0)
   };
 }
 
@@ -333,12 +365,14 @@ function mapRoutingDelivery(row) {
 }
 
 class MemoryStore {
-  constructor() {
+  constructor(secretBox = null) {
     this.mode = 'memory';
+    this.secretBox = secretBox || createSecretBox();
     this.workspaces = new Map();
     this.users = new Map();
     this.usersByEmail = new Map();
     this.revokedTokens = new Map();
+    this.authActionTokens = new Map();
     this.bounties = new Map();
     this.customers = new Map();
     this.customersByToken = new Map();
@@ -377,6 +411,7 @@ class MemoryStore {
       : 'brick_and_mortar';
     const voice = getVerticalVoice(validType);
     const ts = nowIso();
+    const rawWhSecret = `vd_whsec_${crypto.randomBytes(16).toString('hex')}`;
     const workspace = {
       id: createId('ws'),
       name: workspaceName,
@@ -405,12 +440,14 @@ class MemoryStore {
       shopifyStoreDomain: '',
       shopifyAdminToken: '',
       shopifyWebhookSecret: '',
+      shopifyMinOrderCents: 0,
+      shopifyAllowStacking: false,
       slackSalesWebhook: '',
       slackProductWebhook: '',
       usageCreditWebhook: '',
       crmWebhookUrl: '',
       aparWebhookUrl: '',
-      usageWebhookSecret: `vd_whsec_${crypto.randomBytes(16).toString('hex')}`,
+      usageWebhookSecret: this.secretBox.encrypt(rawWhSecret),
       alertExposureThresholdCents: 100000,
       alertEmail: normalizedEmail,
       lastExposureAlertAt: null,
@@ -453,7 +490,7 @@ class MemoryStore {
       });
     }
 
-    return { workspace: { ...workspace }, user: { ...user } };
+    return { workspace: decryptWorkspace(workspace, this.secretBox), user: { ...user } };
   }
 
   async findUserByEmail(email) {
@@ -539,15 +576,54 @@ class MemoryStore {
     return true;
   }
 
+  async createAuthActionToken({ userId, workspaceId, purpose, ttlSeconds = 3600 }) {
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashActionToken(rawToken);
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
+    this.authActionTokens.set(tokenHash, {
+      tokenHash,
+      userId,
+      workspaceId,
+      purpose,
+      expiresAt,
+      usedAt: null,
+      createdAt: nowIso()
+    });
+    return { rawToken, expiresAt };
+  }
+
+  async invalidateAuthActionTokens(userId, purpose) {
+    const ts = nowIso();
+    for (const rec of this.authActionTokens.values()) {
+      if (rec.userId === userId && (!purpose || rec.purpose === purpose) && !rec.usedAt) {
+        rec.usedAt = ts;
+      }
+    }
+  }
+
+  async consumeAuthActionToken(rawToken, allowedPurposes = ['password_reset', 'team_invite']) {
+    const tokenHash = hashActionToken(rawToken);
+    const rec = this.authActionTokens.get(tokenHash);
+    if (!rec || rec.usedAt) return null;
+    if (allowedPurposes && !allowedPurposes.includes(rec.purpose)) return null;
+    if (new Date(rec.expiresAt).getTime() <= Date.now()) return null;
+    rec.usedAt = nowIso();
+    return { userId: rec.userId, workspaceId: rec.workspaceId, purpose: rec.purpose };
+  }
+
+  async listWorkspaces() {
+    return Array.from(this.workspaces.values()).map((ws) => decryptWorkspace(ws, this.secretBox));
+  }
+
   async getWorkspace(workspaceId) {
     const ws = this.workspaces.get(workspaceId);
-    return ws ? { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) } : null;
+    return ws ? decryptWorkspace(ws, this.secretBox) : null;
   }
 
   async findWorkspaceBySlug(slug) {
     const clean = String(slug || '').trim().toLowerCase();
     for (const ws of this.workspaces.values()) {
-      if (ws.slug === clean) return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+      if (ws.slug === clean) return decryptWorkspace(ws, this.secretBox);
     }
     return null;
   }
@@ -557,7 +633,23 @@ class MemoryStore {
     if (!clean) return null;
     for (const ws of this.workspaces.values()) {
       if (ws.customDomain && ws.customDomain.toLowerCase() === clean) {
-        return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+        return decryptWorkspace(ws, this.secretBox);
+      }
+    }
+    return null;
+  }
+
+  async findWorkspaceByVerifiedCustomDomain(domain) {
+    const clean = String(domain || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/:\d+$/, '')
+      .replace(/\/.*$/, '');
+    if (!clean) return null;
+    for (const ws of this.workspaces.values()) {
+      if (ws.customDomain && ws.customDomainVerified && ws.customDomain.toLowerCase() === clean) {
+        return decryptWorkspace(ws, this.secretBox);
       }
     }
     return null;
@@ -569,7 +661,7 @@ class MemoryStore {
     for (const ws of this.workspaces.values()) {
       const wsDom = String(ws.shopifyStoreDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
       if (wsDom && wsDom === clean) {
-        return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+        return decryptWorkspace(ws, this.secretBox);
       }
     }
     return null;
@@ -577,7 +669,7 @@ class MemoryStore {
 
   async findWorkspaceByStripeCustomerId(customerId) {
     for (const ws of this.workspaces.values()) {
-      if (ws.stripeCustomerId === customerId) return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+      if (ws.stripeCustomerId === customerId) return decryptWorkspace(ws, this.secretBox);
     }
     return null;
   }
@@ -606,8 +698,9 @@ class MemoryStore {
         }
       }
     }
-    Object.assign(ws, patch, { updatedAt: nowIso() });
-    return { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+    const encryptedPatch = encryptWorkspacePatch(patch, this.secretBox);
+    Object.assign(ws, encryptedPatch, { updatedAt: nowIso() });
+    return decryptWorkspace(ws, this.secretBox);
   }
 
   async listBounties(workspaceId, { activeOnly = false } = {}) {
@@ -676,6 +769,28 @@ class MemoryStore {
       .filter((c) => c.workspaceId === workspaceId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map((c) => ({ ...c, tags: [...(c.tags || [])] }));
+  }
+
+  async listCustomersPaginated(workspaceId, { page = 1, limit = 50, search = '', tier = '' } = {}) {
+    const q = String(search || '').trim().toLowerCase();
+    const t = String(tier || '').trim().toLowerCase();
+    const filtered = Array.from(this.customers.values())
+      .filter((c) => {
+        if (c.workspaceId !== workspaceId) return false;
+        if (t && t !== 'all' && String(c.tier || '').toLowerCase() !== t) return false;
+        if (q) {
+          const hay = `${c.contactName} ${c.contactEmail} ${c.companyName} ${c.memberCode} ${c.phone}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const total = filtered.length;
+    const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
+    const safePage = Math.max(1, Number(page) || 1);
+    const start = (safePage - 1) * safeLimit;
+    const items = filtered.slice(start, start + safeLimit).map((c) => ({ ...c, tags: [...(c.tags || [])] }));
+    return { items, total, page: safePage, limit: safeLimit, totalPages: Math.max(1, Math.ceil(total / safeLimit)) };
   }
 
   async getCustomer(workspaceId, customerId) {
@@ -976,7 +1091,8 @@ class MemoryStore {
       issuedAt: ts,
       redeemedAt: null,
       expiresAt: data.expiresAt || null,
-      expiryReminderSentAt: null
+      expiryReminderSentAt: null,
+      attributedRevenueCents: Number(data.attributedRevenueCents || 0)
     };
     this.instruments.set(inst.id, inst);
     return { ...inst, redemptionHistory: [...inst.redemptionHistory] };
@@ -1034,6 +1150,15 @@ class MemoryStore {
     if (!inst || inst.workspaceId !== workspaceId) return null;
     if (inst.remainingCents !== expectedRemainingCents) return null;
     if (inst.status !== 'redeemed' && inst.status !== 'partially_redeemed') return null;
+    Object.assign(inst, patch);
+    return { ...inst, redemptionHistory: [...(inst.redemptionHistory || [])] };
+  }
+
+  async revokeInstrumentAtomic(workspaceId, instrumentId, expectedRemainingCents, patch) {
+    const inst = this.instruments.get(instrumentId);
+    if (!inst || inst.workspaceId !== workspaceId) return null;
+    if (inst.remainingCents !== expectedRemainingCents) return null;
+    if (inst.status !== 'issued' && inst.status !== 'partially_redeemed' && inst.status !== 'expired') return null;
     Object.assign(inst, patch);
     return { ...inst, redemptionHistory: [...(inst.redemptionHistory || [])] };
   }
@@ -1279,8 +1404,9 @@ class MemoryStore {
 }
 
 class PostgresStore {
-  constructor(databaseUrl) {
+  constructor(databaseUrl, secretBox = null) {
     this.mode = 'postgres';
+    this.secretBox = secretBox || createSecretBox();
     this.pool = new pg.Pool({
       connectionString: databaseUrl,
       ssl: process.env.PGSSLMODE === 'disable' ? false : process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined
@@ -1313,7 +1439,7 @@ class PostgresStore {
       const wsId = createId('ws');
       const userId = createId('usr');
       const slug = createSlug(workspaceName);
-      const whSecret = `vd_whsec_${crypto.randomBytes(16).toString('hex')}`;
+      const whSecret = this.secretBox.encrypt(`vd_whsec_${crypto.randomBytes(16).toString('hex')}`);
       const verifyTok = createDomainVerifyToken();
       const expiryDays = getDefaultExpiryDays(validType);
       const freeformCents = validType === 'saas' ? 5000 : validType === 'smb_services' ? 2500 : 1000;
@@ -1415,7 +1541,7 @@ class PostgresStore {
       }
 
       await client.query('COMMIT');
-      return { workspace: mapWorkspace(wsRes.rows[0]), user: mapUser(userRes.rows[0]) };
+      return { workspace: mapWorkspace(wsRes.rows[0], this.secretBox), user: mapUser(userRes.rows[0]) };
     } catch (err) {
       await client.query('ROLLBACK');
       if (err.code === '23505' && err.constraint === 'users_email_key') {
@@ -1514,36 +1640,93 @@ class PostgresStore {
     return res.rowCount > 0;
   }
 
+  async createAuthActionToken({ userId, workspaceId, purpose, ttlSeconds = 3600 }) {
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashActionToken(rawToken);
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
+    await this.pool.query(
+      `INSERT INTO auth_action_tokens (token_hash, user_id, workspace_id, purpose, expires_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [tokenHash, userId, workspaceId, purpose, expiresAt]
+    );
+    return { rawToken, expiresAt };
+  }
+
+  async invalidateAuthActionTokens(userId, purpose) {
+    if (purpose) {
+      await this.pool.query(
+        'UPDATE auth_action_tokens SET used_at = NOW() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL',
+        [userId, purpose]
+      );
+    } else {
+      await this.pool.query('UPDATE auth_action_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [userId]);
+    }
+  }
+
+  async consumeAuthActionToken(rawToken, allowedPurposes = ['password_reset', 'team_invite']) {
+    const tokenHash = hashActionToken(rawToken);
+    const res = await this.pool.query(
+      `UPDATE auth_action_tokens
+       SET used_at = NOW()
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW() AND purpose = ANY($2::text[])
+       RETURNING user_id, workspace_id, purpose`,
+      [tokenHash, allowedPurposes]
+    );
+    if (!res.rows[0]) return null;
+    return { userId: res.rows[0].user_id, workspaceId: res.rows[0].workspace_id, purpose: res.rows[0].purpose };
+  }
+
+  async listWorkspaces() {
+    const res = await this.pool.query('SELECT * FROM workspaces ORDER BY created_at ASC');
+    return res.rows.map((r) => mapWorkspace(r, this.secretBox));
+  }
+
   async getWorkspace(workspaceId) {
     const res = await this.pool.query('SELECT * FROM workspaces WHERE id = $1 LIMIT 1', [workspaceId]);
-    return mapWorkspace(res.rows[0]);
+    return mapWorkspace(res.rows[0], this.secretBox);
   }
 
   async findWorkspaceBySlug(slug) {
     const res = await this.pool.query('SELECT * FROM workspaces WHERE slug = $1 LIMIT 1', [String(slug || '').trim().toLowerCase()]);
-    return mapWorkspace(res.rows[0]);
+    return mapWorkspace(res.rows[0], this.secretBox);
   }
 
   async findWorkspaceByCustomDomain(domain) {
     const clean = String(domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     if (!clean) return null;
     const res = await this.pool.query('SELECT * FROM workspaces WHERE LOWER(custom_domain) = $1 LIMIT 1', [clean]);
-    return mapWorkspace(res.rows[0]);
+    return mapWorkspace(res.rows[0], this.secretBox);
+  }
+
+  async findWorkspaceByVerifiedCustomDomain(domain) {
+    const clean = String(domain || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/:\d+$/, '')
+      .replace(/\/.*$/, '');
+    if (!clean) return null;
+    const res = await this.pool.query(
+      'SELECT * FROM workspaces WHERE LOWER(custom_domain) = $1 AND custom_domain_verified = TRUE LIMIT 1',
+      [clean]
+    );
+    return mapWorkspace(res.rows[0], this.secretBox);
   }
 
   async findWorkspaceByShopifyDomain(shopDomain) {
     const clean = String(shopDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     if (!clean) return null;
     const res = await this.pool.query('SELECT * FROM workspaces WHERE LOWER(shopify_store_domain) = $1 LIMIT 1', [clean]);
-    return mapWorkspace(res.rows[0]);
+    return mapWorkspace(res.rows[0], this.secretBox);
   }
 
   async findWorkspaceByStripeCustomerId(customerId) {
     const res = await this.pool.query('SELECT * FROM workspaces WHERE stripe_customer_id = $1 LIMIT 1', [customerId]);
-    return mapWorkspace(res.rows[0]);
+    return mapWorkspace(res.rows[0], this.secretBox);
   }
 
-  async updateWorkspace(workspaceId, patch) {
+  async updateWorkspace(workspaceId, rawPatch) {
+    const patch = encryptWorkspacePatch(rawPatch, this.secretBox);
     const mapping = {
       name: 'name',
       slug: 'slug',
@@ -1571,6 +1754,8 @@ class PostgresStore {
       shopifyStoreDomain: 'shopify_store_domain',
       shopifyAdminToken: 'shopify_admin_token',
       shopifyWebhookSecret: 'shopify_webhook_secret',
+      shopifyMinOrderCents: 'shopify_min_order_cents',
+      shopifyAllowStacking: 'shopify_allow_stacking',
       slackSalesWebhook: 'slack_sales_webhook',
       slackProductWebhook: 'slack_product_webhook',
       usageCreditWebhook: 'usage_credit_webhook',
@@ -1606,7 +1791,7 @@ class PostgresStore {
         `UPDATE workspaces SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${i} RETURNING *`,
         values
       );
-      return mapWorkspace(res.rows[0]);
+      return mapWorkspace(res.rows[0], this.secretBox);
     } catch (err) {
       if (err.code === '23505') {
         const isDomain =
@@ -1714,6 +1899,43 @@ class PostgresStore {
   async listCustomers(workspaceId) {
     const res = await this.pool.query('SELECT * FROM customer_accounts WHERE workspace_id = $1 ORDER BY created_at ASC', [workspaceId]);
     return res.rows.map(mapCustomer);
+  }
+
+  async listCustomersPaginated(workspaceId, { page = 1, limit = 50, search = '', tier = '' } = {}) {
+    const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
+    const safePage = Math.max(1, Number(page) || 1);
+    const offset = (safePage - 1) * safeLimit;
+    const clauses = ['workspace_id = $1'];
+    const params = [workspaceId];
+    let i = 2;
+
+    const cleanTier = String(tier || '').trim();
+    if (cleanTier && cleanTier.toLowerCase() !== 'all') {
+      clauses.push(`LOWER(tier) = LOWER($${i++})`);
+      params.push(cleanTier);
+    }
+    const cleanSearch = String(search || '').trim();
+    if (cleanSearch) {
+      clauses.push(
+        `(contact_name ILIKE $${i} OR contact_email ILIKE $${i} OR company_name ILIKE $${i} OR member_code ILIKE $${i} OR phone ILIKE $${i})`
+      );
+      params.push(`%${cleanSearch}%`);
+      i += 1;
+    }
+    const whereSql = clauses.join(' AND ');
+    const countRes = await this.pool.query(`SELECT COUNT(*)::int AS total FROM customer_accounts WHERE ${whereSql}`, params);
+    const total = Number(countRes.rows[0]?.total || 0);
+    const dataRes = await this.pool.query(
+      `SELECT * FROM customer_accounts WHERE ${whereSql} ORDER BY created_at ASC LIMIT $${i++} OFFSET $${i}`,
+      [...params, safeLimit, offset]
+    );
+    return {
+      items: dataRes.rows.map(mapCustomer),
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit))
+    };
   }
 
   async getCustomer(workspaceId, customerId) {
@@ -2098,7 +2320,8 @@ class PostgresStore {
       orderRef: 'order_ref',
       memo: 'memo',
       redeemedAt: 'redeemed_at',
-      expiryReminderSentAt: 'expiry_reminder_sent_at'
+      expiryReminderSentAt: 'expiry_reminder_sent_at',
+      attributedRevenueCents: 'attributed_revenue_cents'
     };
     const fields = [];
     const values = [];
@@ -2131,8 +2354,9 @@ class PostgresStore {
   async redeemInstrumentAtomic(workspaceId, instrumentId, expectedRemainingCents, patch) {
     const res = await this.pool.query(
       `UPDATE reward_instruments
-       SET remaining_cents = $1, status = $2, order_ref = $3, invoice_ref = $4, redeemed_at = $5, redemption_history = $6::jsonb
-       WHERE id = $7 AND workspace_id = $8 AND remaining_cents = $9 AND status IN ('issued', 'partially_redeemed')
+       SET remaining_cents = $1, status = $2, order_ref = $3, invoice_ref = $4, redeemed_at = $5, redemption_history = $6::jsonb,
+           attributed_revenue_cents = COALESCE($7, attributed_revenue_cents)
+       WHERE id = $8 AND workspace_id = $9 AND remaining_cents = $10 AND status IN ('issued', 'partially_redeemed')
        RETURNING *`,
       [
         patch.remainingCents,
@@ -2141,6 +2365,7 @@ class PostgresStore {
         patch.invoiceRef || '',
         patch.redeemedAt || null,
         JSON.stringify(patch.redemptionHistory || []),
+        patch.attributedRevenueCents !== undefined ? Number(patch.attributedRevenueCents) : null,
         instrumentId,
         workspaceId,
         expectedRemainingCents
@@ -2160,6 +2385,24 @@ class PostgresStore {
         patch.status,
         patch.redeemedAt || null,
         JSON.stringify(patch.redemptionHistory || []),
+        instrumentId,
+        workspaceId,
+        expectedRemainingCents
+      ]
+    );
+    return mapInstrument(res.rows[0]);
+  }
+
+  async revokeInstrumentAtomic(workspaceId, instrumentId, expectedRemainingCents, patch) {
+    const res = await this.pool.query(
+      `UPDATE reward_instruments
+       SET status = $1, remaining_cents = $2, memo = $3
+       WHERE id = $4 AND workspace_id = $5 AND remaining_cents = $6 AND status IN ('issued', 'partially_redeemed', 'expired')
+       RETURNING *`,
+      [
+        patch.status || 'revoked',
+        patch.remainingCents ?? 0,
+        patch.memo || '',
         instrumentId,
         workspaceId,
         expectedRemainingCents
@@ -2441,9 +2684,13 @@ class PostgresStore {
   }
 }
 
-export function createStore(databaseUrl = process.env.DATABASE_URL) {
+export function createStore(databaseUrl = process.env.DATABASE_URL, options = {}) {
+  const secretBox = createSecretBox({
+    encryptionKey: options.secretsEncryptionKey || process.env.SECRETS_ENCRYPTION_KEY || '',
+    fallbackSeed: options.jwtSecret || process.env.JWT_SECRET || ''
+  });
   if (databaseUrl && databaseUrl.trim()) {
-    return new PostgresStore(databaseUrl.trim());
+    return new PostgresStore(databaseUrl.trim(), secretBox);
   }
-  return new MemoryStore();
+  return new MemoryStore(secretBox);
 }

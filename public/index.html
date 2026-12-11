@@ -905,6 +905,19 @@
                     </div>
                   </div>
 
+                  <div class="two-col-inputs">
+                    <div>
+                      <label class="micro-label" for="set-shopify-min-order">Shopify Min Order Subtotal ($ USD, 0 = none)</label>
+                      <input type="number" id="set-shopify-min-order" class="text-input" min="0" max="10000" step="1" value="0" />
+                    </div>
+                    <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+                      <label class="checkbox-row" style="margin:0;">
+                        <input type="checkbox" id="set-shopify-allow-stacking" />
+                        <span>Allow stacking with other Shopify discounts (unchecked blocks double-dipping)</span>
+                      </label>
+                    </div>
+                  </div>
+
                   <label class="micro-label" for="set-crm-webhook">CRM Notes Webhook URL (HubSpot / Salesforce / Zapier)</label>
                   <div class="counter-lookup-row" style="margin-top:0;">
                     <input type="url" id="set-crm-webhook" class="text-input" placeholder="https://hooks.zapier.com/..." />
@@ -962,7 +975,7 @@
                 </div>
                 <div id="team-members-list"></div>
                 <form id="team-invite-form" class="panel-inset">
-                  <strong style="font-size:13.5px;">Add Team Member</strong>
+                  <strong style="font-size:13.5px;">Invite Team Member</strong>
                   <div class="two-col-inputs" style="margin-top:8px;">
                     <input type="text" id="team-inv-name" class="text-input" placeholder="Staff Full Name" required />
                     <input type="email" id="team-inv-email" class="text-input" placeholder="staff@yourbrand.com" required />
@@ -973,9 +986,9 @@
                       <option value="manager">Manager (Tasks, Queue &amp; Roster)</option>
                       <option value="finance">Finance / Bookkeeper (Ledger &amp; Exports)</option>
                     </select>
-                    <input type="password" id="team-inv-pass" class="text-input" minlength="8" placeholder="Temp password (8+ chars)" required />
+                    <input type="password" id="team-inv-pass" class="text-input" minlength="8" placeholder="Optional (leave blank to email 72h setup link)" />
                   </div>
-                  <button type="submit" class="btn btn-emerald btn-sm" style="margin-top:10px;">Add Team Seat</button>
+                  <button type="submit" class="btn btn-emerald btn-sm" style="margin-top:10px;">Send Team Invite</button>
                 </form>
 
                 <form id="change-password-form" class="panel-inset">
@@ -1058,6 +1071,35 @@
         <label class="micro-label" for="auth-password">Password (min 8 chars)</label>
         <input type="password" id="auth-password" class="text-input" minlength="8" placeholder="At least 8 characters" required />
         <button type="submit" class="btn btn-emerald btn-full" id="auth-submit-btn">Launch Free Club</button>
+        <div id="auth-forgot-row" class="hidden" style="text-align:center;margin-top:8px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-forgot-password">Forgot your password? Email a reset link</button>
+        </div>
+      </form>
+      <form id="forgot-password-form" class="auth-form hidden">
+        <p class="muted-text" style="font-size:13px;margin:0 0 10px;">Enter your work email and we will send a single-use 60-minute password reset link.</p>
+        <label class="micro-label" for="forgot-email">Work Email</label>
+        <input type="email" id="forgot-email" class="text-input" placeholder="alex@acmecloud.io" required />
+        <button type="submit" class="btn btn-ink btn-full">Send Password Reset Link</button>
+        <button type="button" class="btn btn-ghost btn-sm btn-full" id="btn-back-to-login" style="margin-top:6px;">Back to Log In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Password Reset & Team Invite Acceptance Modal -->
+  <div class="modal-backdrop hidden" id="reset-password-modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="reset-modal-title">Choose a New Password</h2>
+        <button type="button" class="modal-close" data-close-modal="reset-password-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="reset-password-form" class="auth-form">
+        <input type="hidden" id="reset-action-token" />
+        <p class="muted-text" id="reset-modal-desc" style="font-size:13.5px;margin:0 0 10px;">Set a fresh password (8+ characters) to sign in cleanly.</p>
+        <label class="micro-label" for="reset-new-password">New Password</label>
+        <input type="password" id="reset-new-password" class="text-input" minlength="8" placeholder="At least 8 characters" required />
+        <label class="micro-label" for="reset-confirm-password">Confirm New Password</label>
+        <input type="password" id="reset-confirm-password" class="text-input" minlength="8" placeholder="Repeat new password" required />
+        <button type="submit" class="btn btn-emerald btn-full">Save Password &amp; Sign In</button>
       </form>
     </div>
   </div>

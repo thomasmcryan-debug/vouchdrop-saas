@@ -17,6 +17,44 @@ export function createCatalogRouter({ config, store }) {
     });
   });
 
+  // Resolve verified custom brand domain from request Host header for seamless white-label landing
+  router.get('/domain-context', async (req, res, next) => {
+    try {
+      const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim()
+        .toLowerCase()
+        .replace(/:\d+$/, '');
+      if (!rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1') {
+        return res.json({ customDomainActive: false });
+      }
+      const ws =
+        typeof store.findWorkspaceByVerifiedCustomDomain === 'function'
+          ? await store.findWorkspaceByVerifiedCustomDomain(rawHost)
+          : null;
+      if (!ws || !isPaidPlan(ws.plan)) {
+        return res.json({ customDomainActive: false });
+      }
+      const voice = getVerticalVoice(ws.businessType);
+      return res.json({
+        customDomainActive: true,
+        slug: ws.slug,
+        workspace: {
+          name: ws.name,
+          slug: ws.slug,
+          businessType: ws.businessType,
+          clubTitle: ws.clubTitle || voice.clubName,
+          brandColor: ws.brandColor,
+          logoUrl: ws.logoUrl || '',
+          whiteLabelEnabled: Boolean(ws.whiteLabelEnabled),
+          customDomain: ws.customDomain
+        }
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.get('/public/proof/:slug', async (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Cache-Control', 'public, max-age=60');

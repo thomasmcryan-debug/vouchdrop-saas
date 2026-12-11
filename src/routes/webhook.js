@@ -61,11 +61,11 @@ export function createWebhookRouter({ config, store, stripeService, shopifyServi
           return res.status(401).json({ error: 'Invalid Shopify HMAC signature.', code: 'INVALID_SHOPIFY_SIGNATURE' });
         }
 
-        if (webhookId) {
-          const isNew = await store.recordShopifyEventIfNew(webhookId, workspace.id, topic);
-          if (!isNew) {
-            return res.json({ received: true, duplicate: true, webhookId });
-          }
+        const dedupeKey =
+          webhookId || `sha256:${topic}:${crypto.createHash('sha256').update(rawBuf).digest('hex')}`;
+        const isNew = await store.recordShopifyEventIfNew(dedupeKey, workspace.id, topic);
+        if (!isNew) {
+          return res.json({ received: true, duplicate: true, webhookId: dedupeKey });
         }
 
         let payload = {};
@@ -76,29 +76,36 @@ export function createWebhookRouter({ config, store, stripeService, shopifyServi
         }
 
         const redeemedCodes = [];
+        let attributedRevenueCents = 0;
         if (topic === 'orders/paid' || topic === 'orders/create') {
           const codes = Array.isArray(payload.discount_codes) ? payload.discount_codes : [];
           const orderRef = String(payload.name || payload.order_number || payload.id || 'Shopify Order');
+          const rawTotal = Number(payload.total_price ?? payload.current_total_price ?? payload.subtotal_price ?? 0);
+          const parsedOrderTotalCents = Number.isFinite(rawTotal) && rawTotal > 0 ? Math.round(rawTotal * 100) : 0;
+
           for (const entry of codes) {
             const code = String(entry?.code || '').trim().toUpperCase();
             if (!code) continue;
             const inst = await store.findInstrumentByCode(workspace.id, code);
             if (!inst || (inst.status !== 'issued' && inst.status !== 'partially_redeemed')) continue;
             try {
+              const orderTotalForCode = redeemedCodes.length === 0 ? parsedOrderTotalCents : 0;
               await shopifyService.redeemInstrument({
                 workspace,
                 code,
                 orderRef,
+                orderTotalCents: orderTotalForCode,
                 staffName: 'Shopify Auto-Sync'
               });
               redeemedCodes.push(code);
+              attributedRevenueCents += orderTotalForCode;
             } catch {
               // Ignore already redeemed / expired gracefully
             }
           }
         }
 
-        return res.json({ received: true, topic, redeemedCodes });
+        return res.json({ received: true, topic, redeemedCodes, attributedRevenueCents });
       } catch (err) {
         return next(err);
       }

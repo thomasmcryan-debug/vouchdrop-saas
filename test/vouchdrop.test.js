@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
 import { buildStripeSignatureHeader } from '../src/services/stripeWebhook.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -11,16 +13,19 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
 
 async function startServer(options = {}) {
+  const { envOverrides = {}, ...restOptions } = options;
   const ctx = createApp({
+    ...restOptions,
     envOverrides: {
       NODE_ENV: 'test',
       JWT_SECRET: 'vouchdrop-test-secret-0123456789abcdef',
+      SECRETS_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      CRON_SECRET: 'cron_test_secret_9876543210abcdef',
       STRIPE_WEBHOOK_SECRET: 'whsec_vd_primary_123',
       STRIPE_WEBHOOK_SECRET_PREVIOUS: 'whsec_vd_prev_456',
       ALLOW_BILLING_SIMULATION: 'true',
-      ...(options.envOverrides || {})
-    },
-    ...options
+      ...envOverrides
+    }
   });
   await ctx.store.init();
   const server = await new Promise((resolve) => {
@@ -1401,6 +1406,573 @@ test('QoL R1-10: CSV Member Import, Edit/Rotate/Delete Member, Bulk Approve, Rej
     await import('../public/qrcode.js');
     const svg = globalThis.VouchDropQR.renderQrSvg('https://club.verifiedbrand.test', { sizePx: 180 });
     assert.ok(svg.startsWith('<svg ') && svg.includes('<path d="M') && svg.includes('</svg>'));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Hardening 1 & 2: Production JWT_SECRET Fail-Fast Guard & AES-256-GCM Merchant Secrets Encryption at Rest', async () => {
+  assert.throws(
+    () => loadConfig({ NODE_ENV: 'production', JWT_SECRET: '' }),
+    /JWT_SECRET must be set/i,
+    'Production must fail fast when JWT_SECRET is empty'
+  );
+  assert.throws(
+    () => loadConfig({ NODE_ENV: 'production', JWT_SECRET: 'replace-with-strong-32-char-random-secret' }),
+    /JWT_SECRET must be set/i,
+    'Production must reject placeholder JWT_SECRET'
+  );
+  assert.throws(
+    () => loadConfig({ NODE_ENV: 'production', JWT_SECRET: 'short_secret_123' }),
+    /JWT_SECRET must be set/i,
+    'Production must reject short JWT_SECRET'
+  );
+  const prodCfg = loadConfig({
+    NODE_ENV: 'production',
+    JWT_SECRET: 'a9f3c2e7b1d4085f6a2e9c4b7d1f8a3e5c6b0d9a2f4e1c8b'
+  });
+  assert.equal(prodCfg.isProduction, true);
+
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Chloe Secrets',
+          email: 'chloe@encrypted-dtc.test',
+          password: 'SecurePassword2026!',
+          workspaceName: 'Lumen Goods',
+          businessType: 'ecommerce_dtc'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'growth', billingCycle: 'annual' })
+    });
+
+    const saveRes = await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({
+        shopifyStoreDomain: 'lumen-goods.myshopify.com',
+        shopifyAdminToken: 'shpat_live_supersecret_999',
+        shopifyWebhookSecret: 'whsec_shopify_live_888'
+      })
+    });
+    assert.equal(saveRes.status, 200);
+
+    // Raw stored workspace record must hold AES-256-GCM ciphertext, NEVER plaintext!
+    const rawStored = srv.store.workspaces.get(signup.workspace.id);
+    assert.ok(rawStored.shopifyAdminToken.startsWith('enc:v1:'), 'shopifyAdminToken must be encrypted at rest');
+    assert.ok(rawStored.shopifyWebhookSecret.startsWith('enc:v1:'), 'shopifyWebhookSecret must be encrypted at rest');
+    assert.ok(rawStored.usageWebhookSecret.startsWith('enc:v1:'), 'usageWebhookSecret must be encrypted at rest');
+    assert.equal(rawStored.shopifyAdminToken.includes('shpat_live'), false);
+
+    // Store read transparently decrypts for internal services
+    const decryptedWs = await srv.store.getWorkspace(signup.workspace.id);
+    assert.equal(decryptedWs.shopifyAdminToken, 'shpat_live_supersecret_999');
+    assert.equal(decryptedWs.shopifyWebhookSecret, 'whsec_shopify_live_888');
+
+    // Public settings endpoint masks secrets
+    const settingsRes = await (await fetch(`${srv.baseUrl}/api/settings`, { headers: auth })).json();
+    assert.equal(settingsRes.workspace.shopifyAdminToken, '••••••••');
+    assert.equal(settingsRes.workspace.hasShopifyToken, true);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Hardening 3 & 5: Atomic CAS Revoke vs Redeem, Staff 10-Min Undo Limit, Cookie CSRF Guard & Shopify Payload-Hash Replay Dedupe', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Rosa Hardening',
+          email: 'rosa@hardenedcafe.test',
+          password: 'CafePassword2026!',
+          workspaceName: 'Velvet Cup',
+          businessType: 'brick_and_mortar'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'growth', billingCycle: 'monthly' })
+    });
+
+    // Cookie CSRF Origin check: cross-site Origin with cookie auth must be rejected with 403
+    const csrfBad = await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `vd_token=${encodeURIComponent(signup.token)}`,
+        Origin: 'https://evil-attacker.example'
+      },
+      body: JSON.stringify({ pointsLabel: 'Hacked' })
+    });
+    assert.equal(csrfBad.status, 403);
+    assert.equal((await csrfBad.json()).code, 'CSRF_ORIGIN_MISMATCH');
+
+    // Same-origin cookie mutation succeeds
+    const csrfGood = await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `vd_token=${encodeURIComponent(signup.token)}`,
+        Origin: srv.baseUrl
+      },
+      body: JSON.stringify({
+        shopifyStoreDomain: 'velvet-cup.myshopify.com',
+        shopifyWebhookSecret: 'whsec_velvet_replay_123'
+      })
+    });
+    assert.equal(csrfGood.status, 200);
+
+    // Invite staff + manager seats
+    await fetch(`${srv.baseUrl}/api/team`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ name: 'Sam Barista', email: 'sam@hardenedcafe.test', workspaceRole: 'staff', password: 'StaffPassword2026!' })
+    });
+    await fetch(`${srv.baseUrl}/api/team`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ name: 'Mina Manager', email: 'mina@hardenedcafe.test', workspaceRole: 'manager', password: 'MgrPassword2026!' })
+    });
+    const staffLogin = await (
+      await fetch(`${srv.baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'sam@hardenedcafe.test', password: 'StaffPassword2026!' })
+      })
+    ).json();
+    const mgrLogin = await (
+      await fetch(`${srv.baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'mina@hardenedcafe.test', password: 'MgrPassword2026!' })
+      })
+    ).json();
+    const staffAuth = { Authorization: `Bearer ${staffLogin.token}`, 'Content-Type': 'application/json' };
+    const mgrAuth = { Authorization: `Bearer ${mgrLogin.token}`, 'Content-Type': 'application/json' };
+
+    const cust = (await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json()).customers[0];
+
+    // Issue voucher & verify concurrent redeem vs revoke atomic CAS
+    const inst1 = (
+      await (
+        await fetch(`${srv.baseUrl}/api/instruments`, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ customerId: cust.id, instrumentType: 'store_voucher', amountDollars: 10 })
+        })
+      ).json()
+    ).instrument;
+
+    const [rRedeem, rRevoke] = await Promise.all([
+      fetch(`${srv.baseUrl}/api/instruments/${inst1.code}/redeem`, { method: 'POST', headers: staffAuth, body: '{}' }),
+      fetch(`${srv.baseUrl}/api/instruments/${inst1.code}/revoke`, { method: 'POST', headers: auth, body: JSON.stringify({ reason: 'Race test' }) })
+    ]);
+    const statuses = [rRedeem.status, rRevoke.status].sort();
+    assert.deepEqual(statuses, [200, 409], 'Exactly one of concurrent redeem/revoke must succeed and the other must 409');
+
+    // Staff undo policy: fresh redemption (<10m) allowed; old redemption (>10m) blocked for staff (403) but allowed for manager (200)
+    const inst2 = (
+      await (
+        await fetch(`${srv.baseUrl}/api/instruments`, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ customerId: cust.id, instrumentType: 'store_voucher', amountDollars: 8 })
+        })
+      ).json()
+    ).instrument;
+    await fetch(`${srv.baseUrl}/api/instruments/${inst2.code}/redeem`, { method: 'POST', headers: staffAuth, body: '{}' });
+    const freshUndo = await fetch(`${srv.baseUrl}/api/instruments/${inst2.code}/undo`, { method: 'POST', headers: staffAuth, body: '{}' });
+    assert.equal(freshUndo.status, 200, 'Staff can undo a fresh counter mistake within 10 minutes');
+
+    // Re-redeem and backdate history entry by 25 minutes
+    await fetch(`${srv.baseUrl}/api/instruments/${inst2.code}/redeem`, { method: 'POST', headers: staffAuth, body: '{}' });
+    const storedInst2 = srv.store.instruments.get(inst2.id);
+    const lastEntry = storedInst2.redemptionHistory[storedInst2.redemptionHistory.length - 1];
+    lastEntry.at = new Date(Date.now() - 25 * 60 * 1000).toISOString();
+
+    const oldStaffUndo = await fetch(`${srv.baseUrl}/api/instruments/${inst2.code}/undo`, { method: 'POST', headers: staffAuth, body: '{}' });
+    assert.equal(oldStaffUndo.status, 403);
+    assert.equal((await oldStaffUndo.json()).code, 'UNDO_REQUIRES_MANAGER');
+
+    const oldMgrUndo = await fetch(`${srv.baseUrl}/api/instruments/${inst2.code}/undo`, { method: 'POST', headers: mgrAuth, body: '{}' });
+    assert.equal(oldMgrUndo.status, 200, 'Manager can still undo within 7 days');
+
+    // Shopify webhook replay dedupe fallback when X-Shopify-Webhook-Id is omitted
+    const shopCode = (
+      await (
+        await fetch(`${srv.baseUrl}/api/instruments`, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ customerId: cust.id, instrumentType: 'shopify_discount', amountDollars: 12 })
+        })
+      ).json()
+    ).instrument;
+    const rawOrder = JSON.stringify({ id: 7771, name: '#VC-7771', total_price: '64.00', discount_codes: [{ code: shopCode.code }] });
+    const sig = crypto.createHmac('sha256', 'whsec_velvet_replay_123').update(rawOrder).digest('base64');
+    const whHeaders = {
+      'Content-Type': 'application/json',
+      'X-Shopify-Shop-Domain': 'velvet-cup.myshopify.com',
+      'X-Shopify-Topic': 'orders/paid',
+      'X-Shopify-Hmac-Sha256': sig
+    };
+    const wh1 = await (await fetch(`${srv.baseUrl}/api/webhooks/shopify`, { method: 'POST', headers: whHeaders, body: rawOrder })).json();
+    assert.deepEqual(wh1.redeemedCodes, [shopCode.code]);
+    const wh2 = await (await fetch(`${srv.baseUrl}/api/webhooks/shopify`, { method: 'POST', headers: whHeaders, body: rawOrder })).json();
+    assert.equal(wh2.duplicate, true, 'Missing X-Shopify-Webhook-Id must fall back to payload SHA-256 dedupe');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Hardening 4 & 6: Self-Serve Password Reset, Token-Based Team Invites & Custom Domain Host Routing', async () => {
+  const srv = await startServer({
+    dnsResolvers: {
+      resolveCname: async () => ['clubs.vouchdrop.com'],
+      resolveTxt: async () => []
+    }
+  });
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Alex Founder',
+          email: 'alex@customhost.test',
+          password: 'InitialPassword2026!',
+          workspaceName: 'Northstar Roasters',
+          businessType: 'brick_and_mortar'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'growth', billingCycle: 'annual' })
+    });
+
+    // 1. Forgot password: unknown email still returns 200 (anti-enumeration)
+    const unknownReset = await fetch(`${srv.baseUrl}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'nobody@customhost.test' })
+    });
+    assert.equal(unknownReset.status, 200);
+
+    // Known email dispatches reset link
+    const knownReset = await fetch(`${srv.baseUrl}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'alex@customhost.test' })
+    });
+    assert.equal(knownReset.status, 200);
+    const resetMail = srv.emailService.outbox.find((m) => m.tags.includes('password_reset'));
+    assert.ok(resetMail, 'Password reset email should be sent');
+    const resetTokMatch = resetMail.text.match(/#reset-password\/([a-f0-9]+)/i);
+    assert.ok(resetTokMatch && resetTokMatch[1], 'Reset URL should contain raw token');
+
+    // Complete password reset -> returns fresh JWT and revokes prior session
+    const doneReset = await (
+      await fetch(`${srv.baseUrl}/api/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetTokMatch[1], newPassword: 'BrandNewPassword2026!' })
+      })
+    ).json();
+    assert.equal(doneReset.ok, true);
+    assert.ok(doneReset.token);
+
+    // Old token must now be rejected (tokenVersion bumped)
+    const oldMe = await fetch(`${srv.baseUrl}/api/auth/me`, { headers: auth });
+    assert.equal(oldMe.status, 401);
+
+    // Reusing the same reset token must fail
+    const replayReset = await fetch(`${srv.baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: resetTokMatch[1], newPassword: 'AnotherPassword2026!' })
+    });
+    assert.equal(replayReset.status, 400);
+
+    const newAuth = { Authorization: `Bearer ${doneReset.token}`, 'Content-Type': 'application/json' };
+
+    // 2. Token-based team invite (no password supplied by owner)
+    const invRes = await (
+      await fetch(`${srv.baseUrl}/api/team`, {
+        method: 'POST',
+        headers: newAuth,
+        body: JSON.stringify({ name: 'Taylor Ops', email: 'taylor@customhost.test', workspaceRole: 'manager' })
+      })
+    ).json();
+    assert.equal(invRes.inviteMode, 'email_link');
+    const invMail = srv.emailService.outbox.find((m) => m.tags.includes('team_invite') && m.to.includes('taylor@customhost.test'));
+    const invTokMatch = invMail?.text.match(/#accept-invite\/([a-f0-9]+)/i);
+    assert.ok(invTokMatch && invTokMatch[1], 'Team invite email should include #accept-invite token');
+
+    // Resend invite rotates token (old token invalidated)
+    const resendRes = await fetch(`${srv.baseUrl}/api/team/${invRes.member.id}/resend-invite`, {
+      method: 'POST',
+      headers: newAuth,
+      body: '{}'
+    });
+    assert.equal(resendRes.status, 200);
+    const invMails = srv.emailService.outbox.filter((m) => m.tags.includes('team_invite') && m.to.includes('taylor@customhost.test'));
+    const freshInvTok = invMails[invMails.length - 1].text.match(/#accept-invite\/([a-f0-9]+)/i)[1];
+
+    const staleAccept = await fetch(`${srv.baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: invTokMatch[1], newPassword: 'TaylorPass2026!' })
+    });
+    assert.equal(staleAccept.status, 400, 'Old invite token must be invalidated after resend');
+
+    const okAccept = await (
+      await fetch(`${srv.baseUrl}/api/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: freshInvTok, newPassword: 'TaylorPass2026!' })
+      })
+    ).json();
+    assert.equal(okAccept.ok, true);
+    assert.equal(okAccept.purpose, 'team_invite');
+    assert.equal(okAccept.user.email, 'taylor@customhost.test');
+
+    // 3. Verified custom-domain Host routing & /api/domain-context
+    await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: newAuth,
+      body: JSON.stringify({ customDomain: 'rewards.northstar.test', whiteLabelEnabled: true })
+    });
+    await fetch(`${srv.baseUrl}/api/settings/verify-domain`, { method: 'POST', headers: newAuth, body: '{}' });
+
+    const domCtx = await (
+      await fetch(`${srv.baseUrl}/api/domain-context`, { headers: { 'X-Forwarded-Host': 'rewards.northstar.test' } })
+    ).json();
+    assert.equal(domCtx.customDomainActive, true);
+    assert.equal(domCtx.slug, signup.workspace.slug);
+
+    const rootRedir = await fetch(`${srv.baseUrl}/?ref=CLUB-42`, {
+      redirect: 'manual',
+      headers: { 'X-Forwarded-Host': 'rewards.northstar.test' }
+    });
+    assert.equal(rootRedir.status, 302);
+    assert.equal(rootRedir.headers.get('location'), `/j/${signup.workspace.slug}?ref=CLUB-42`);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Enhancements 7, 8 & 9: Shopify Anti-Stacking & Revenue Attribution, Phone-Only Referrals + Manager CC, Customer Pagination & Cron Expiry Sweep', async () => {
+  const capturedShopifyPayloads = [];
+  const mockFetch = async (url, init) => {
+    if (String(url).includes('.myshopify.com/admin/api/')) {
+      const parsed = JSON.parse(init.body);
+      capturedShopifyPayloads.push(parsed.variables);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: { discountCodeBasicCreate: { codeDiscountNode: { id: 'gid://shopify/DiscountCodeNode/live_101' }, userErrors: [] } }
+        })
+      };
+    }
+    throw new Error(`Unexpected outbound fetch in test: ${url}`);
+  };
+
+  const srv = await startServer({ fetchImpl: mockFetch });
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Jordan DTC',
+          email: 'jordan@solace.test',
+          password: 'SolacePassword2026!',
+          workspaceName: 'Solace Skin',
+          businessType: 'ecommerce_dtc'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'growth', billingCycle: 'annual' })
+    });
+
+    // Save Shopify credentials + min order $75 + anti-stacking false
+    await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({
+        shopifyStoreDomain: 'solace-skin.myshopify.com',
+        shopifyAdminToken: 'shpat_live_solace_123',
+        shopifyWebhookSecret: 'whsec_solace_456',
+        shopifyMinOrderDollars: 75,
+        shopifyAllowStacking: false
+      })
+    });
+
+    // Invite a manager seat (for referral lead CC test)
+    await fetch(`${srv.baseUrl}/api/team`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ name: 'Casey Dispatch', email: 'casey-mgr@solace.test', workspaceRole: 'manager', password: 'MgrPassword2026!' })
+    });
+
+    const customers = (await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json()).customers;
+    const member = customers[0];
+
+    // 1. Issue Shopify discount -> verify anti-stacking + min subtotal passed in GraphQL mutation
+    const issued = (
+      await (
+        await fetch(`${srv.baseUrl}/api/instruments`, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ customerId: member.id, instrumentType: 'shopify_discount', amountDollars: 15 })
+        })
+      ).json()
+    ).instrument;
+    assert.equal(issued.externalProvider, 'shopify_live');
+    assert.equal(capturedShopifyPayloads.length, 1);
+    assert.deepEqual(capturedShopifyPayloads[0].basicCodeDiscount.combinesWith, {
+      orderDiscounts: false,
+      productDiscounts: false,
+      shippingDiscounts: false
+    });
+    assert.equal(
+      capturedShopifyPayloads[0].basicCodeDiscount.minimumRequirement.subtotal.greaterThanOrEqualToSubtotal,
+      '75.00'
+    );
+
+    // Trigger Shopify orders/paid webhook -> attributes $184.50 revenue to ROI ledger & CSV export
+    const orderBody = JSON.stringify({
+      id: 99201,
+      name: '#SOL-99201',
+      total_price: '184.50',
+      discount_codes: [{ code: issued.code }]
+    });
+    const orderSig = crypto.createHmac('sha256', 'whsec_solace_456').update(orderBody).digest('base64');
+    const whRes = await (
+      await fetch(`${srv.baseUrl}/api/webhooks/shopify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Shopify-Shop-Domain': 'solace-skin.myshopify.com',
+          'X-Shopify-Topic': 'orders/paid',
+          'X-Shopify-Webhook-Id': 'wh_sol_99201',
+          'X-Shopify-Hmac-Sha256': orderSig
+        },
+        body: orderBody
+      })
+    ).json();
+    assert.equal(whRes.attributedRevenueCents, 18450);
+
+    const subsDash = await (await fetch(`${srv.baseUrl}/api/submissions`, { headers: auth })).json();
+    assert.equal(subsDash.roiLedger.dtcAttributedRevenueCents, 18450);
+
+    const csvText = await (await fetch(`${srv.baseUrl}/api/instruments/export?format=csv`, { headers: auth })).text();
+    assert.ok(csvText.includes('attributedRevenueDollars') && csvText.includes('"184.50"'));
+
+    // 2. Phone-only neighbor referral (blank email) succeeds AND emails BOTH owner AND manager seat!
+    const bounties = (await (await fetch(`${srv.baseUrl}/api/bounties`, { headers: auth })).json()).bounties;
+    const refBounty = bounties.find((b) => b.bountyType === 'referral');
+    const phoneRefRes = await fetch(`${srv.baseUrl}/api/portal/${member.magicToken}/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bountyId: refBounty.id,
+        payload: {
+          prospectName: 'Neighbor Dana',
+          prospectEmail: '',
+          prospectPhone: '(555) 867-5309',
+          prospectCompany: 'Oak Street',
+          context: 'Wants our starter kit'
+        }
+      })
+    });
+    assert.equal(phoneRefRes.status, 201, 'Phone-only referral must succeed without email');
+    const leadMail = srv.emailService.outbox.find((m) => m.tags.includes('sales_referral_alert'));
+    assert.ok(leadMail, 'Instant referral alert email must be sent');
+    assert.ok(leadMail.to.includes('jordan@solace.test') && leadMail.to.includes('casey-mgr@solace.test'), 'Both owner and manager must receive referral lead email');
+
+    // 3. Paginated GET /api/customers with search & tier filters
+    await fetch(`${srv.baseUrl}/api/customers/import`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        csvText:
+          'name,email,company,tier\nAlpha Buyer,alpha@solace.test,Alpha,VIP\nBeta Buyer,beta@solace.test,Beta,VIP\nGamma Buyer,gamma@solace.test,Gamma,Regular'
+      })
+    });
+    const pageRes = await (
+      await fetch(`${srv.baseUrl}/api/customers?page=2&limit=1&tier=VIP`, { headers: auth })
+    ).json();
+    assert.equal(pageRes.customers.length, 1);
+    assert.equal(pageRes.pagination.total, 2);
+    assert.equal(pageRes.pagination.totalPages, 2);
+    assert.equal(pageRes.pagination.page, 2);
+    assert.equal(pageRes.pagination.hasMore, false);
+
+    // 4. Secret-guarded POST /api/cron/expiry-sweep marks past-due vouchers expired and sends pre-expiry reminders
+    const expiredInst = (
+      await (
+        await fetch(`${srv.baseUrl}/api/instruments`, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ customerId: member.id, instrumentType: 'store_voucher', amountDollars: 10, expiresDays: 10 })
+        })
+      ).json()
+    ).instrument;
+    const expiringSoonInst = (
+      await (
+        await fetch(`${srv.baseUrl}/api/instruments`, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ customerId: member.id, instrumentType: 'store_voucher', amountDollars: 20, expiresDays: 7 })
+        })
+      ).json()
+    ).instrument;
+    // Backdate first voucher into the past
+    srv.store.instruments.get(expiredInst.id).expiresAt = new Date(Date.now() - 86400 * 1000).toISOString();
+
+    const badCron = await fetch(`${srv.baseUrl}/api/cron/expiry-sweep`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer wrong-secret' },
+      body: '{}'
+    });
+    assert.equal(badCron.status, 401);
+
+    const goodCron = await (
+      await fetch(`${srv.baseUrl}/api/cron/expiry-sweep`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer cron_test_secret_9876543210abcdef' },
+        body: JSON.stringify({ withinDays: 14 })
+      })
+    ).json();
+    assert.equal(goodCron.ok, true);
+    assert.equal(goodCron.totalExpired, 1);
+    assert.equal(goodCron.totalRemindersSent, 1);
+    assert.equal(srv.store.instruments.get(expiredInst.id).status, 'expired');
+    assert.ok(srv.store.instruments.get(expiringSoonInst.id).expiryReminderSentAt);
   } finally {
     await srv.close();
   }

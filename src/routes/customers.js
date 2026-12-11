@@ -71,22 +71,54 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
   router.get('/', requireAuth, async (req, res, next) => {
     try {
       const { workspace } = req.auth;
-      const [customers, referenceCalls, instruments, notes, assets] = await Promise.all([
-        store.listCustomers(workspace.id),
+      const hasPaginationParams =
+        req.query.page !== undefined ||
+        req.query.limit !== undefined ||
+        (req.query.search && String(req.query.search).trim() !== '') ||
+        (req.query.tier && String(req.query.tier).trim() !== '' && String(req.query.tier).trim().toLowerCase() !== 'all');
+
+      const [customerResult, referenceCalls, instruments, notes, assets] = await Promise.all([
+        hasPaginationParams && typeof store.listCustomersPaginated === 'function'
+          ? store.listCustomersPaginated(workspace.id, {
+              page: Number(req.query.page || 1),
+              limit: Number(req.query.limit || 50),
+              search: String(req.query.search || ''),
+              tier: String(req.query.tier || '')
+            })
+          : store.listCustomers(workspace.id).then((items) => ({
+              items,
+              total: items.length,
+              page: 1,
+              limit: Math.max(items.length, 1),
+              totalPages: 1
+            })),
         store.listReferenceCalls(workspace.id),
         store.listInstruments(workspace.id),
         store.listCustomerNotes(workspace.id),
         store.listCustomerAssets(workspace.id)
       ]);
-      const enriched = customers.map((c) => {
+
+      const nowMs = Date.now();
+      const instByCustomer = new Map();
+      for (const i of instruments) {
+        if (!instByCustomer.has(i.customerId)) instByCustomer.set(i.customerId, []);
+        instByCustomer.get(i.customerId).push(i);
+      }
+      const noteCountByCustomer = new Map();
+      for (const n of notes) {
+        noteCountByCustomer.set(n.customerId, (noteCountByCustomer.get(n.customerId) || 0) + 1);
+      }
+      const assetCountByCustomer = new Map();
+      for (const a of assets) {
+        assetCountByCustomer.set(a.customerId, (assetCountByCustomer.get(a.customerId) || 0) + 1);
+      }
+
+      const enriched = customerResult.items.map((c) => {
         const renewalProgressPct =
           c.renewalTargetCents > 0 ? Math.min(100, Math.round((c.creditsEarnedCents / c.renewalTargetCents) * 100)) : 0;
         const capUsedPct =
           c.annualCapCents > 0 ? Math.min(100, Math.round((c.creditsEarnedCents / c.annualCapCents) * 100)) : 0;
-        const custInstruments = instruments.filter((i) => i.customerId === c.id);
-        const custNotes = notes.filter((n) => n.customerId === c.id);
-        const custAssets = assets.filter((a) => a.customerId === c.id);
-        const nowMs = Date.now();
+        const custInstruments = instByCustomer.get(c.id) || [];
         const activeCustInstruments = custInstruments.filter(
           (i) =>
             (i.status === 'issued' || i.status === 'partially_redeemed') &&
@@ -98,14 +130,25 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
           capUsedPct,
           activeInstrumentCount: activeCustInstruments.length,
           openCreditBalanceCents: activeCustInstruments.reduce((s, i) => s + Number(i.remainingCents || 0), 0),
-          noteCount: custNotes.length,
-          assetCount: custAssets.length,
+          noteCount: noteCountByCustomer.get(c.id) || 0,
+          assetCount: assetCountByCustomer.get(c.id) || 0,
           portalUrl: buildPortalUrl(config, workspace, c.magicToken),
           referenceStatus: getReferenceCooldownStatus(c)
         };
       });
       const totalInfluencedArrCents = referenceCalls.reduce((sum, r) => sum + r.influencedArrCents, 0);
-      return res.json({ customers: enriched, referenceCalls, totalInfluencedArrCents });
+      return res.json({
+        customers: enriched,
+        pagination: {
+          page: customerResult.page,
+          limit: customerResult.limit,
+          total: customerResult.total,
+          totalPages: customerResult.totalPages,
+          hasMore: customerResult.page < customerResult.totalPages
+        },
+        referenceCalls,
+        totalInfluencedArrCents
+      });
     } catch (err) {
       return next(err);
     }

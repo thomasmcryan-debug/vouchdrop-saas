@@ -98,6 +98,8 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
       }
     `;
 
+    const minOrderCents = Math.max(0, Number(workspace.shopifyMinOrderCents || 0));
+    const allowStacking = Boolean(workspace.shopifyAllowStacking);
     const variables = {
       basicCodeDiscount: {
         title: title || `VouchDrop Member Drop ${code}`,
@@ -107,7 +109,21 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
         usageLimit: 1,
         appliesOncePerCustomer: true,
         customerSelection: { all: true },
-        customerGets
+        customerGets,
+        combinesWith: {
+          orderDiscounts: allowStacking,
+          productDiscounts: allowStacking,
+          shippingDiscounts: allowStacking
+        },
+        ...(minOrderCents > 0
+          ? {
+              minimumRequirement: {
+                subtotal: {
+                  greaterThanOrEqualToSubtotal: (minOrderCents / 100).toFixed(2)
+                }
+              }
+            }
+          : {})
       }
     };
 
@@ -332,7 +348,15 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     return instrument;
   }
 
-  async function redeemInstrument({ workspace, code, amountCents = null, orderRef = '', invoiceRef = '', staffName = 'Merchant' }) {
+  async function redeemInstrument({
+    workspace,
+    code,
+    amountCents = null,
+    orderRef = '',
+    invoiceRef = '',
+    staffName = 'Merchant',
+    orderTotalCents = 0
+  }) {
     const clean = String(code || '').trim().toUpperCase();
     const inst = await store.findInstrumentByCode(workspace.id, clean);
     if (!inst) {
@@ -388,12 +412,15 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     const newRemaining = Math.max(0, inst.remainingCents - requestedCents);
     const newStatus = newRemaining === 0 ? 'redeemed' : 'partially_redeemed';
     const ts = new Date().toISOString();
+    const safeOrderTotalCents = Number.isFinite(Number(orderTotalCents)) ? Math.max(0, Math.round(Number(orderTotalCents))) : 0;
+    const nextAttributedRevenueCents = Number(inst.attributedRevenueCents || 0) + safeOrderTotalCents;
 
     const historyEntry = {
       type: 'redeem',
       at: ts,
       appliedCents: requestedCents,
       remainingAfterCents: newRemaining,
+      orderTotalCents: safeOrderTotalCents,
       orderRef: String(orderRef || '').slice(0, 80),
       invoiceRef: String(invoiceRef || '').slice(0, 80),
       staffName: String(staffName || 'Merchant').slice(0, 60)
@@ -405,7 +432,8 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
       orderRef: orderRef ? String(orderRef).slice(0, 80) : inst.orderRef,
       invoiceRef: invoiceRef ? String(invoiceRef).slice(0, 80) : inst.invoiceRef,
       redeemedAt: newStatus === 'redeemed' ? ts : inst.redeemedAt,
-      redemptionHistory: [...(inst.redemptionHistory || []), historyEntry]
+      redemptionHistory: [...(inst.redemptionHistory || []), historyEntry],
+      attributedRevenueCents: nextAttributedRevenueCents
     });
 
     if (!updated) {
@@ -425,7 +453,7 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
       channel: 'instrument_redeemed',
       targetLabel: `${inst.instrumentType} (${inst.code})`,
       status: newStatus,
-      payloadPreview: `Applied $${(requestedCents / 100).toFixed(2)} (${orderRef || invoiceRef || 'Counter'}) - Remaining: $${(newRemaining / 100).toFixed(2)}`
+      payloadPreview: `Applied $${(requestedCents / 100).toFixed(2)} (${orderRef || invoiceRef || 'Counter'}${safeOrderTotalCents > 0 ? ` | Order $${(safeOrderTotalCents / 100).toFixed(2)}` : ''}) - Remaining: $${(newRemaining / 100).toFixed(2)}`
     });
 
     await store.createAlert({
@@ -433,8 +461,8 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
       alertType: 'redemption',
       severity: 'info',
       title: `${inst.instrumentType === 'shopify_discount' ? 'Shopify Code' : inst.instrumentType === 'credit_note' ? 'Credit Note' : 'Voucher'} Redeemed: ${inst.code}`,
-      message: `Applied $${(requestedCents / 100).toFixed(2)} on ${orderRef || invoiceRef || 'checkout'}. Remaining balance: $${(newRemaining / 100).toFixed(2)}.`,
-      metadata: { code: inst.code, appliedCents: requestedCents, remainingCents: newRemaining }
+      message: `Applied $${(requestedCents / 100).toFixed(2)} on ${orderRef || invoiceRef || 'checkout'}${safeOrderTotalCents > 0 ? ` (attributed order $${(safeOrderTotalCents / 100).toFixed(2)})` : ''}. Remaining balance: $${(newRemaining / 100).toFixed(2)}.`,
+      metadata: { code: inst.code, appliedCents: requestedCents, remainingCents: newRemaining, orderTotalCents: safeOrderTotalCents }
     });
 
     await notifyAparIfCreditNote(workspace, 'vouchdrop.credit_note.redeemed', updated, {
@@ -445,7 +473,7 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     return updated;
   }
 
-  async function undoRedemption({ workspace, code, staffName = 'Merchant' }) {
+  async function undoRedemption({ workspace, code, staffName = 'Merchant', actorRole = 'owner' }) {
     const clean = String(code || '').trim().toUpperCase();
     const inst = await store.findInstrumentByCode(workspace.id, clean);
     if (!inst) {
@@ -476,6 +504,14 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     }
     const lastEntry = history[lastIdx];
     const ageMs = Date.now() - new Date(lastEntry.at).getTime();
+    if (actorRole === 'staff' && ageMs > 10 * 60 * 1000) {
+      const err = new Error(
+        'Staff seats can only undo a counter redemption within 10 minutes. Ask an owner, manager, or finance seat to reverse older redemptions.'
+      );
+      err.status = 403;
+      err.code = 'UNDO_REQUIRES_MANAGER';
+      throw err;
+    }
     if (ageMs > 7 * 86400 * 1000) {
       const err = new Error('Redemptions older than 7 days cannot be undone automatically. Issue a replacement code instead.');
       err.status = 409;
@@ -547,11 +583,19 @@ export function createShopifyAndInstrumentService({ store, fetchImpl = globalThi
     }
 
     const rolledBackCents = Number(inst.remainingCents || 0);
-    const updated = await store.updateInstrument(workspace.id, inst.id, {
+    const nextMemo = reason ? `${inst.memo ? `${inst.memo} | ` : ''}Revoked: ${String(reason).slice(0, 120)}` : inst.memo;
+    const updated = await store.revokeInstrumentAtomic(workspace.id, inst.id, rolledBackCents, {
       status: 'revoked',
       remainingCents: 0,
-      memo: reason ? `${inst.memo ? `${inst.memo} | ` : ''}Revoked: ${String(reason).slice(0, 120)}` : inst.memo
+      memo: nextMemo
     });
+
+    if (!updated) {
+      const err = new Error(`Code ${clean} was redeemed or modified concurrently and could not be revoked. Refresh and retry.`);
+      err.status = 409;
+      err.code = 'INSTRUMENT_CONFLICT';
+      throw err;
+    }
 
     if (rolledBackCents > 0) {
       const cust = await store.getCustomer(workspace.id, inst.customerId);

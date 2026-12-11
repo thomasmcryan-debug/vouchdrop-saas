@@ -109,6 +109,8 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
       const vouchersIssued = approvedSubs.filter((s) => Boolean(s.voucherCode)).length;
       const vouchersRedeemed = approvedSubs.filter((s) => Boolean(s.voucherRedeemedAt)).length;
       const referenceInfluencedArrCents = referenceCalls.reduce((sum, r) => sum + r.influencedArrCents, 0);
+      const dtcAttributedRevenueCents = instruments.reduce((sum, i) => sum + Number(i.attributedRevenueCents || 0), 0);
+      const totalAttributedRevenueCents = referenceInfluencedArrCents + dtcAttributedRevenueCents;
       const engagedCustomers = customers.filter((c) => c.creditsEarnedCents > 0);
       const blanketDiscountBaselineCents = engagedCustomers.reduce((sum, c) => sum + Math.round(c.acvCents * 0.2), 0);
       const cashMarginProtectedCents = Math.max(0, blanketDiscountBaselineCents - totalCreditsIssuedCents);
@@ -152,7 +154,9 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
           vouchersIssued,
           vouchersRedeemed,
           referenceCallsCompleted: referenceCalls.length,
-          referenceInfluencedArrCents
+          referenceInfluencedArrCents,
+          dtcAttributedRevenueCents,
+          totalAttributedRevenueCents
         }
       });
     } catch (err) {

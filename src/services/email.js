@@ -218,17 +218,38 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
     });
   }
 
-  async function sendTeamInviteEmail({ to, name, workspaceName, workspaceRole, inviterName, loginUrl }) {
+  async function sendTeamInviteEmail({ to, name, workspaceName, workspaceRole, inviterName, loginUrl, inviteUrl = '' }) {
+    const ctaUrl = inviteUrl || loginUrl;
+    const ctaLabel = inviteUrl ? 'Set Password & Join Team' : 'Sign In to VouchDrop';
+    const note = inviteUrl
+      ? 'This secure setup link expires in 72 hours and can only be used once.'
+      : 'Sign in with the email and password provided by your workspace owner.';
     return sendEmail({
       to,
-      subject: `${inviterName} added you to ${workspaceName} on VouchDrop`,
+      subject: `${inviterName} invited you to ${workspaceName} on VouchDrop`,
       html: wrapEmail(
         `You have been invited to ${workspaceName}`,
         `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(name)}, <strong>${escapeHtml(inviterName)}</strong> added you to the <strong>${escapeHtml(workspaceName)}</strong> team as <strong>${escapeHtml(workspaceRole)}</strong>.</p>
-         <a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:11px 18px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Sign In to VouchDrop</a>`
+         <p style="margin:0 0 16px;font-size:14px;color:#485A52;">${escapeHtml(note)}</p>
+         <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:11px 18px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">${escapeHtml(ctaLabel)}</a>`
       ),
-      text: `Hi ${name}, ${inviterName} added you to ${workspaceName} (${workspaceRole}) on VouchDrop. Sign in at ${loginUrl}`,
+      text: `Hi ${name}, ${inviterName} added you to ${workspaceName} (${workspaceRole}) on VouchDrop. ${ctaLabel}: ${ctaUrl}`,
       tags: ['team_invite']
+    });
+  }
+
+  async function sendPasswordResetEmail({ to, name, workspaceName, resetUrl }) {
+    return sendEmail({
+      to,
+      subject: `Reset your VouchDrop password`,
+      html: wrapEmail(
+        'Reset your password',
+        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(name || 'there')}, we received a request to reset the password for your <strong>${escapeHtml(workspaceName || 'VouchDrop')}</strong> account.</p>
+         <p style="margin:0 0 16px;font-size:14px;color:#485A52;">This single-use link expires in 60 minutes. If you did not request a reset, you can safely ignore this email.</p>
+         <a href="${escapeHtml(resetUrl)}" style="display:inline-block;padding:11px 18px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Choose a New Password</a>`
+      ),
+      text: `Hi ${name || 'there'}, reset your VouchDrop password (valid 60 minutes): ${resetUrl}`,
+      tags: ['password_reset']
     });
   }
 
@@ -257,6 +278,7 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
     sendSubmissionRejectedEmail,
     sendExpiryReminderEmail,
     sendTeamInviteEmail,
+    sendPasswordResetEmail,
     sendMerchantAlertEmail
   };
 }
