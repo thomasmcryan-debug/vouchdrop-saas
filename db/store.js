@@ -3,6 +3,7 @@ import pg from 'pg';
 import { getSeedPreset, getDefaultExpiryDays, getVerticalVoice } from '../src/data/templates.js';
 import { createSecretBox } from '../src/services/secretsCrypto.js';
 import { runMigrations } from './migrate.js';
+import { resolvePgSslConfig } from './pgConfig.js';
 
 const DEFAULT_TIER_THRESHOLDS = { Regular: 0, Insider: 500, VIP: 1500, Ambassador: 5000 };
 const WORKSPACE_SECRET_FIELDS = ['shopifyAdminToken', 'shopifyWebhookSecret', 'usageWebhookSecret'];
@@ -1409,7 +1410,7 @@ class PostgresStore {
     this.secretBox = secretBox || createSecretBox();
     this.pool = new pg.Pool({
       connectionString: databaseUrl,
-      ssl: process.env.PGSSLMODE === 'disable' ? false : process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined
+      ssl: resolvePgSslConfig(databaseUrl)
     });
   }
 

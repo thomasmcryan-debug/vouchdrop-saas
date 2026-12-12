@@ -2,9 +2,26 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { resolvePgSslConfig } from './pgConfig.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+async function connectWithRetry(pool, maxAttempts = 5, delayMs = 2000) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await pool.connect();
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts) {
+        console.log(`[vouchdrop-migrate] Waiting for PostgreSQL (attempt ${attempt}/${maxAttempts}): ${err.message}`);
+        await new Promise((r) => setTimeout(r, delayMs));
+      }
+    }
+  }
+  throw lastErr;
+}
 
 export async function runMigrations(existingPool = null) {
   const databaseUrl = process.env.DATABASE_URL;
@@ -18,10 +35,10 @@ export async function runMigrations(existingPool = null) {
     existingPool ||
     new pg.Pool({
       connectionString: databaseUrl,
-      ssl: process.env.PGSSLMODE === 'disable' ? false : process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined
+      ssl: resolvePgSslConfig(databaseUrl)
     });
 
-  const client = await pool.connect();
+  const client = await connectWithRetry(pool);
   try {
     await client.query('BEGIN');
     await client.query(sql);

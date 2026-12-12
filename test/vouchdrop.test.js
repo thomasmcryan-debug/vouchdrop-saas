@@ -1429,9 +1429,23 @@ test('Hardening 1 & 2: Production JWT_SECRET Fail-Fast Guard & AES-256-GCM Merch
   );
   const prodCfg = loadConfig({
     NODE_ENV: 'production',
-    JWT_SECRET: 'a9f3c2e7b1d4085f6a2e9c4b7d1f8a3e5c6b0d9a2f4e1c8b'
+    JWT_SECRET: 'a9f3c2e7b1d4085f6a2e9c4b7d1f8a3e5c6b0d9a2f4e1c8b',
+    RAILWAY_PUBLIC_DOMAIN: 'vouchdrop-prod.up.railway.app'
   });
   assert.equal(prodCfg.isProduction, true);
+  assert.equal(prodCfg.appUrl, 'https://vouchdrop-prod.up.railway.app');
+
+  const { resolvePgSslConfig } = await import('../db/pgConfig.js');
+  assert.equal(
+    resolvePgSslConfig('postgresql://postgres:pw@postgres.railway.internal:5432/railway', { NODE_ENV: 'production' }),
+    false,
+    'Railway internal Postgres must disable SSL automatically'
+  );
+  assert.deepEqual(
+    resolvePgSslConfig('postgresql://postgres:pw@roundhouse.proxy.rlwy.net:12345/railway', { NODE_ENV: 'production' }),
+    { rejectUnauthorized: false },
+    'Public production Postgres hosts must keep SSL enabled'
+  );
 
   const srv = await startServer();
   try {

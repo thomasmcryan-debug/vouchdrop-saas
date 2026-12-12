@@ -24,11 +24,14 @@ export function loadConfig(overrides = {}) {
     );
   }
 
+  const railwayDomain = String(env.RAILWAY_PUBLIC_DOMAIN || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const resolvedAppUrl = (env.APP_URL || (railwayDomain ? `https://${railwayDomain}` : 'http://localhost:3000')).replace(/\/$/, '');
+
   return {
     nodeEnv,
     isProduction,
     port: Number(env.PORT || 3000),
-    appUrl: (env.APP_URL || 'http://localhost:3000').replace(/\/$/, ''),
+    appUrl: resolvedAppUrl,
     customDomainCnameTarget: String(env.CUSTOM_DOMAIN_CNAME_TARGET || 'clubs.vouchdrop.com').trim().toLowerCase(),
     databaseUrl: env.DATABASE_URL || '',
     jwtSecret: rawJwtSecret || fallbackSecret,
