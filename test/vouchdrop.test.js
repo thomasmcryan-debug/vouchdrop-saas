@@ -74,7 +74,7 @@ test('Brick & Mortar Walk-In QR Join -> Task Claim -> 1-Click Owner Approval Lin
     assert.equal(joinRes.status, 201);
     const joined = await joinRes.json();
     assert.equal(joined.createdNew, true);
-    assert.match(joined.magicToken, /^vd_ml_/);
+    assert.match(joined.magicToken, /^ed_ml_/);
 
     // Repeat scan with same email resumes existing tab cleanly (no duplicate!)
     const joinAgain = await fetch(`${srv.baseUrl}/api/portal/join/${workspace.slug}`, {
@@ -118,7 +118,7 @@ test('Brick & Mortar Walk-In QR Join -> Task Claim -> 1-Click Owner Approval Lin
     assert.equal(qaRes.status, 200);
     const qaData = await qaRes.json();
     assert.equal(qaData.alreadyFulfilled, false);
-    assert.match(qaData.voucherCode || '', /^VD-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    assert.match(qaData.voucherCode || '', /^(CN-\d{4}-[A-Z0-9]{6}|VD-[A-Z0-9]{4}-[A-Z0-9]{4})$/);
 
     // Repeat tap on same 1-click approval link is cleanly idempotent
     const qaRepeat = await (await fetch(`${srv.baseUrl}${urlMatch[0]}`, { headers: { Accept: 'application/json' } })).json();
@@ -439,7 +439,7 @@ test('Paid-plan White-Label & Logo, Playbook Engine (SSRF + Pricing), Free-Form 
     assert.equal(eaData.portalUrl, undefined);
     const passMail = srv.emailService.outbox.find((m) => m.to.includes('samira@roastfan.test'));
     assert.ok(passMail);
-    const tokenMatch = passMail.text.match(/#portal\/(vd_ml_[a-f0-9]+)/);
+    const tokenMatch = passMail.text.match(/#portal\/(ed_ml_[a-f0-9]+)/);
     assert.ok(tokenMatch);
     const magicToken = tokenMatch[1];
 
@@ -937,8 +937,8 @@ test('QoL R1-10: Shared Wi-Fi Walk-In Stress (20 Guests), Two-Sided ?ref= Reward
     });
     assert.equal(shopRes.status, 201);
     const shopData = await shopRes.json();
-    assert.equal(shopData.amountCents, 1000);
-    assert.equal(shopData.pointsBalance, 50);
+    assert.equal(shopData.amountCents, 10000);
+    assert.equal(shopData.pointsBalance, 400);
 
     // Instant referral_lead alert fires immediately on submission (before approval!)
     const portalData = await (await fetch(`${srv.baseUrl}/api/portal/${friendData.magicToken}`)).json();
@@ -1991,5 +1991,347 @@ test('Enhancements 7, 8 & 9: Shopify Anti-Stacking & Revenue Attribution, Phone-
     await srv.close();
   }
 });
+
+test('EarnDown B2B 17: Multi-Contact Company Accounts, Secondary Stakeholder Rollup, Finance AP Auto-CC & Printable Credit Memo', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Alex RevOps',
+          email: 'alex@beaconcloud.test',
+          password: 'StrongPassword2026!',
+          workspaceName: 'Beacon Cloud',
+          businessType: 'saas'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+
+    const { customers } = await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json();
+    const acct = customers[0];
+    assert.ok(acct);
+
+    // Add Executive Sponsor + Finance/AP stakeholders to parent account
+    const execRes = await fetch(`${srv.baseUrl}/api/customers/${acct.id}/contacts`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        name: 'Devon Brooks',
+        email: 'devon.exec@clientco.test',
+        title: 'VP Engineering',
+        contactRole: 'executive'
+      })
+    });
+    assert.equal(execRes.status, 201);
+    const { contact: execContact } = await execRes.json();
+    assert.match(execContact.magicToken, /^ed_ml_/);
+
+    const apRes = await fetch(`${srv.baseUrl}/api/customers/${acct.id}/contacts`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        name: 'Pat Controller',
+        email: 'ap@clientco.test',
+        title: 'Controller',
+        contactRole: 'finance_ap'
+      })
+    });
+    assert.equal(apRes.status, 201);
+
+    // Secondary stakeholder opens portal with THEIR personal magicToken
+    const portalRes = await fetch(`${srv.baseUrl}/api/portal/${execContact.magicToken}`);
+    assert.equal(portalRes.status, 200);
+    const portal = await portalRes.json();
+    assert.equal(portal.actorContact.email, 'devon.exec@clientco.test');
+    assert.equal(portal.customer.id, acct.id);
+
+    const csBounty = portal.bounties.find((b) => b.bountyType === 'case_study') || portal.bounties[0];
+    const subRes = await fetch(`${srv.baseUrl}/api/portal/${execContact.magicToken}/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bountyId: csBounty.id,
+        publishConsent: true,
+        payload: { outcome: 'Cut deployment review time by 42% across 6 squads.', metricsHighlight: '42% faster deploys' }
+      })
+    });
+    assert.equal(subRes.status, 201);
+    const { submission } = await subRes.json();
+    assert.equal(submission.payload.submittedByEmail, 'devon.exec@clientco.test');
+
+    // Approve submission -> issues Credit Note and auto-CCs finance_ap contact!
+    const appRes = await fetch(`${srv.baseUrl}/api/submissions/${submission.id}/approve`, {
+      method: 'POST',
+      headers: auth,
+      body: '{}'
+    });
+    assert.equal(appRes.status, 200);
+    const approved = await appRes.json();
+    assert.ok(approved.voucherCode);
+
+    const rewardEmail = srv.emailService.outbox.find((m) => m.tags.includes('reward_approved'));
+    assert.ok(rewardEmail, 'Reward approved email must be sent');
+    assert.ok(rewardEmail.to.includes('ap@clientco.test'), 'Finance/AP stakeholder must be auto-CCd on Credit Note email');
+
+    // Fetch Printable AP/AR Credit Memo endpoint
+    const memoRes = await fetch(`${srv.baseUrl}/api/instruments/${encodeURIComponent(approved.voucherCode)}/memo`, { headers: auth });
+    assert.equal(memoRes.status, 200);
+    const { memo } = await memoRes.json();
+    assert.equal(memo.memoNumber, approved.voucherCode);
+    assert.equal(memo.account.companyName, acct.companyName);
+    assert.ok(memo.account.financeContacts.some((f) => f.email === 'ap@clientco.test'));
+    assert.equal(memo.amountCents, approved.effectiveCreditCents);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('EarnDown B2B 18: 1-Click Renewal Offer Creation, Public Offer View Tracking & Multi-Year Term Lock-In', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Morgan CSM',
+          email: 'morgan@renewflow.test',
+          password: 'StrongPassword2026!',
+          workspaceName: 'RenewFlow SaaS',
+          businessType: 'saas'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    const { customers } = await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json();
+    const acct = customers[0];
+
+    // Create personalized 1-Click Renewal Offer with 1/2/3-year term options + email
+    const offerRes = await fetch(`${srv.baseUrl}/api/offers`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        customerId: acct.id,
+        title: `${acct.companyName} Annual Renewal Offer`,
+        contractValueDollars: 48000,
+        maxDiscountDollars: 3600,
+        requiredActivities: 2,
+        personalNote: 'Choose a multi-year term or complete 2 advocacy activities to earn down your renewal.',
+        sendEmail: true
+      })
+    });
+    assert.equal(offerRes.status, 201);
+    const created = await offerRes.json();
+    assert.match(created.offer.offerToken, /^ed_of_/);
+    assert.equal(created.emailed, true);
+    assert.equal(created.offer.multiYearTerms.length, 3);
+    assert.ok(srv.emailService.outbox.some((m) => m.tags.includes('renewal_offer')));
+
+    // Public buyer opens 1-Click Renewal Offer -> viewedAt is stamped
+    const pubOffer = await (await fetch(`${srv.baseUrl}/api/portal/offer/${created.offer.offerToken}`)).json();
+    assert.equal(pubOffer.offer.id, created.offer.id);
+    assert.ok(pubOffer.offer.viewedAt, 'viewedAt must be tracked on first load');
+    assert.equal(pubOffer.portalToken, acct.magicToken);
+
+    // Buyer locks in 3-Year Strategic Partner term (12% discount + 1.5x credit boost)
+    const lockRes = await fetch(`${srv.baseUrl}/api/portal/offer/${created.offer.offerToken}/select-term`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ termYears: 3, buyerNote: 'Send the 3-year order form to our CFO.' })
+    });
+    assert.equal(lockRes.status, 200);
+    const locked = await lockRes.json();
+    assert.equal(locked.offer.status, 'accepted');
+    assert.equal(locked.offer.selectedTermYears, 3);
+    assert.equal(locked.selectedTerm.termDiscountPct, 12);
+    assert.equal(locked.selectedTerm.creditMultiplier, 1.5);
+
+    // Verify critical renewal_term_selected alert was fired
+    const { alerts } = await (await fetch(`${srv.baseUrl}/api/alerts`, { headers: auth })).json();
+    assert.ok(alerts.some((a) => a.alertType === 'renewal_term_selected' && a.severity === 'critical'));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('EarnDown B2B 19: Customizable Non-Tangible Upgrade Catalog, Customer Credit Trade, Balance Guard & Provisioning Queue', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Taylor Agency',
+          email: 'taylor@metriclab.test',
+          password: 'StrongPassword2026!',
+          workspaceName: 'MetricLab SaaS',
+          businessType: 'saas'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+
+    // Customize non-tangible upgrade catalog via Settings API
+    const patchRes = await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({
+        upgradeCatalog: [
+          {
+            id: 'upg_seats_10',
+            category: 'seats',
+            title: '+10 Additional Pro Seats (12 mo)',
+            description: 'Add 10 team licenses at zero cash outlay.',
+            creditCostCents: 60000,
+            quantityLabel: '+10 seats',
+            active: true
+          },
+          {
+            id: 'upg_sso_pack',
+            category: 'addon',
+            title: 'SAML SSO & Audit Log Add-On',
+            description: 'Enterprise identity module for 12 months.',
+            creditCostCents: 100000,
+            quantityLabel: 'SSO Add-On',
+            active: true
+          }
+        ]
+      })
+    });
+    assert.equal(patchRes.status, 200);
+    const { workspace: updatedWs } = await patchRes.json();
+    assert.equal(updatedWs.upgradeCatalog.length, 2);
+
+    // Give customer $800 earned credits via approved activity
+    const { customers } = await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json();
+    const acct = customers[0];
+    await srv.store.updateCustomer(signup.workspace.id, acct.id, { creditsEarnedCents: 80000 });
+
+    // Customer claims +10 Seats ($600 credit) -> succeeds with $200 remaining!
+    const claimOk = await fetch(`${srv.baseUrl}/api/portal/${acct.magicToken}/claim-upgrade`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ upgradeId: 'upg_seats_10', notes: 'For our Q4 onboarding cohort' })
+    });
+    assert.equal(claimOk.status, 201);
+    const claimData = await claimOk.json();
+    assert.equal(claimData.claim.status, 'requested');
+    assert.equal(claimData.claim.title, '+10 Additional Pro Seats (12 mo)');
+    assert.equal(claimData.availableUpgradeCreditCents, 20000);
+
+    // Trying to claim SAML SSO ($1,000) with only $200 left is blocked cleanly (409 INSUFFICIENT_CREDITS)
+    const claimBlocked = await fetch(`${srv.baseUrl}/api/portal/${acct.magicToken}/claim-upgrade`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ upgradeId: 'upg_sso_pack' })
+    });
+    assert.equal(claimBlocked.status, 409);
+    assert.equal((await claimBlocked.json()).code, 'INSUFFICIENT_CREDITS');
+
+    // Merchant provisions upgrade in queue -> marks provisioned & emails client
+    const provRes = await fetch(`${srv.baseUrl}/api/offers/upgrades/${claimData.claim.id}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ status: 'provisioned' })
+    });
+    assert.equal(provRes.status, 200);
+    const provData = await provRes.json();
+    assert.equal(provData.claim.status, 'provisioned');
+    assert.ok(provData.claim.fulfilledAt);
+    assert.ok(srv.emailService.outbox.some((m) => m.tags.includes('upgrade_fulfilled')));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('EarnDown B2B 20: Embedded Voice of the Customer (VoC) Hub, Auto-Capture, Detractor Risk Alert, ARR Ranking & Closed-Loop Shipped Email', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Riley Product',
+          email: 'riley@voicecloud.test',
+          password: 'StrongPassword2026!',
+          workspaceName: 'VoiceCloud B2B',
+          businessType: 'saas'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+    const { customers } = await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json();
+    const acct = customers[0];
+    assert.ok(acct.acvCents > 0);
+
+    // 1. Auto-capture VoC when customer submits a product_feedback advocacy activity
+    const portal = await (await fetch(`${srv.baseUrl}/api/portal/${acct.magicToken}`)).json();
+    const fbBounty = portal.bounties.find((b) => b.bountyType === 'product_feedback');
+    assert.ok(fbBounty, 'SaaS workspace must seed a product_feedback activity');
+
+    const fbSub = await fetch(`${srv.baseUrl}/api/portal/${acct.magicToken}/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bountyId: fbBounty.id,
+        payload: {
+          title: 'Bi-directional HubSpot renewal sync',
+          feedback: 'Would save our CS ops team 4 hours every week.',
+          npsScore: 9,
+          vocTheme: 'integration'
+        }
+      })
+    });
+    assert.equal(fbSub.status, 201);
+
+    // 2. Customer submits a direct Detractor NPS 4/10 VoC pulse -> fires critical voc_renewal_risk alert!
+    const riskRes = await fetch(`${srv.baseUrl}/api/portal/${acct.magicToken}/voc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        npsScore: 4,
+        theme: 'integration',
+        title: 'SCIM provisioning required before Q4 renewal',
+        body: 'Security team cannot sign off on renewal without automated SCIM deprovisioning.'
+      })
+    });
+    assert.equal(riskRes.status, 201);
+    const { item: riskItem } = await riskRes.json();
+    assert.equal(riskItem.sentiment, 'detractor');
+
+    const { alerts } = await (await fetch(`${srv.baseUrl}/api/alerts`, { headers: auth })).json();
+    assert.ok(alerts.some((a) => a.alertType === 'voc_renewal_risk' && a.severity === 'critical'));
+
+    // 3. GET /api/voc aggregates NPS (1 promoter, 1 detractor -> NPS 0), atRiskArrCents, and ARR-weighted themes
+    const vocHub = await (await fetch(`${srv.baseUrl}/api/voc`, { headers: auth })).json();
+    assert.equal(vocHub.items.length, 2);
+    assert.equal(vocHub.summary.promoters, 1);
+    assert.equal(vocHub.summary.detractors, 1);
+    assert.equal(vocHub.summary.npsScore, 0);
+    assert.equal(vocHub.summary.atRiskArrCents, acct.acvCents);
+    assert.equal(vocHub.summary.byTheme[0].theme, 'integration');
+    assert.equal(vocHub.summary.byTheme[0].count, 2);
+
+    // 4. Mark request Shipped + notify customer -> closes the loop via email!
+    const shipRes = await fetch(`${srv.baseUrl}/api/voc/${riskItem.id}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ status: 'shipped', notifyCustomerShipped: true })
+    });
+    assert.equal(shipRes.status, 200);
+    const shipped = await shipRes.json();
+    assert.equal(shipped.item.status, 'shipped');
+    assert.equal(shipped.notifiedCustomer, true);
+    assert.ok(srv.emailService.outbox.some((m) => m.tags.includes('voc_shipped')));
+  } finally {
+    await srv.close();
+  }
+});
+
 
 

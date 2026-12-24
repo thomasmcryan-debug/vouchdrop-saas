@@ -130,7 +130,82 @@ export function createInstrumentsRouter({ config, store, requireAuth, shopifySer
     }
   });
 
-  // Safe pre-redeem lookup for counter staff (shows customer name, balance, expiry, and history before burning)
+  // Accounting-grade AP/AR Credit Memo payload for printable PDF / QuickBooks / Xero / NetSuite attachment
+  router.get('/:code/memo', requireAuth, async (req, res, next) => {
+    try {
+      const { workspace } = req.auth;
+      const clean = String(req.params.code || '').trim().toUpperCase();
+      const inst = await store.findInstrumentByCode(workspace.id, clean);
+      if (!inst) return res.status(404).json({ error: `Credit code ${clean} not found.`, code: 'INSTRUMENT_NOT_FOUND' });
+
+      const [cust, contacts, linkedSubmission] = await Promise.all([
+        store.getCustomer(workspace.id, inst.customerId),
+        typeof store.listAccountContacts === 'function'
+          ? store.listAccountContacts(workspace.id, { customerId: inst.customerId })
+          : Promise.resolve([]),
+        inst.submissionId ? store.getSubmission(workspace.id, inst.submissionId) : Promise.resolve(null)
+      ]);
+      const linkedBounty =
+        linkedSubmission?.bountyId ? await store.getBounty(workspace.id, linkedSubmission.bountyId) : null;
+      const financeContacts = contacts.filter((c) => c.contactRole === 'finance_ap');
+
+      const amountCents = Number(inst.amountCents || 0);
+      const remainingCents = Number(inst.remainingCents || 0);
+      const redeemedCents = Math.max(0, amountCents - remainingCents);
+
+      return res.json({
+        memo: {
+          memoNumber: inst.code,
+          instrumentType: inst.instrumentType,
+          status: inst.status,
+          issuedAt: inst.issuedAt,
+          expiresAt: inst.expiresAt,
+          redeemedAt: inst.redeemedAt,
+          currency: inst.currency || 'USD',
+          amountCents,
+          redeemedCents,
+          remainingCents,
+          discountPct: Number(inst.discountPct || 0),
+          invoiceRef: inst.invoiceRef || '',
+          orderRef: inst.orderRef || '',
+          notes: inst.memo || '',
+          redemptionHistory: Array.isArray(inst.redemptionHistory) ? inst.redemptionHistory : [],
+          issuer: {
+            workspaceName: workspace.name,
+            logoUrl: workspace.logoUrl || '',
+            brandColor: workspace.brandColor || '#0D7A52',
+            whiteLabelEnabled: Boolean(workspace.whiteLabelEnabled)
+          },
+          account: cust
+            ? {
+                id: cust.id,
+                companyName: cust.companyName,
+                memberCode: cust.memberCode,
+                contactName: cust.contactName,
+                contactEmail: cust.contactEmail,
+                crmExternalId: cust.crmExternalId || '',
+                renewalDate: cust.renewalDate || '',
+                acvCents: Number(cust.acvCents || 0),
+                financeContacts
+              }
+            : null,
+          activity: linkedSubmission
+            ? {
+                id: linkedSubmission.id,
+                title: linkedBounty?.title || linkedSubmission.bountyType,
+                bountyType: linkedSubmission.bountyType,
+                approvedAt: linkedSubmission.reviewedAt || linkedSubmission.createdAt,
+                reviewerNote: linkedSubmission.reviewerNote || ''
+              }
+            : null
+        }
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Safe pre-redeem lookup for finance/CS staff (shows company account, balance, expiry, and history before applying)
   router.get('/:code', requireAuth, async (req, res, next) => {
     try {
       const { workspace } = req.auth;

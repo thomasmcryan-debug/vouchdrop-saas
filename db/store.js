@@ -1,12 +1,24 @@
 import crypto from 'node:crypto';
 import pg from 'pg';
-import { getSeedPreset, getDefaultExpiryDays, getVerticalVoice } from '../src/data/templates.js';
+import {
+  getSeedPreset,
+  getDefaultExpiryDays,
+  getVerticalVoice,
+  normalizeBusinessType,
+  getDefaultUpgradeCatalog,
+  getDefaultMultiYearTerms
+} from '../src/data/templates.js';
 import { createSecretBox } from '../src/services/secretsCrypto.js';
 import { runMigrations } from './migrate.js';
 import { resolvePgSslConfig } from './pgConfig.js';
 
 const DEFAULT_TIER_THRESHOLDS = { Regular: 0, Insider: 500, VIP: 1500, Ambassador: 5000 };
 const WORKSPACE_SECRET_FIELDS = ['shopifyAdminToken', 'shopifyWebhookSecret', 'usageWebhookSecret'];
+
+function normalizeUpgradeCatalog(raw, businessType = 'saas') {
+  if (Array.isArray(raw) && raw.length > 0) return raw.map((item) => ({ ...item }));
+  return getDefaultUpgradeCatalog(businessType);
+}
 
 function hashActionToken(rawToken) {
   return crypto.createHash('sha256').update(String(rawToken || ''), 'utf8').digest('hex');
@@ -25,7 +37,11 @@ function encryptWorkspacePatch(patch, secretBox) {
 
 function decryptWorkspace(ws, secretBox) {
   if (!ws) return null;
-  const out = { ...ws, tierThresholds: normalizeTierThresholds(ws.tierThresholds) };
+  const out = {
+    ...ws,
+    tierThresholds: normalizeTierThresholds(ws.tierThresholds),
+    upgradeCatalog: normalizeUpgradeCatalog(ws.upgradeCatalog, ws.businessType)
+  };
   if (secretBox) {
     for (const f of WORKSPACE_SECRET_FIELDS) {
       if (out[f]) out[f] = secretBox.decrypt(out[f]);
@@ -53,7 +69,11 @@ function createSlug(name) {
 }
 
 export function createMagicToken() {
-  return `vd_ml_${crypto.randomBytes(18).toString('hex')}`;
+  return `ed_ml_${crypto.randomBytes(18).toString('hex')}`;
+}
+
+export function createOfferToken() {
+  return `ed_of_${crypto.randomBytes(16).toString('hex')}`;
 }
 
 function createMemberCode() {
@@ -80,7 +100,7 @@ function normalizeTierThresholds(raw) {
 
 function mapWorkspace(row, secretBox = null) {
   if (!row) return null;
-  const businessType = row.business_type || 'brick_and_mortar';
+  const businessType = normalizeBusinessType(row.business_type || 'saas');
   const mapped = {
     id: row.id,
     name: row.name,
@@ -93,13 +113,13 @@ function mapWorkspace(row, secretBox = null) {
     customDomain: row.custom_domain || '',
     customDomainVerified: Boolean(row.custom_domain_verified),
     customDomainVerifyToken: row.custom_domain_verify_token || '',
-    pointsLabel: row.points_label || 'Points',
-    pointsPerDollar: Number(row.points_per_dollar ?? 10),
-    defaultDiscountPct: Number(row.default_discount_pct ?? 15),
+    pointsLabel: row.points_label || 'Advocacy Credits',
+    pointsPerDollar: Number(row.points_per_dollar ?? 1),
+    defaultDiscountPct: Number(row.default_discount_pct ?? 10),
     voucherExpiryDays: Number(row.voucher_expiry_days ?? getDefaultExpiryDays(businessType)),
     freeformEnabled: row.freeform_enabled !== undefined ? Boolean(row.freeform_enabled) : true,
-    freeformRewardCents: Number(row.freeform_reward_cents ?? 1500),
-    freeformRewardRail: row.freeform_reward_rail || 'store_voucher',
+    freeformRewardCents: Number(row.freeform_reward_cents ?? 20000),
+    freeformRewardRail: row.freeform_reward_rail || 'credit_note',
     plan: row.plan,
     billingCycle: row.billing_cycle,
     subscriptionStatus: row.subscription_status,
@@ -117,15 +137,16 @@ function mapWorkspace(row, secretBox = null) {
     crmWebhookUrl: row.crm_webhook_url || '',
     aparWebhookUrl: row.apar_webhook_url || '',
     usageWebhookSecret: row.usage_webhook_secret || '',
-    alertExposureThresholdCents: Number(row.alert_exposure_threshold_cents ?? 100000),
+    alertExposureThresholdCents: Number(row.alert_exposure_threshold_cents ?? 500000),
     alertEmail: row.alert_email || '',
     lastExposureAlertAt: row.last_exposure_alert_at ? new Date(row.last_exposure_alert_at).toISOString() : null,
     exposureAlertsMutedUntil: row.exposure_alerts_muted_until ? new Date(row.exposure_alerts_muted_until).toISOString() : null,
-    referralWelcomeCents: Number(row.referral_welcome_cents ?? 1000),
-    referralReferrerCents: Number(row.referral_referrer_cents ?? 1500),
-    referralReferrerPoints: Number(row.referral_referrer_points ?? 150),
+    referralWelcomeCents: Number(row.referral_welcome_cents ?? 30000),
+    referralReferrerCents: Number(row.referral_referrer_cents ?? 50000),
+    referralReferrerPoints: Number(row.referral_referrer_points ?? 500),
     referralAutoReward: row.referral_auto_reward !== undefined ? Boolean(row.referral_auto_reward) : true,
     tierThresholds: normalizeTierThresholds(row.tier_thresholds),
+    upgradeCatalog: normalizeUpgradeCatalog(row.upgrade_catalog, businessType),
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString()
   };
@@ -365,6 +386,88 @@ function mapRoutingDelivery(row) {
   };
 }
 
+function mapAccountContact(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    customerId: row.customer_id,
+    name: row.name,
+    email: row.email,
+    title: row.title || '',
+    contactRole: row.contact_role || 'champion',
+    phone: row.phone || '',
+    magicToken: row.magic_token,
+    createdAt: new Date(row.created_at).toISOString()
+  };
+}
+
+function mapRenewalOffer(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    customerId: row.customer_id,
+    offerToken: row.offer_token,
+    title: row.title,
+    renewalDate: row.renewal_date || '',
+    contractValueCents: Number(row.contract_value_cents || 0),
+    maxDiscountCents: Number(row.max_discount_cents || 0),
+    requiredActivities: Number(row.required_activities || 2),
+    selectedBountyIds: Array.isArray(row.selected_bounty_ids) ? row.selected_bounty_ids : [],
+    multiYearTerms: Array.isArray(row.multi_year_terms) && row.multi_year_terms.length ? row.multi_year_terms : getDefaultMultiYearTerms(),
+    selectedTermYears: Number(row.selected_term_years || 1),
+    personalNote: row.personal_note || '',
+    status: row.status || 'active',
+    expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+    createdBy: row.created_by || 'Owner',
+    viewedAt: row.viewed_at ? new Date(row.viewed_at).toISOString() : null,
+    createdAt: new Date(row.created_at).toISOString()
+  };
+}
+
+function mapUpgradeClaim(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    customerId: row.customer_id,
+    upgradeId: row.upgrade_id,
+    title: row.title,
+    category: row.category || 'seats',
+    creditCostCents: Number(row.credit_cost_cents || 0),
+    retailValueCents: Number(row.retail_value_cents || 0),
+    requestedBy: row.requested_by || '',
+    status: row.status || 'requested',
+    fulfillmentNote: row.fulfillment_note || '',
+    createdAt: new Date(row.created_at).toISOString(),
+    fulfilledAt: row.fulfilled_at ? new Date(row.fulfilled_at).toISOString() : null
+  };
+}
+
+function mapVocFeedback(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    customerId: row.customer_id,
+    submissionId: row.submission_id || null,
+    contactName: row.contact_name || '',
+    contactEmail: row.contact_email || '',
+    npsScore: row.nps_score === null || row.nps_score === undefined ? null : Number(row.nps_score),
+    sentiment: row.sentiment || 'passive',
+    theme: row.theme || 'product_gap',
+    urgency: row.urgency || 'medium',
+    title: row.title,
+    body: row.body,
+    arrImpactCents: Number(row.arr_impact_cents || 0),
+    status: row.status || 'new',
+    internalOwnerNote: row.internal_owner_note || '',
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString()
+  };
+}
+
 class MemoryStore {
   constructor(secretBox = null) {
     this.mode = 'memory';
@@ -377,6 +480,12 @@ class MemoryStore {
     this.bounties = new Map();
     this.customers = new Map();
     this.customersByToken = new Map();
+    this.accountContacts = new Map();
+    this.accountContactsByToken = new Map();
+    this.renewalOffers = new Map();
+    this.renewalOffersByToken = new Map();
+    this.upgradeClaims = new Map();
+    this.vocFeedback = new Map();
     this.customerNotes = new Map();
     this.submissions = new Map();
     this.instruments = new Map();
@@ -399,7 +508,7 @@ class MemoryStore {
 
   async close() {}
 
-  async createWorkspaceWithOwner({ workspaceName, businessType = 'brick_and_mortar', name, email, roleTitle, passwordHash }) {
+  async createWorkspaceWithOwner({ workspaceName, businessType = 'saas', name, email, roleTitle, passwordHash }) {
     const normalizedEmail = email.trim().toLowerCase();
     if (this.usersByEmail.has(normalizedEmail)) {
       const err = new Error('An account with this email already exists.');
@@ -407,12 +516,10 @@ class MemoryStore {
       throw err;
     }
 
-    const validType = ['brick_and_mortar', 'ecommerce_dtc', 'smb_services', 'saas'].includes(businessType)
-      ? businessType
-      : 'brick_and_mortar';
+    const validType = normalizeBusinessType(businessType);
     const voice = getVerticalVoice(validType);
     const ts = nowIso();
-    const rawWhSecret = `vd_whsec_${crypto.randomBytes(16).toString('hex')}`;
+    const rawWhSecret = `ed_whsec_${crypto.randomBytes(16).toString('hex')}`;
     const workspace = {
       id: createId('ws'),
       name: workspaceName,
@@ -425,13 +532,13 @@ class MemoryStore {
       customDomain: '',
       customDomainVerified: false,
       customDomainVerifyToken: createDomainVerifyToken(),
-      pointsLabel: voice.defaultPointsLabel || 'Points',
-      pointsPerDollar: 10,
-      defaultDiscountPct: 15,
+      pointsLabel: voice.defaultPointsLabel || 'Advocacy Credits',
+      pointsPerDollar: 1,
+      defaultDiscountPct: 10,
       voucherExpiryDays: getDefaultExpiryDays(validType),
       freeformEnabled: true,
-      freeformRewardCents: validType === 'saas' ? 5000 : validType === 'smb_services' ? 2500 : 1000,
-      freeformRewardRail: validType === 'ecommerce_dtc' ? 'shopify_discount' : validType === 'saas' || validType === 'smb_services' ? 'credit_note' : 'store_voucher',
+      freeformRewardCents: validType === 'agencies' ? 25000 : validType === 'b2b_services' ? 15000 : 20000,
+      freeformRewardRail: 'credit_note',
       plan: 'free',
       billingCycle: 'monthly',
       subscriptionStatus: 'active',
@@ -449,13 +556,13 @@ class MemoryStore {
       crmWebhookUrl: '',
       aparWebhookUrl: '',
       usageWebhookSecret: this.secretBox.encrypt(rawWhSecret),
-      alertExposureThresholdCents: 100000,
+      alertExposureThresholdCents: 500000,
       alertEmail: normalizedEmail,
       lastExposureAlertAt: null,
       exposureAlertsMutedUntil: null,
-      referralWelcomeCents: validType === 'saas' ? 25000 : validType === 'smb_services' ? 7500 : validType === 'ecommerce_dtc' ? 1500 : 1000,
-      referralReferrerCents: validType === 'saas' ? 25000 : validType === 'smb_services' ? 10000 : validType === 'ecommerce_dtc' ? 1500 : 1500,
-      referralReferrerPoints: 150,
+      referralWelcomeCents: validType === 'agencies' ? 50000 : validType === 'b2b_services' ? 25000 : 30000,
+      referralReferrerCents: validType === 'agencies' ? 75000 : validType === 'b2b_services' ? 35000 : 50000,
+      referralReferrerPoints: 500,
       referralAutoReward: true,
       tierThresholds: { ...DEFAULT_TIER_THRESHOLDS },
       createdAt: ts,
@@ -931,6 +1038,24 @@ class MemoryStore {
     for (const [id, r] of this.referenceCalls.entries()) {
       if (r.workspaceId === workspaceId && r.customerId === customerId) this.referenceCalls.delete(id);
     }
+    for (const [id, ct] of this.accountContacts.entries()) {
+      if (ct.workspaceId === workspaceId && ct.customerId === customerId) {
+        this.accountContactsByToken.delete(ct.magicToken);
+        this.accountContacts.delete(id);
+      }
+    }
+    for (const [id, o] of this.renewalOffers.entries()) {
+      if (o.workspaceId === workspaceId && o.customerId === customerId) {
+        this.renewalOffersByToken.delete(o.offerToken);
+        this.renewalOffers.delete(id);
+      }
+    }
+    for (const [id, u] of this.upgradeClaims.entries()) {
+      if (u.workspaceId === workspaceId && u.customerId === customerId) this.upgradeClaims.delete(id);
+    }
+    for (const [id, v] of this.vocFeedback.entries()) {
+      if (v.workspaceId === workspaceId && v.customerId === customerId) this.vocFeedback.delete(id);
+    }
     for (const other of this.customers.values()) {
       if (other.workspaceId === workspaceId && other.referredByCustomerId === customerId) {
         other.referredByCustomerId = null;
@@ -1402,6 +1527,262 @@ class MemoryStore {
     this.shopifyEvents.set(webhookId, { webhookId, workspaceId, topic, processedAt: nowIso() });
     return true;
   }
+
+  // ---- Multi-Contact Company Stakeholders ----
+  async createAccountContact(data) {
+    const email = String(data.email || '').trim().toLowerCase();
+    for (const existing of this.accountContacts.values()) {
+      if (existing.customerId === data.customerId && existing.email === email) {
+        const err = new Error('A stakeholder with this email is already attached to this company account.');
+        err.status = 409;
+        err.code = 'CONTACT_EMAIL_EXISTS';
+        throw err;
+      }
+    }
+    const contact = {
+      id: createId('cnt'),
+      workspaceId: data.workspaceId,
+      customerId: data.customerId,
+      name: String(data.name || '').trim().slice(0, 80),
+      email,
+      title: String(data.title || '').trim().slice(0, 80),
+      contactRole: ['champion', 'executive', 'finance_ap', 'technical'].includes(data.contactRole) ? data.contactRole : 'champion',
+      phone: String(data.phone || '').trim().slice(0, 32),
+      magicToken: createMagicToken(),
+      createdAt: nowIso()
+    };
+    this.accountContacts.set(contact.id, contact);
+    this.accountContactsByToken.set(contact.magicToken, contact.id);
+    return { ...contact };
+  }
+
+  async listAccountContacts(workspaceId, { customerId = null } = {}) {
+    return Array.from(this.accountContacts.values())
+      .filter((c) => c.workspaceId === workspaceId && (!customerId || c.customerId === customerId))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((c) => ({ ...c }));
+  }
+
+  async findAccountContactByMagicToken(token) {
+    const id = this.accountContactsByToken.get(String(token || '').trim());
+    if (!id) return null;
+    const c = this.accountContacts.get(id);
+    return c ? { ...c } : null;
+  }
+
+  async deleteAccountContact(workspaceId, customerId, contactId) {
+    const c = this.accountContacts.get(contactId);
+    if (!c || c.workspaceId !== workspaceId || c.customerId !== customerId) return false;
+    this.accountContactsByToken.delete(c.magicToken);
+    this.accountContacts.delete(contactId);
+    return true;
+  }
+
+  // ---- Earned-Discount Renewal Offers ----
+  async createRenewalOffer(data) {
+    const terms =
+      Array.isArray(data.multiYearTerms) && data.multiYearTerms.length > 0
+        ? data.multiYearTerms
+        : getDefaultMultiYearTerms();
+    const offer = {
+      id: createId('ofr'),
+      workspaceId: data.workspaceId,
+      customerId: data.customerId,
+      offerToken: createOfferToken(),
+      title: String(data.title || 'Earned Renewal Credit Offer').slice(0, 120),
+      renewalDate: String(data.renewalDate || '').slice(0, 20),
+      contractValueCents: Math.max(0, Math.round(Number(data.contractValueCents || 0))),
+      maxDiscountCents: Math.max(0, Math.round(Number(data.maxDiscountCents || 0))),
+      requiredActivities: Math.max(1, Math.min(10, Math.round(Number(data.requiredActivities || 2)))),
+      selectedBountyIds: Array.isArray(data.selectedBountyIds) ? data.selectedBountyIds.slice(0, 12) : [],
+      multiYearTerms: terms.map((t) => ({ ...t })),
+      selectedTermYears: Math.max(1, Math.min(5, Math.round(Number(data.selectedTermYears || 1)))),
+      personalNote: String(data.personalNote || '').slice(0, 800),
+      status: data.status || 'active',
+      expiresAt: data.expiresAt || null,
+      createdBy: String(data.createdBy || 'Owner').slice(0, 80),
+      viewedAt: null,
+      createdAt: nowIso()
+    };
+    this.renewalOffers.set(offer.id, offer);
+    this.renewalOffersByToken.set(offer.offerToken, offer.id);
+    return {
+      ...offer,
+      selectedBountyIds: [...offer.selectedBountyIds],
+      multiYearTerms: offer.multiYearTerms.map((t) => ({ ...t }))
+    };
+  }
+
+  async listRenewalOffers(workspaceId, { customerId = null } = {}) {
+    return Array.from(this.renewalOffers.values())
+      .filter((o) => o.workspaceId === workspaceId && (!customerId || o.customerId === customerId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((o) => {
+        const cust = this.customers.get(o.customerId);
+        return {
+          ...o,
+          selectedBountyIds: [...(o.selectedBountyIds || [])],
+          multiYearTerms: (o.multiYearTerms || getDefaultMultiYearTerms()).map((t) => ({ ...t })),
+          customerCompany: cust?.companyName || 'Account',
+          customerContact: cust?.contactName || 'Champion',
+          customerEmail: cust?.contactEmail || ''
+        };
+      });
+  }
+
+  async getRenewalOffer(workspaceId, offerId) {
+    const o = this.renewalOffers.get(offerId);
+    if (!o || o.workspaceId !== workspaceId) return null;
+    return {
+      ...o,
+      selectedBountyIds: [...(o.selectedBountyIds || [])],
+      multiYearTerms: (o.multiYearTerms || getDefaultMultiYearTerms()).map((t) => ({ ...t }))
+    };
+  }
+
+  async findRenewalOfferByToken(offerToken) {
+    const id = this.renewalOffersByToken.get(String(offerToken || '').trim());
+    if (!id) return null;
+    const o = this.renewalOffers.get(id);
+    return o
+      ? {
+          ...o,
+          selectedBountyIds: [...(o.selectedBountyIds || [])],
+          multiYearTerms: (o.multiYearTerms || getDefaultMultiYearTerms()).map((t) => ({ ...t }))
+        }
+      : null;
+  }
+
+  async updateRenewalOffer(workspaceId, offerId, patch) {
+    const o = this.renewalOffers.get(offerId);
+    if (!o || o.workspaceId !== workspaceId) return null;
+    Object.assign(o, patch);
+    return {
+      ...o,
+      selectedBountyIds: [...(o.selectedBountyIds || [])],
+      multiYearTerms: (o.multiYearTerms || getDefaultMultiYearTerms()).map((t) => ({ ...t }))
+    };
+  }
+
+  async deleteRenewalOffer(workspaceId, offerId) {
+    const o = this.renewalOffers.get(offerId);
+    if (!o || o.workspaceId !== workspaceId) return false;
+    this.renewalOffersByToken.delete(o.offerToken);
+    this.renewalOffers.delete(offerId);
+    return true;
+  }
+
+  // ---- Non-Tangible Upgrade Claims ----
+  async createUpgradeClaim(data) {
+    const claim = {
+      id: createId('upg'),
+      workspaceId: data.workspaceId,
+      customerId: data.customerId,
+      upgradeId: String(data.upgradeId || '').slice(0, 64),
+      title: String(data.title || '').slice(0, 120),
+      category: String(data.category || 'seats').slice(0, 32),
+      creditCostCents: Math.max(0, Math.round(Number(data.creditCostCents || 0))),
+      retailValueCents: Math.max(0, Math.round(Number(data.retailValueCents || 0))),
+      requestedBy: String(data.requestedBy || '').slice(0, 100),
+      status: data.status || 'requested',
+      fulfillmentNote: String(data.fulfillmentNote || '').slice(0, 400),
+      createdAt: nowIso(),
+      fulfilledAt: null
+    };
+    this.upgradeClaims.set(claim.id, claim);
+    return { ...claim };
+  }
+
+  async listUpgradeClaims(workspaceId, { customerId = null } = {}) {
+    return Array.from(this.upgradeClaims.values())
+      .filter((u) => u.workspaceId === workspaceId && (!customerId || u.customerId === customerId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((u) => {
+        const cust = this.customers.get(u.customerId);
+        return {
+          ...u,
+          customerCompany: cust?.companyName || 'Account',
+          customerContact: cust?.contactName || 'Champion'
+        };
+      });
+  }
+
+  async updateUpgradeClaim(workspaceId, claimId, patch) {
+    const u = this.upgradeClaims.get(claimId);
+    if (!u || u.workspaceId !== workspaceId) return null;
+    Object.assign(u, patch);
+    return { ...u };
+  }
+
+  // ---- Voice of the Customer (VoC) Feedback ----
+  async createVocFeedback(data) {
+    const ts = nowIso();
+    const nps = data.npsScore === null || data.npsScore === undefined || data.npsScore === '' ? null : Math.max(0, Math.min(10, Math.round(Number(data.npsScore))));
+    const inferredSentiment =
+      data.sentiment || (nps === null ? 'passive' : nps >= 9 ? 'promoter' : nps >= 7 ? 'passive' : 'detractor');
+    const rec = {
+      id: createId('voc'),
+      workspaceId: data.workspaceId,
+      customerId: data.customerId,
+      submissionId: data.submissionId || null,
+      contactName: String(data.contactName || '').slice(0, 80),
+      contactEmail: String(data.contactEmail || '').toLowerCase().slice(0, 120),
+      npsScore: nps,
+      sentiment: inferredSentiment,
+      theme: String(data.theme || 'product_gap').slice(0, 40),
+      urgency: String(data.urgency || (inferredSentiment === 'detractor' ? 'renewal_risk' : 'medium')).slice(0, 32),
+      title: String(data.title || 'Customer Feedback').slice(0, 140),
+      body: String(data.body || '').slice(0, 2000),
+      arrImpactCents: Math.max(0, Math.round(Number(data.arrImpactCents || 0))),
+      status: data.status || 'new',
+      internalOwnerNote: String(data.internalOwnerNote || '').slice(0, 600),
+      createdAt: ts,
+      updatedAt: ts
+    };
+    this.vocFeedback.set(rec.id, rec);
+    return { ...rec };
+  }
+
+  async listVocFeedback(workspaceId, { customerId = null, theme = null, status = null, sentiment = null } = {}) {
+    return Array.from(this.vocFeedback.values())
+      .filter(
+        (v) =>
+          v.workspaceId === workspaceId &&
+          (!customerId || v.customerId === customerId) &&
+          (!theme || theme === 'all' || v.theme === theme) &&
+          (!status || status === 'all' || v.status === status) &&
+          (!sentiment || sentiment === 'all' || v.sentiment === sentiment)
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((v) => {
+        const cust = this.customers.get(v.customerId);
+        return {
+          ...v,
+          customerCompany: cust?.companyName || 'Account',
+          customerAcvCents: Number(cust?.acvCents || v.arrImpactCents || 0)
+        };
+      });
+  }
+
+  async getVocFeedback(workspaceId, vocId) {
+    const v = this.vocFeedback.get(vocId);
+    if (!v || v.workspaceId !== workspaceId) return null;
+    return { ...v };
+  }
+
+  async updateVocFeedback(workspaceId, vocId, patch) {
+    const v = this.vocFeedback.get(vocId);
+    if (!v || v.workspaceId !== workspaceId) return null;
+    Object.assign(v, patch, { updatedAt: nowIso() });
+    return { ...v };
+  }
+
+  async deleteVocFeedback(workspaceId, vocId) {
+    const v = this.vocFeedback.get(vocId);
+    if (!v || v.workspaceId !== workspaceId) return false;
+    this.vocFeedback.delete(vocId);
+    return true;
+  }
 }
 
 class PostgresStore {
@@ -1428,11 +1809,9 @@ class PostgresStore {
     await this.pool.end();
   }
 
-  async createWorkspaceWithOwner({ workspaceName, businessType = 'brick_and_mortar', name, email, roleTitle, passwordHash }) {
+  async createWorkspaceWithOwner({ workspaceName, businessType = 'saas', name, email, roleTitle, passwordHash }) {
     const normalizedEmail = email.trim().toLowerCase();
-    const validType = ['brick_and_mortar', 'ecommerce_dtc', 'smb_services', 'saas'].includes(businessType)
-      ? businessType
-      : 'brick_and_mortar';
+    const validType = normalizeBusinessType(businessType);
     const voice = getVerticalVoice(validType);
     const client = await this.pool.connect();
     try {
@@ -1440,18 +1819,13 @@ class PostgresStore {
       const wsId = createId('ws');
       const userId = createId('usr');
       const slug = createSlug(workspaceName);
-      const whSecret = this.secretBox.encrypt(`vd_whsec_${crypto.randomBytes(16).toString('hex')}`);
+      const whSecret = this.secretBox.encrypt(`ed_whsec_${crypto.randomBytes(16).toString('hex')}`);
       const verifyTok = createDomainVerifyToken();
       const expiryDays = getDefaultExpiryDays(validType);
-      const freeformCents = validType === 'saas' ? 5000 : validType === 'smb_services' ? 2500 : 1000;
-      const freeformRail =
-        validType === 'ecommerce_dtc'
-          ? 'shopify_discount'
-          : validType === 'saas' || validType === 'smb_services'
-            ? 'credit_note'
-            : 'store_voucher';
-      const refWelcomeCents = validType === 'saas' ? 25000 : validType === 'smb_services' ? 7500 : validType === 'ecommerce_dtc' ? 1500 : 1000;
-      const refReferrerCents = validType === 'saas' ? 25000 : validType === 'smb_services' ? 10000 : validType === 'ecommerce_dtc' ? 1500 : 1500;
+      const freeformCents = validType === 'agencies' ? 25000 : validType === 'b2b_services' ? 15000 : 20000;
+      const freeformRail = 'credit_note';
+      const refWelcomeCents = validType === 'agencies' ? 50000 : validType === 'b2b_services' ? 25000 : 30000;
+      const refReferrerCents = validType === 'agencies' ? 75000 : validType === 'b2b_services' ? 35000 : 50000;
 
       const wsRes = await client.query(
         `INSERT INTO workspaces
@@ -1784,6 +2158,10 @@ class PostgresStore {
     if (patch.tierThresholds !== undefined) {
       fields.push(`tier_thresholds = $${i++}::jsonb`);
       values.push(JSON.stringify(normalizeTierThresholds(patch.tierThresholds)));
+    }
+    if (patch.upgradeCatalog !== undefined) {
+      fields.push(`upgrade_catalog = $${i++}::jsonb`);
+      values.push(JSON.stringify(Array.isArray(patch.upgradeCatalog) ? patch.upgradeCatalog : []));
     }
     if (!fields.length) return this.getWorkspace(workspaceId);
     values.push(workspaceId);
@@ -2681,6 +3059,315 @@ class PostgresStore {
       'INSERT INTO shopify_events (webhook_id, workspace_id, topic) VALUES ($1, $2, $3) ON CONFLICT (webhook_id) DO NOTHING RETURNING webhook_id',
       [webhookId, workspaceId, topic]
     );
+    return res.rowCount > 0;
+  }
+
+  async createAccountContact(data) {
+    const email = String(data.email || '').trim().toLowerCase();
+    const role = ['champion', 'executive', 'finance_ap', 'technical'].includes(data.contactRole) ? data.contactRole : 'champion';
+    try {
+      const res = await this.pool.query(
+        `INSERT INTO account_contacts (id, workspace_id, customer_id, name, email, title, contact_role, phone, magic_token)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+        [
+          createId('cnt'),
+          data.workspaceId,
+          data.customerId,
+          String(data.name || '').trim().slice(0, 80),
+          email,
+          String(data.title || '').trim().slice(0, 80),
+          role,
+          String(data.phone || '').trim().slice(0, 32),
+          createMagicToken()
+        ]
+      );
+      return mapAccountContact(res.rows[0]);
+    } catch (err) {
+      if (err.code === '23505') {
+        const dup = new Error('A stakeholder with this email is already attached to this company account.');
+        dup.status = 409;
+        dup.code = 'CONTACT_EMAIL_EXISTS';
+        throw dup;
+      }
+      throw err;
+    }
+  }
+
+  async listAccountContacts(workspaceId, { customerId = null } = {}) {
+    const res = await this.pool.query(
+      `SELECT * FROM account_contacts
+       WHERE workspace_id = $1 AND ($2::text IS NULL OR customer_id = $2)
+       ORDER BY created_at ASC`,
+      [workspaceId, customerId]
+    );
+    return res.rows.map(mapAccountContact);
+  }
+
+  async findAccountContactByMagicToken(token) {
+    const res = await this.pool.query('SELECT * FROM account_contacts WHERE magic_token = $1 LIMIT 1', [
+      String(token || '').trim()
+    ]);
+    return mapAccountContact(res.rows[0]);
+  }
+
+  async deleteAccountContact(workspaceId, customerId, contactId) {
+    const res = await this.pool.query(
+      'DELETE FROM account_contacts WHERE id = $1 AND workspace_id = $2 AND customer_id = $3',
+      [contactId, workspaceId, customerId]
+    );
+    return res.rowCount > 0;
+  }
+
+  async createRenewalOffer(data) {
+    const terms =
+      Array.isArray(data.multiYearTerms) && data.multiYearTerms.length > 0
+        ? data.multiYearTerms
+        : getDefaultMultiYearTerms();
+    const res = await this.pool.query(
+      `INSERT INTO renewal_offers
+       (id, workspace_id, customer_id, offer_token, title, renewal_date, contract_value_cents, max_discount_cents,
+        required_activities, selected_bounty_ids, multi_year_terms, selected_term_years, personal_note, status, expires_at, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,$14,$15,$16)
+       RETURNING *`,
+      [
+        createId('ofr'),
+        data.workspaceId,
+        data.customerId,
+        createOfferToken(),
+        String(data.title || 'Earned Renewal Credit Offer').slice(0, 120),
+        String(data.renewalDate || '').slice(0, 20),
+        Math.max(0, Math.round(Number(data.contractValueCents || 0))),
+        Math.max(0, Math.round(Number(data.maxDiscountCents || 0))),
+        Math.max(1, Math.min(10, Math.round(Number(data.requiredActivities || 2)))),
+        JSON.stringify(Array.isArray(data.selectedBountyIds) ? data.selectedBountyIds.slice(0, 12) : []),
+        JSON.stringify(terms),
+        Math.max(1, Math.min(5, Math.round(Number(data.selectedTermYears || 1)))),
+        String(data.personalNote || '').slice(0, 800),
+        data.status || 'active',
+        data.expiresAt || null,
+        String(data.createdBy || 'Owner').slice(0, 80)
+      ]
+    );
+    return mapRenewalOffer(res.rows[0]);
+  }
+
+  async listRenewalOffers(workspaceId, { customerId = null } = {}) {
+    const res = await this.pool.query(
+      `SELECT o.*, c.company_name AS customer_company, c.contact_name AS customer_contact, c.contact_email AS customer_email
+       FROM renewal_offers o
+       JOIN customer_accounts c ON c.id = o.customer_id
+       WHERE o.workspace_id = $1 AND ($2::text IS NULL OR o.customer_id = $2)
+       ORDER BY o.created_at DESC`,
+      [workspaceId, customerId]
+    );
+    return res.rows.map((r) => ({
+      ...mapRenewalOffer(r),
+      customerCompany: r.customer_company,
+      customerContact: r.customer_contact,
+      customerEmail: r.customer_email
+    }));
+  }
+
+  async getRenewalOffer(workspaceId, offerId) {
+    const res = await this.pool.query('SELECT * FROM renewal_offers WHERE id = $1 AND workspace_id = $2 LIMIT 1', [
+      offerId,
+      workspaceId
+    ]);
+    return mapRenewalOffer(res.rows[0]);
+  }
+
+  async findRenewalOfferByToken(offerToken) {
+    const res = await this.pool.query('SELECT * FROM renewal_offers WHERE offer_token = $1 LIMIT 1', [
+      String(offerToken || '').trim()
+    ]);
+    return mapRenewalOffer(res.rows[0]);
+  }
+
+  async updateRenewalOffer(workspaceId, offerId, patch) {
+    const mapping = {
+      title: 'title',
+      renewalDate: 'renewal_date',
+      contractValueCents: 'contract_value_cents',
+      maxDiscountCents: 'max_discount_cents',
+      requiredActivities: 'required_activities',
+      selectedTermYears: 'selected_term_years',
+      personalNote: 'personal_note',
+      status: 'status',
+      expiresAt: 'expires_at',
+      viewedAt: 'viewed_at'
+    };
+    const fields = [];
+    const values = [];
+    let i = 1;
+    for (const [k, col] of Object.entries(mapping)) {
+      if (patch[k] !== undefined) {
+        fields.push(`${col} = $${i++}`);
+        values.push(patch[k]);
+      }
+    }
+    if (patch.selectedBountyIds !== undefined) {
+      fields.push(`selected_bounty_ids = $${i++}::jsonb`);
+      values.push(JSON.stringify(patch.selectedBountyIds));
+    }
+    if (patch.multiYearTerms !== undefined) {
+      fields.push(`multi_year_terms = $${i++}::jsonb`);
+      values.push(JSON.stringify(patch.multiYearTerms));
+    }
+    if (!fields.length) return this.getRenewalOffer(workspaceId, offerId);
+    values.push(offerId, workspaceId);
+    const res = await this.pool.query(
+      `UPDATE renewal_offers SET ${fields.join(', ')} WHERE id = $${i++} AND workspace_id = $${i} RETURNING *`,
+      values
+    );
+    return mapRenewalOffer(res.rows[0]);
+  }
+
+  async deleteRenewalOffer(workspaceId, offerId) {
+    const res = await this.pool.query('DELETE FROM renewal_offers WHERE id = $1 AND workspace_id = $2', [offerId, workspaceId]);
+    return res.rowCount > 0;
+  }
+
+  async createUpgradeClaim(data) {
+    const res = await this.pool.query(
+      `INSERT INTO upgrade_claims
+       (id, workspace_id, customer_id, upgrade_id, title, category, credit_cost_cents, retail_value_cents, requested_by, status, fulfillment_note)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [
+        createId('upg'),
+        data.workspaceId,
+        data.customerId,
+        String(data.upgradeId || '').slice(0, 64),
+        String(data.title || '').slice(0, 120),
+        String(data.category || 'seats').slice(0, 32),
+        Math.max(0, Math.round(Number(data.creditCostCents || 0))),
+        Math.max(0, Math.round(Number(data.retailValueCents || 0))),
+        String(data.requestedBy || '').slice(0, 100),
+        data.status || 'requested',
+        String(data.fulfillmentNote || '').slice(0, 400)
+      ]
+    );
+    return mapUpgradeClaim(res.rows[0]);
+  }
+
+  async listUpgradeClaims(workspaceId, { customerId = null } = {}) {
+    const res = await this.pool.query(
+      `SELECT u.*, c.company_name AS customer_company, c.contact_name AS customer_contact
+       FROM upgrade_claims u
+       JOIN customer_accounts c ON c.id = u.customer_id
+       WHERE u.workspace_id = $1 AND ($2::text IS NULL OR u.customer_id = $2)
+       ORDER BY u.created_at DESC`,
+      [workspaceId, customerId]
+    );
+    return res.rows.map((r) => ({
+      ...mapUpgradeClaim(r),
+      customerCompany: r.customer_company,
+      customerContact: r.customer_contact
+    }));
+  }
+
+  async updateUpgradeClaim(workspaceId, claimId, patch) {
+    const mapping = { status: 'status', fulfillmentNote: 'fulfillment_note', fulfilledAt: 'fulfilled_at' };
+    const fields = [];
+    const values = [];
+    let i = 1;
+    for (const [k, col] of Object.entries(mapping)) {
+      if (patch[k] !== undefined) {
+        fields.push(`${col} = $${i++}`);
+        values.push(patch[k]);
+      }
+    }
+    if (!fields.length) return null;
+    values.push(claimId, workspaceId);
+    const res = await this.pool.query(
+      `UPDATE upgrade_claims SET ${fields.join(', ')} WHERE id = $${i++} AND workspace_id = $${i} RETURNING *`,
+      values
+    );
+    return mapUpgradeClaim(res.rows[0]);
+  }
+
+  async createVocFeedback(data) {
+    const nps = data.npsScore === null || data.npsScore === undefined || data.npsScore === '' ? null : Math.max(0, Math.min(10, Math.round(Number(data.npsScore))));
+    const inferredSentiment =
+      data.sentiment || (nps === null ? 'passive' : nps >= 9 ? 'promoter' : nps >= 7 ? 'passive' : 'detractor');
+    const res = await this.pool.query(
+      `INSERT INTO voc_feedback
+       (id, workspace_id, customer_id, submission_id, contact_name, contact_email, nps_score, sentiment, theme, urgency,
+        title, body, arr_impact_cents, status, internal_owner_note)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+      [
+        createId('voc'),
+        data.workspaceId,
+        data.customerId,
+        data.submissionId || null,
+        String(data.contactName || '').slice(0, 80),
+        String(data.contactEmail || '').toLowerCase().slice(0, 120),
+        nps,
+        inferredSentiment,
+        String(data.theme || 'product_gap').slice(0, 40),
+        String(data.urgency || (inferredSentiment === 'detractor' ? 'renewal_risk' : 'medium')).slice(0, 32),
+        String(data.title || 'Customer Feedback').slice(0, 140),
+        String(data.body || '').slice(0, 2000),
+        Math.max(0, Math.round(Number(data.arrImpactCents || 0))),
+        data.status || 'new',
+        String(data.internalOwnerNote || '').slice(0, 600)
+      ]
+    );
+    return mapVocFeedback(res.rows[0]);
+  }
+
+  async listVocFeedback(workspaceId, { customerId = null, theme = null, status = null, sentiment = null } = {}) {
+    const res = await this.pool.query(
+      `SELECT v.*, c.company_name AS customer_company, c.acv_cents AS customer_acv_cents
+       FROM voc_feedback v
+       JOIN customer_accounts c ON c.id = v.customer_id
+       WHERE v.workspace_id = $1
+         AND ($2::text IS NULL OR v.customer_id = $2)
+         AND ($3::text IS NULL OR $3 = 'all' OR v.theme = $3)
+         AND ($4::text IS NULL OR $4 = 'all' OR v.status = $4)
+         AND ($5::text IS NULL OR $5 = 'all' OR v.sentiment = $5)
+       ORDER BY v.created_at DESC`,
+      [workspaceId, customerId, theme, status, sentiment]
+    );
+    return res.rows.map((r) => ({
+      ...mapVocFeedback(r),
+      customerCompany: r.customer_company,
+      customerAcvCents: Number(r.customer_acv_cents || r.arr_impact_cents || 0)
+    }));
+  }
+
+  async getVocFeedback(workspaceId, vocId) {
+    const res = await this.pool.query('SELECT * FROM voc_feedback WHERE id = $1 AND workspace_id = $2 LIMIT 1', [vocId, workspaceId]);
+    return mapVocFeedback(res.rows[0]);
+  }
+
+  async updateVocFeedback(workspaceId, vocId, patch) {
+    const mapping = {
+      status: 'status',
+      theme: 'theme',
+      urgency: 'urgency',
+      sentiment: 'sentiment',
+      internalOwnerNote: 'internal_owner_note'
+    };
+    const fields = [];
+    const values = [];
+    let i = 1;
+    for (const [k, col] of Object.entries(mapping)) {
+      if (patch[k] !== undefined) {
+        fields.push(`${col} = $${i++}`);
+        values.push(patch[k]);
+      }
+    }
+    if (!fields.length) return this.getVocFeedback(workspaceId, vocId);
+    values.push(vocId, workspaceId);
+    const res = await this.pool.query(
+      `UPDATE voc_feedback SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${i++} AND workspace_id = $${i} RETURNING *`,
+      values
+    );
+    return mapVocFeedback(res.rows[0]);
+  }
+
+  async deleteVocFeedback(workspaceId, vocId) {
+    const res = await this.pool.query('DELETE FROM voc_feedback WHERE id = $1 AND workspace_id = $2', [vocId, workspaceId]);
     return res.rowCount > 0;
   }
 }

@@ -21,11 +21,13 @@ import { createBountiesRouter } from './routes/bounties.js';
 import { createCatalogRouter } from './routes/catalog.js';
 import { createCustomersRouter } from './routes/customers.js';
 import { createInstrumentsRouter } from './routes/instruments.js';
+import { createOffersRouter } from './routes/offers.js';
 import { createPlaybookRouter } from './routes/playbook.js';
 import { createPortalRouter } from './routes/portal.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createSubmissionsRouter } from './routes/submissions.js';
 import { createTeamRouter } from './routes/team.js';
+import { createVocRouter } from './routes/voc.js';
 import { createWebhookRouter } from './routes/webhook.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -111,7 +113,7 @@ export function createApp(options = {}) {
       const dbHealth = await store.healthCheck();
       return res.json({
         status: 'ok',
-        service: 'vouchdrop-saas',
+        service: 'earndown-saas',
         store: dbHealth.mode,
         uptimeSeconds: Math.round(process.uptime())
       });
@@ -172,6 +174,8 @@ export function createApp(options = {}) {
   app.use('/api/submissions', createSubmissionsRouter({ config, store, requireAuth, fulfillmentService, shopifyService, emailService }));
   app.use('/api/playbook', createPlaybookRouter({ store, requireAuth, fetchImpl: options.fetchImpl, lookupFn: options.lookupFn }));
   app.use('/api/instruments', createInstrumentsRouter({ config, store, requireAuth, shopifyService, fulfillmentService, emailService }));
+  app.use('/api/offers', createOffersRouter({ config, store, requireAuth, emailService }));
+  app.use('/api/voc', createVocRouter({ config, store, requireAuth, emailService }));
   app.use('/api/alerts', createAlertsRouter({ store, requireAuth, shopifyService, fulfillmentService }));
   app.use('/api/assets', createAssetsRouter({ store, requireAuth }));
   app.use(
@@ -190,7 +194,7 @@ export function createApp(options = {}) {
 
   app.use('/api/*', (_req, res) => res.status(404).json({ error: 'API endpoint not found.' }));
 
-  // Verified Custom Domain Host routing: visiting https://rewards.mybrand.com/ lands directly in that club's join flow
+  // Verified Custom Domain Host routing: visiting https://portal.mybrand.com/ lands directly in that portal's join flow
   app.get('/', async (req, res, next) => {
     try {
       const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
@@ -214,13 +218,14 @@ export function createApp(options = {}) {
 
   app.get('/j/:slug', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
   app.get('/p/:token', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+  app.get('/o/:offerToken', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 
   app.use(express.static(publicDir, { maxAge: config.isProduction ? '1h' : 0 }));
   app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 
   app.use((err, _req, res, _next) => {
     const status = err.status || (err.type === 'entity.too.large' ? 413 : 500);
-    if (status >= 500) console.error('[vouchdrop] Unhandled error:', err);
+    if (status >= 500) console.error('[earndown] Unhandled error:', err);
     res.status(status).json({
       error: status >= 500 && config.isProduction ? 'Internal server error.' : err.message || 'Request failed.',
       ...(status < 500 && err.code ? { code: err.code } : {})

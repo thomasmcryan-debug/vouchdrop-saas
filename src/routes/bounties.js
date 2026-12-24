@@ -4,8 +4,8 @@ import { BOUNTY_TYPES, REWARD_RAILS } from '../data/templates.js';
 import { validateFtcReviewBounty } from '../services/compliance.js';
 import { requireRole } from '../middleware/auth.js';
 
-const VALID_TYPES = new Set(BOUNTY_TYPES.map((t) => t.id));
-const VALID_RAILS = new Set(REWARD_RAILS.map((r) => r.id));
+const VALID_TYPES = new Set([...BOUNTY_TYPES.map((t) => t.id), 'video_testimonial', 'beta_test', 'social_post']);
+const VALID_RAILS = new Set([...REWARD_RAILS.map((r) => r.id), 'store_voucher', 'shopify_discount', 'stripe_coupon']);
 const VALID_ROUTING = new Set(['none', 'proof_wall', 'sales_csm_alert', 'product_feedback']);
 
 export function createBountiesRouter({ store, requireAuth }) {
@@ -27,7 +27,7 @@ export function createBountiesRouter({ store, requireAuth }) {
       const existing = await store.listBounties(workspace.id);
       if (existing.length >= plan.bountyLimit) {
         return res.status(403).json({
-          error: `Your ${plan.name} plan allows up to ${plan.bountyLimit} custom tasks. Upgrade to add more.`,
+          error: `Your ${plan.name} plan allows up to ${plan.bountyLimit} custom activities. Upgrade to add more.`,
           code: 'BOUNTY_LIMIT_REACHED'
         });
       }
@@ -36,11 +36,11 @@ export function createBountiesRouter({ store, requireAuth }) {
       const title = String(req.body?.title || '').trim();
       const description = String(req.body?.description || '').trim();
       const instructions = String(req.body?.instructions || '').trim();
-      const rewardRail = String(req.body?.rewardRail || 'store_voucher').trim();
-      const rewardDollars = Number(req.body?.rewardDollars ?? 20);
+      const rewardRail = String(req.body?.rewardRail || 'credit_note').trim();
+      const rewardDollars = Number(req.body?.rewardDollars ?? 250);
       if (!Number.isFinite(rewardDollars) || rewardDollars < 0) return res.status(400).json({ error: 'Credit value must be a valid non-negative number.' });
       const rewardAmountCents = Math.max(0, Math.round(rewardDollars * 100));
-      const rawPoints = Number(req.body?.pointsValue ?? Math.round(rewardDollars * (workspace.pointsPerDollar || 10)));
+      const rawPoints = Number(req.body?.pointsValue ?? Math.round(rewardDollars * (workspace.pointsPerDollar || 1)));
       const pointsValue = Number.isFinite(rawPoints) ? Math.max(0, Math.round(rawPoints)) : 0;
       const rawDiscount = Number(req.body?.discountPct ?? 0);
       const discountPct = Number.isFinite(rawDiscount) ? Math.max(0, Math.min(80, Math.round(rawDiscount))) : 0;

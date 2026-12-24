@@ -21,6 +21,11 @@ export function buildPortalUrl(config, workspace, magicToken) {
   return `${origin}/#portal/${magicToken}`;
 }
 
+export function buildOfferUrl(config, workspace, offerToken) {
+  const origin = buildClubOrigin(config, workspace);
+  return `${origin}/#offer/${offerToken}`;
+}
+
 export function buildJoinUrl(config, workspace) {
   if (hasVerifiedCustomDomain(workspace)) {
     return `https://${workspace.customDomain}`;

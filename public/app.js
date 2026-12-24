@@ -1,102 +1,120 @@
 const HERO_BIZ_MODES = {
-  local: {
-    kicker: 'VELVET ROAST REGULARS | PASS #CLUB-409',
-    title: 'Maya Lin | Gold Regular (450 Roast Stamps)',
-    goal: 40,
-    footLeft: 'Ad spend saved (2 referred regulars): <strong class="mono-num">$180</strong>',
-    footRight: 'Your reward cost:',
-    items: [
-      { title: 'Gift a Friend a Secret $5 Pass', detail: 'Counter Code VD-8A2F | Instant 2-sided drop', amount: 5, earned: true },
-      { title: 'Share Your Go-To Order Photo', detail: 'Exportable brand asset + Proof Wall consent', amount: 4, earned: true },
-      { title: 'Taste-Test Autumn Espresso', detail: 'Feedback routed privately to Roaster Team', amount: 3, earned: true },
-      { title: 'Bring 2 Friends on Saturday', detail: 'Click to simulate unlocking +$6 voucher', amount: 6, earned: false }
-    ]
-  },
-  ecommerce_dtc: {
-    kicker: 'SOLIS BOTANICALS VIP | PASS #CLUB-774',
-    title: 'Chloe Park | VIP Insider (1,850 Glow Points)',
-    goal: 75,
-    footLeft: 'Meta CAC avoided (2 referred orders): <strong class="mono-num">$210</strong>',
-    footRight: 'Shopify codes earned:',
-    items: [
-      { title: '30-Sec Unboxing Reel or Photo', detail: 'Shopify Code VD-SHOP-9C12 | Rights-cleared UGC', amount: 15, earned: true },
-      { title: 'Gift a Friend $15 Off First Order', detail: 'Auto-redeems via orders/paid Shopify webhook', amount: 15, earned: true },
-      { title: '2-Min New Shade Feedback', detail: 'Routed privately to Product Development', amount: 10, earned: true },
-      { title: 'Before & After Routine Photo', detail: 'Click to simulate unlocking +$20 Shopify code', amount: 20, earned: false }
-    ]
-  },
-  smb: {
-    kicker: 'OAKRIDGE HOME SERVICES | PASS #CLUB-218',
-    title: 'Rachel Kim | VIP Client (1,500 Insider Points)',
-    goal: 400,
-    footLeft: 'Paid ad CPL avoided (2 warm bookings): <strong class="mono-num">$1,400</strong>',
-    footRight: 'Earned invoice credits:',
-    items: [
-      { title: 'Refer a Neighbor or Peer', detail: 'Tracked Credit Note CN-2026-410290', amount: 150, earned: true },
-      { title: 'Before & After Project Photo Story', detail: '100% Google/Yelp TOS-safe Proof Wall asset', amount: 100, earned: true },
-      { title: '2-Min Post-Job Quality Check', detail: 'Sent straight to Operations lead', amount: 50, earned: true },
-      { title: 'Annual Care Plan Early Renewal', detail: 'Click to simulate unlocking +$125 credit', amount: 125, earned: false }
-    ]
-  },
   saas: {
-    kicker: 'NORTHSTAR LOGISTICS | PASS #CLUB-512',
-    title: 'Hannah Park | Design Partner ($36,000/yr)',
-    goal: 1500,
-    footLeft: 'Blanket 20% renewal discount avoided: <strong class="mono-num">$7,200</strong>',
-    footRight: 'Earned renewal credits:',
+    kicker: 'NORTHSTAR LOGISTICS | $48,000 ACV RENEWAL',
+    title: 'Priya Nair, VP RevOps (2-Year Term Active | 1.5x Boost)',
+    goal: 3600,
+    footLeft: 'Instead of a 15% blanket discount ($7,200): <strong class="mono-num">Save $4,950</strong>',
+    footRight: 'Earned Credit:',
     items: [
-      { title: '15-Min Buyer Reference Call', detail: 'Tracked Credit Note CN-2026-773104 | 90d burnout cap', amount: 350, earned: true },
-      { title: '3-Min Case Study + Workflow Shot', detail: 'Published to Proof Wall + Press Kit Export', amount: 250, earned: true },
-      { title: 'Warm Peer Referral Intro', detail: 'Routed to Sales/CRM + Renewal finance note', amount: 500, earned: true },
-      { title: 'Beta Feature Stress Test', detail: 'Click to simulate unlocking +$150 credit', amount: 150, earned: false }
+      { title: '15-Min Executive Reference Call', detail: 'Tracked Credit Note CN-2026-773104 | 90-day burnout cap', amount: 750, earned: true },
+      { title: 'Quantified ROI Case Study', detail: 'Published to Sales Proof Wall + RFP Deck Copy', amount: 500, earned: true },
+      { title: 'Warm Peer Intro (VP Ops)', detail: 'Instant Slack/CRM alert + Finance AP/AR note', amount: 1000, earned: true },
+      { title: 'Trade Credits for +5 Seats or API Pack', detail: 'Click to simulate unlocking +$500 non-tangible credit', amount: 500, earned: false }
+    ]
+  },
+  agencies: {
+    kicker: 'APEX MANUFACTURING | $72,000 ANNUAL RETAINER',
+    title: 'Marcus Vance, CMO (Client Partner Portal)',
+    goal: 4000,
+    footLeft: 'Retainer discount avoided + 1 warm client intro: <strong class="mono-num">$60k Pipeline</strong>',
+    footRight: 'Retainer Credits:',
+    items: [
+      { title: 'Introduce a Peer CMO or Founder', detail: 'Tracked Credit Note CN-2026-410290', amount: 1500, earned: true },
+      { title: 'Published Campaign Outcome Card', detail: 'Rights-cleared Proof Wall asset + Sales Kit export', amount: 750, earned: true },
+      { title: 'Quarterly Executive VoC & QBR Pulse', detail: 'ARR-weighted feedback logged to Delivery Roadmap', amount: 250, earned: true },
+      { title: 'Trade Credits for 4 Strategy Hours', detail: 'Click to simulate unlocking +$750 advisory credit', amount: 750, earned: false }
+    ]
+  },
+  b2b_services: {
+    kicker: 'MERIDIAN COMMERCIAL GROUP | $30,000 ANNUAL MSA',
+    title: 'Elena Torres, Director of Operations',
+    goal: 2000,
+    footLeft: 'Blanket 12% concession avoided ($3,600): <strong class="mono-num">Save $2,350</strong>',
+    footRight: 'Earned Credits:',
+    items: [
+      { title: 'Refer a Commercial Peer Account', detail: 'Tracked Credit Note CN-2026-884102 | Auto-CC Finance AP', amount: 750, earned: true },
+      { title: 'Client Outcome Quote + Photo', detail: '100% Google/Yelp TOS-safe Verified Proof Wall', amount: 350, earned: true },
+      { title: '10-Min Prospective Buyer Call', detail: 'Protected by automatic 90-day reference cooldown', amount: 150, earned: true },
+      { title: 'Lock In 2-Year MSA Extension (8% Off)', detail: 'Click to simulate unlocking +$500 renewal credit', amount: 500, earned: false }
     ]
   }
 };
 
 const ENUM_LABELS = {
-  shopify_discount: 'Shopify Code',
-  credit_note: 'Credit Note',
-  store_voucher: 'Store Voucher',
-  stripe_credit: 'Stripe Credit',
-  renewal_discount: 'Renewal Credit',
-  usage_webhook: 'App Credits',
-  custom_reward: 'VIP Perk',
-  issued: 'Ready',
+  shopify_discount: 'Commerce Code',
+  credit_note: 'AP/AR Credit Note',
+  store_voucher: 'Account Credit',
+  stripe_credit: 'Stripe Invoice Credit',
+  renewal_discount: 'Renewal Contract Credit',
+  usage_webhook: 'Usage / Seat Credit',
+  custom_reward: 'Non-Tangible Upgrade',
+  issued: 'Open',
   partially_redeemed: 'Partial Balance',
-  redeemed: 'Redeemed',
+  redeemed: 'Applied',
   revoked: 'Revoked',
   expired: 'Expired',
-  proof_wall: 'Proof Wall',
-  sales_csm_alert: 'Sales Alert',
-  product_feedback: 'Product Team',
-  none: 'Direct Perk',
-  ap_ar: 'Finance / Billing',
-  renewal: 'Renewal',
+  proof_wall: 'Outcome Proof Wall',
+  sales_csm_alert: 'Sales / CSM Alert',
+  product_feedback: 'VoC & Product Hub',
+  none: 'Direct Credit',
+  ap_ar: 'Finance / AP-AR',
+  renewal: 'Renewal Strategy',
   crm: 'CRM Note',
-  marketing: 'Marketing',
-  photo: 'Customer Photo',
-  unboxing: 'Unboxing',
+  marketing: 'Marketing / Sales',
+  photo: 'Visual Asset',
+  unboxing: 'Product Shot',
   case_study: 'Case Study',
   referral_story: 'Referral Story',
-  freeform: 'Brand Drop',
-  review: 'Review',
+  freeform: 'Client Contribution',
+  review: 'Verified Review',
   pending: 'Pending Review',
   approved: 'Approved',
   rejected: 'Declined',
   capped: 'Annual Cap Reached',
   logged_local: 'Logged Locally',
   delivered: 'Delivered',
-  info: 'Info',
+  info: 'Activity',
   warning: 'Alert',
   critical: 'Action Needed',
   owner: 'Owner',
-  manager: 'Manager',
-  staff: 'Counter Staff',
-  finance: 'Finance / Bookkeeper',
-  brick_and_mortar: 'Local Shop',
-  ecommerce_dtc: 'Ecommerce / Shopify',
-  smb_services: 'SMB / Home Services',
-  saas: 'B2B SaaS'
+  manager: 'CSM / Manager',
+  staff: 'Operations Staff',
+  finance: 'Finance / AP-AR',
+  saas: 'B2B SaaS',
+  agencies: 'Agencies & Consultancies',
+  b2b_services: 'B2B Services',
+  brick_and_mortar: 'B2B Services',
+  ecommerce_dtc: 'B2B SaaS',
+  smb_services: 'B2B Services',
+  seats: 'Additional Seats',
+  usage: 'Usage / API Pack',
+  addon: 'Premium Add-On',
+  tier_upgrade: 'Plan / SLA Upgrade',
+  services: 'Advisory Hours',
+  requested: 'Pending Provisioning',
+  provisioned: 'Provisioned',
+  cancelled: 'Cancelled',
+  active: 'Active',
+  accepted: 'Term Locked In',
+  promoter: 'Promoter',
+  passive: 'Passive',
+  detractor: 'Detractor / Risk',
+  feature_request: 'Feature Request',
+  onboarding: 'Onboarding',
+  performance: 'Speed & Reliability',
+  integrations: 'Integrations & API',
+  pricing_value: 'Pricing & Value',
+  support_cs: 'Support & CS',
+  renewal_risk: 'Renewal Risk',
+  new: 'New',
+  under_review: 'Under Review',
+  planned: 'Planned',
+  shipped: 'Shipped',
+  closed: 'Closed',
+  champion: 'Champion',
+  executive: 'Executive Sponsor',
+  finance_ap: 'Finance / AP',
+  technical: 'Technical Lead'
 };
 
 function labelOf(key) {
@@ -123,8 +141,8 @@ function isLightHex(hex) {
 }
 
 function brandInitials(name) {
-  const parts = String(name || 'Club').trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return 'VD';
+  const parts = String(name || 'EarnDown').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'ED';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
@@ -138,12 +156,19 @@ const state = {
   dnsInstructions: null,
   bountyTypes: [],
   rewardRails: [],
+  upgradeCategories: [],
+  vocThemes: [],
   plans: [],
   bounties: [],
   customers: [],
   referenceCalls: [],
   submissions: [],
   instruments: [],
+  offers: [],
+  upgradeClaims: [],
+  vocItems: [],
+  vocSummary: null,
+  upgradeCatalogDraft: [],
   assets: [],
   alerts: [],
   proofAssets: [],
@@ -152,7 +177,7 @@ const state = {
   teamQuota: { seatsUsed: 1, seatLimit: 1 },
   roiLedger: null,
   lastPlaybook: null,
-  heroBiz: 'local',
+  heroBiz: 'saas',
   activeView: 'overview',
   overviewCycle: 'annual',
   settingsCycle: 'annual',
@@ -160,6 +185,8 @@ const state = {
   authMode: 'signup',
   activePortalToken: '',
   activePortalData: null,
+  activeOfferToken: '',
+  activeMemoData: null,
   portalPreviewMode: 'member',
   activeSubmitBounty: null,
   activeRefCustomerId: '',
@@ -177,7 +204,7 @@ const state = {
   selectedSubIds: new Set(),
   vaultCatFilter: 'all',
   vaultRightsFilter: 'all',
-  // Counter lookup & undo
+  // Lookup & undo
   lookedUpInstrument: null,
   lastRedeemedCode: '',
   lastRedeemedText: '',
@@ -529,6 +556,7 @@ function setActiveView(viewName, portalToken = '', opts = {}) {
   if (target === 'bounties') loadBounties();
   else if (target === 'customers') loadCustomers();
   else if (target === 'portal') loadPortalForCurrentContext();
+  else if (target === 'voc') loadVocView();
   else if (target === 'verify') loadVerifyView();
   else if (target === 'settings') loadSettingsView();
 }
@@ -539,7 +567,7 @@ function renderHeaderAuth() {
   if (!state.user || !state.workspace) {
     box.innerHTML = `
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
-      <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Launch Free Club</button>
+      <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Start Free Sandbox</button>
     `;
     document.getElementById('btn-open-login').addEventListener('click', () => openAuthModal('login'));
     document.getElementById('btn-open-signup').addEventListener('click', () => openAuthModal('signup'));
@@ -562,6 +590,10 @@ function syncAuthGates() {
   document.getElementById('bounties-authed-body').classList.toggle('hidden', !authed);
   document.getElementById('customers-auth-banner').classList.toggle('hidden', authed);
   document.getElementById('customers-authed-body').classList.toggle('hidden', !authed);
+  const vocBanner = document.getElementById('voc-auth-banner');
+  const vocBody = document.getElementById('voc-authed-body');
+  if (vocBanner) vocBanner.classList.toggle('hidden', authed);
+  if (vocBody) vocBody.classList.toggle('hidden', !authed);
   document.getElementById('verify-auth-banner').classList.toggle('hidden', authed);
   document.getElementById('verify-authed-body').classList.toggle('hidden', !authed);
   document.getElementById('settings-auth-banner').classList.toggle('hidden', authed);
@@ -571,8 +603,8 @@ function syncAuthGates() {
 function openAuthModal(mode = 'signup') {
   state.authMode = mode;
   const isSignup = mode === 'signup';
-  document.getElementById('auth-modal-title').textContent = isSignup ? 'Launch Your Free VouchDrop Club' : 'Sign In to VouchDrop';
-  document.getElementById('auth-submit-btn').textContent = isSignup ? 'Launch Free Club' : 'Sign In';
+  document.getElementById('auth-modal-title').textContent = isSignup ? 'Start Your Free EarnDown Sandbox' : 'Sign In to EarnDown';
+  document.getElementById('auth-submit-btn').textContent = isSignup ? 'Start Free Sandbox' : 'Sign In';
   document.getElementById('signup-fields').classList.toggle('hidden', !isSignup);
   document.getElementById('auth-name').required = isSignup;
   document.getElementById('auth-tab-signup').classList.toggle('is-active', isSignup);
@@ -602,9 +634,9 @@ async function handleAuthSubmit(evt) {
   const password = document.getElementById('auth-password').value;
   const name = document.getElementById('auth-name').value.trim();
   const workspaceName = document.getElementById('auth-workspace').value.trim();
-  const businessType = document.getElementById('auth-business-type')?.value || 'brick_and_mortar';
+  const businessType = document.getElementById('auth-business-type')?.value || 'saas';
 
-  await withButtonBusy(submitBtn, state.authMode === 'signup' ? 'Launching Club...' : 'Signing In...', async () => {
+  await withButtonBusy(submitBtn, state.authMode === 'signup' ? 'Creating Sandbox...' : 'Signing In...', async () => {
     try {
       const endpoint = state.authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
       const body = state.authMode === 'signup' ? { name, workspaceName, businessType, email, password } : { email, password };
@@ -616,7 +648,7 @@ async function handleAuthSubmit(evt) {
       closeModal('auth-modal');
       showToast(
         state.authMode === 'signup'
-          ? `Club "${data.workspace.name}" opened with 6 customizable tasks.`
+          ? `Workspace "${data.workspace.name}" launched with B2B renewal activities & upgrade catalog.`
           : `Signed in to ${data.workspace.name}.`
       );
       setActiveView('bounties');
@@ -668,6 +700,11 @@ function clearSession() {
   state.referenceCalls = [];
   state.submissions = [];
   state.instruments = [];
+  state.offers = [];
+  state.upgradeClaims = [];
+  state.vocItems = [];
+  state.vocSummary = null;
+  state.upgradeCatalogDraft = [];
   state.assets = [];
   state.alerts = [];
   state.proofAssets = [];
@@ -678,6 +715,7 @@ function clearSession() {
   state.lastPlaybook = null;
   state.activePortalToken = '';
   state.activePortalData = null;
+  state.activeOfferToken = '';
   state.portalPreviewMode = 'member';
   hideUndoBanner();
   localStorage.removeItem('vd_auth_token');
@@ -719,13 +757,13 @@ async function hydrateSession() {
 
 // ==================== OVERVIEW: HERO DEMO, ROI CALC, MENU GRID, PRICING ====================
 function renderHeroDemo() {
-  const mode = HERO_BIZ_MODES[state.heroBiz] || HERO_BIZ_MODES.local;
+  const mode = HERO_BIZ_MODES[state.heroBiz] || HERO_BIZ_MODES.saas;
   const total = mode.items.reduce((s, item) => s + (item.earned ? item.amount : 0), 0);
   const pct = Math.min(100, Math.round((total / mode.goal) * 100));
 
   document.getElementById('hero-demo-kicker').textContent = mode.kicker;
   document.getElementById('hero-demo-title').textContent = mode.title;
-  document.getElementById('hero-demo-badge').textContent = `$${total.toLocaleString()} / $${mode.goal.toLocaleString()} UNLOCKED`;
+  document.getElementById('hero-demo-badge').textContent = `$${total.toLocaleString()} / $${mode.goal.toLocaleString()} EARNED`;
   document.getElementById('hero-demo-bar').style.width = `${pct}%`;
   document.getElementById('hero-demo-foot-left').innerHTML = mode.footLeft;
   document.getElementById('hero-demo-foot-right').textContent = mode.footRight;
@@ -760,27 +798,27 @@ function updateRoiCalculator() {
   const discRate = Number(document.getElementById('roi-discount-rate').value);
   const blanketPct = Number(document.getElementById('roi-blanket-pct').value);
 
-  document.getElementById('roi-customers-val').textContent = `${customers} customers`;
+  document.getElementById('roi-customers-val').textContent = `${customers} accounts`;
   document.getElementById('roi-acv-val').textContent = fmtMoney(acv);
   document.getElementById('roi-discount-rate-val').textContent = `${discRate}%`;
   document.getElementById('roi-blanket-pct-val').textContent = `${blanketPct}%`;
 
   const participating = Math.max(1, Math.round(customers * (discRate / 100)));
   const blanketGiven = participating * acv * (blanketPct / 100);
-  const vouchdropCreditAvg = participating * acv * Math.min(0.06, (blanketPct / 100) * 0.35);
-  const marginSaved = Math.max(0, Math.round(blanketGiven - vouchdropCreditAvg));
+  const earndownCreditAvg = participating * acv * Math.min(0.06, (blanketPct / 100) * 0.38);
+  const marginSaved = Math.max(0, Math.round(blanketGiven - earndownCreditAvg));
   const proofAssets = Math.round(participating * 1.5);
   const referrals = Math.max(2, Math.round(participating * 0.55));
 
-  let rec = { name: 'Local & SMB', annualMonthly: 39 };
-  if (customers > 5000) rec = { name: 'Scale', annualMonthly: 329 };
-  else if (customers > 500) rec = { name: 'Growth', annualMonthly: 122 };
+  let rec = { name: 'Agency & Services', annualMonthly: 79 };
+  if (customers > 1000) rec = { name: 'Enterprise Scale', annualMonthly: 399 };
+  else if (customers > 100) rec = { name: 'Growth SaaS', annualMonthly: 199 };
 
   const annualCost = rec.annualMonthly * 12;
   const multiple = Math.max(1, Math.round(marginSaved / annualCost));
 
   document.getElementById('roi-margin-saved').textContent = fmtMoney(marginSaved);
-  document.getElementById('roi-proof-assets').textContent = `${proofAssets} photos & stories`;
+  document.getElementById('roi-proof-assets').textContent = `${proofAssets} case studies & quotes`;
   document.getElementById('roi-referrals').textContent = `${referrals} warm intros`;
   document.getElementById('roi-rec-plan').textContent = `${rec.name} ($${rec.annualMonthly}/mo annual)`;
   document.getElementById('roi-multiple').textContent = `${multiple}x`;
@@ -808,32 +846,33 @@ function renderPricingInto(containerId, cycle) {
   const el = document.getElementById(containerId);
   if (!el || !state.plans.length) return;
   const current = state.workspace?.plan || null;
-  const rank = { free: 0, smb: 1, growth: 2, scale: 3 };
+  const rank = { free: 0, agency: 1, growth: 2, scale: 3 };
 
   el.innerHTML = state.plans
     .map((p) => {
       const price = cycle === 'annual' ? p.annualMonthlyPrice : p.monthlyPrice;
       const isCurrent = current === p.id;
-      let label = p.id === 'free' ? 'Launch Free Club' : p.id === 'smb' ? 'Unlock White-Label' : `Unlock ${p.name}`;
+      const isFeatured = p.id === 'growth';
+      let label = p.id === 'free' ? 'Start Free Sandbox' : p.id === 'agency' ? 'Unlock White-Label' : `Unlock ${p.name}`;
       if (current) {
         if (isCurrent) label = 'Current Plan';
         else if (rank[p.id] > rank[current]) label = `Upgrade to ${p.name}`;
         else label = `Downgrade to ${p.name}`;
       }
       return `
-        <article class="plan-card${p.id === 'smb' ? ' is-featured' : ''}">
+        <article class="plan-card${isFeatured ? ' is-featured' : ''}">
           <div class="card-head-row">
             <h3>${esc(p.name)}</h3>
-            <span class="status-badge${p.id === 'smb' ? ' is-emerald' : ''}">${esc(p.badge)}</span>
+            <span class="status-badge${isFeatured ? ' is-emerald' : ''}">${esc(p.badge)}</span>
           </div>
           <p class="muted-text">${esc(p.tagline)}</p>
           <div>
             <span class="plan-price">$${price.toLocaleString()}</span>
             <span class="muted-text">/mo${p.monthlyPrice > 0 && cycle === 'annual' ? ' annual' : ''}</span>
-            ${p.monthlyPrice > 0 && cycle === 'monthly' ? `<div class="muted-text" style="font-size:12px;">or $${p.annualMonthlyPrice}/mo billed yearly (save 18%)</div>` : ''}
+            ${p.monthlyPrice > 0 && cycle === 'monthly' ? `<div class="muted-text" style="font-size:12px;">or $${p.annualMonthlyPrice}/mo billed yearly (save 20%)</div>` : ''}
           </div>
           <ul class="plan-list">${p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
-          <button type="button" class="btn ${p.id === 'smb' ? 'btn-emerald' : 'btn-ink'} btn-full plan-select-btn" data-plan-id="${p.id}" data-cycle="${cycle}" ${isCurrent ? 'disabled' : ''}>${esc(label)}</button>
+          <button type="button" class="btn ${isFeatured ? 'btn-emerald' : 'btn-ink'} btn-full plan-select-btn" data-plan-id="${p.id}" data-cycle="${cycle}" ${isCurrent ? 'disabled' : ''}>${esc(label)}</button>
         </article>`;
     })
     .join('');
@@ -1213,7 +1252,7 @@ async function openStandeeModal(triggerEl) {
              </div>`
           : ''
       }
-      ${ws.plan !== 'free' && ws.whiteLabelEnabled ? '' : '<div class="micro-label" style="margin-top:12px;">Powered by VouchDrop</div>'}
+      ${ws.plan !== 'free' && ws.whiteLabelEnabled ? '' : '<div class="micro-label" style="margin-top:12px;">Powered by EarnDown</div>'}
     </div>
   `;
   openModal('standee-modal', triggerEl);
@@ -1222,14 +1261,14 @@ async function openStandeeModal(triggerEl) {
 function downloadSampleCsv() {
   const sample = [
     'name,email,company,annual_spend,reward_goal,tier,tags',
-    'Sam Patel,sam@patelhome.com,Patel Household,2400,150,Regular,VIP;Referral',
-    'Elena Morales,elena@brightstudio.co,Bright Studio,6800,350,Insider,Design Partner'
+    'Priya Nair,priya@northstar.io,Northstar Logistics,48000,3600,VIP,Enterprise;Q3-Renewal',
+    'Marcus Vance,marcus@apexmfg.com,Apex Manufacturing,72000,4000,Insider,Retainer;Advocate'
   ].join('\n');
   const blob = new Blob([sample], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'vouchdrop-members-sample.csv';
+  a.download = 'earndown-accounts-sample.csv';
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -1381,37 +1420,99 @@ function renderCustomersList() {
 async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
   const body = document.getElementById('profile-modal-body');
   openModal('profile-modal', triggerEl, opts);
-  body.innerHTML = '<p class="muted-text">Loading customer profile...</p>';
+  body.innerHTML = '<p class="muted-text">Loading account profile...</p>';
 
   try {
     const data = await apiFetch(`/api/customers/${customerId}`);
-    const { customer, instruments, notes, assets } = data;
+    const { customer, instruments = [], notes = [], assets = [], contacts = [], offers = [], upgradeClaims = [], vocItems = [] } = data;
     const hasCrmWh = Boolean(state.workspace?.crmWebhookUrl);
     const hasAparWh = Boolean(state.workspace?.aparWebhookUrl);
     const openCodes = instruments.filter((i) => i.status === 'issued' || i.status === 'partially_redeemed');
+    const openBalanceCents = openCodes.reduce((sum, c) => sum + Number(c.remainingCents || 0), 0);
     const canManage = ['owner', 'manager'].includes(state.user?.workspaceRole || 'owner');
 
-    document.getElementById('profile-modal-title').textContent = `${customer.contactName} (${customer.companyName}) | ${customer.memberCode}`;
+    document.getElementById('profile-modal-title').textContent = `${customer.companyName} | ${customer.contactName}`;
     body.innerHTML = `
-      <div class="roi-breakdown-grid" style="margin-bottom:14px;">
-        <div class="roi-stat"><span class="roi-stat-label">Tier &amp; Points</span><strong>${esc(customer.tier)} | ${Number(customer.pointsBalance || 0)} pts</strong></div>
-        <div class="roi-stat"><span class="roi-stat-label">Credits Earned</span><strong class="mono-num">${fmtCents(customer.creditsEarnedCents, { exact: true })}</strong></div>
+      <div class="roi-breakdown-grid" style="margin-bottom:12px;">
+        <div class="roi-stat"><span class="roi-stat-label">ACV &amp; Renewal</span><strong class="mono-num">${fmtCents(customer.acvCents)} | ${esc(customer.renewalDate || 'TBD')}</strong></div>
+        <div class="roi-stat"><span class="roi-stat-label">Credits Earned</span><strong class="mono-num accent-emerald">${fmtCents(customer.creditsEarnedCents, { exact: true })}</strong></div>
         <div class="roi-stat"><span class="roi-stat-label">Annual Cap</span><strong class="mono-num">${fmtCents(customer.annualCapCents)}</strong></div>
-        <div class="roi-stat"><span class="roi-stat-label">Assets / Codes</span><strong class="mono-num">${assets.length} / ${instruments.length}</strong></div>
+        <div class="roi-stat"><span class="roi-stat-label">Stakeholders / VoC</span><strong class="mono-num">${contacts.length + 1} contacts / ${vocItems.length} VoC</strong></div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        ${canManage ? `<button type="button" class="btn btn-emerald btn-sm" id="drawer-new-offer-btn">+ Create Renewal Offer</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" id="drawer-copy-csm-email">Copy CSM Renewal Email</button>
+        <button type="button" class="btn btn-outline btn-sm" id="drawer-copy-apar-summary">Copy AP/AR Credit Summary</button>
+      </div>
+
+      <!-- Multi-Contact Company Stakeholders -->
+      <div class="panel-inset" style="margin-bottom:14px;">
+        <div class="card-head-row">
+          <div>
+            <strong style="font-size:13.5px;">Account Stakeholders (${contacts.length + 1})</strong>
+            <p class="muted-text" style="font-size:12px;margin:2px 0 0;">Every stakeholder gets their own private portal link that rolls into ${esc(customer.companyName)}'s shared renewal cap. Finance/AP contacts are auto-CC'd on Credit Notes.</p>
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <div class="delivery-row" style="margin-bottom:6px;">
+            <div class="card-head-row">
+              <strong>${esc(customer.contactName)} <span class="muted-text" style="font-weight:400;">(${esc(customer.contactEmail)})</span></strong>
+              <span class="status-badge is-emerald">Primary Champion</span>
+            </div>
+          </div>
+          ${contacts
+            .map(
+              (ct) => `<div class="delivery-row" style="margin-bottom:6px;">
+                <div class="card-head-row">
+                  <div>
+                    <strong>${esc(ct.name)}</strong>${ct.title ? ` <span class="muted-text" style="font-size:12px;">(${esc(ct.title)})</span>` : ''}
+                    <div class="muted-text" style="font-size:12px;">${esc(ct.email)}</div>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <span class="status-badge">${esc(labelOf(ct.contactRole))}</span>
+                    <button type="button" class="btn btn-outline btn-sm copy-contact-portal-btn" data-url="${esc(ct.portalUrl || `${window.location.origin}/#portal/${ct.magicToken}`)}">Copy Portal Link</button>
+                    ${canManage ? `<button type="button" class="btn btn-ghost btn-sm del-contact-btn" data-contact-id="${ct.id}">&times;</button>` : ''}
+                  </div>
+                </div>
+              </div>`
+            )
+            .join('')}
+        </div>
+        ${
+          canManage
+            ? `<form id="add-contact-form" class="auth-form" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
+                 <div class="two-col-inputs">
+                   <input type="text" id="ct-name" class="text-input" placeholder="Stakeholder Name" required />
+                   <input type="email" id="ct-email" class="text-input" placeholder="finance@company.com" required />
+                 </div>
+                 <div class="two-col-inputs">
+                   <input type="text" id="ct-title" class="text-input" placeholder="Title (e.g., Controller, VP Eng)" />
+                   <select id="ct-role" class="select-input">
+                     <option value="finance_ap">Finance / AP (Auto-CC Credit Notes)</option>
+                     <option value="executive">Executive Sponsor</option>
+                     <option value="champion">Champion / Power User</option>
+                     <option value="technical">Technical Lead</option>
+                   </select>
+                 </div>
+                 <button type="submit" class="btn btn-ink btn-sm">+ Add Stakeholder &amp; Personal Link</button>
+               </form>`
+            : ''
+        }
       </div>
 
       ${
         canManage
           ? `<details class="panel-inset" style="margin-bottom:14px;">
-               <summary style="cursor:pointer;font-weight:700;font-size:13.5px;">Edit Member Profile, Annual Cap &amp; Pass Security</summary>
+               <summary style="cursor:pointer;font-weight:700;font-size:13.5px;">Edit Account Profile, ACV, Annual Cap &amp; Portal Security</summary>
                <form id="profile-edit-form" class="auth-form" style="margin-top:10px;">
                  <div class="two-col-inputs">
                    <div>
-                     <label class="micro-label" for="pe-name">Member Name</label>
+                     <label class="micro-label" for="pe-name">Primary Contact Name</label>
                      <input type="text" id="pe-name" class="text-input" value="${esc(customer.contactName)}" required />
                    </div>
                    <div>
-                     <label class="micro-label" for="pe-company">Company / Household</label>
+                     <label class="micro-label" for="pe-company">Company Name</label>
                      <input type="text" id="pe-company" class="text-input" value="${esc(customer.companyName)}" required />
                    </div>
                  </div>
@@ -1421,7 +1522,7 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
                      <input type="email" id="pe-email" class="text-input" value="${esc(customer.contactEmail)}" required />
                    </div>
                    <div>
-                     <label class="micro-label" for="pe-tier">Tier</label>
+                     <label class="micro-label" for="pe-tier">Advocate Tier</label>
                      <select id="pe-tier" class="select-input">
                        ${['Regular', 'Insider', 'VIP', 'Ambassador'].map((t) => `<option value="${t}" ${String(customer.tier || 'Regular') === t ? 'selected' : ''}>${t}</option>`).join('')}
                      </select>
@@ -1429,30 +1530,30 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
                  </div>
                  <div class="two-col-inputs">
                    <div>
-                     <label class="micro-label" for="pe-acv">Annual Spend / ACV ($)</label>
-                     <input type="number" id="pe-acv" class="text-input" min="0" step="1" value="${Math.round((customer.acvCents || 0) / 100)}" />
+                     <label class="micro-label" for="pe-acv">Annual Contract Value ($)</label>
+                     <input type="number" id="pe-acv" class="text-input" min="0" step="100" value="${Math.round((customer.acvCents || 0) / 100)}" />
                    </div>
                    <div>
                      <label class="micro-label" for="pe-cap">Annual Credit Cap ($)</label>
-                     <input type="number" id="pe-cap" class="text-input" min="0" step="1" value="${Math.round((customer.annualCapCents || 0) / 100)}" />
+                     <input type="number" id="pe-cap" class="text-input" min="0" step="50" value="${Math.round((customer.annualCapCents || 0) / 100)}" />
                    </div>
                  </div>
                  <div class="two-col-inputs">
                    <div>
-                     <label class="micro-label" for="pe-target">Reward Goal ($)</label>
-                     <input type="number" id="pe-target" class="text-input" min="0" step="1" value="${Math.round((customer.renewalTargetCents || 0) / 100)}" />
+                     <label class="micro-label" for="pe-target">Earnable Renewal Target ($)</label>
+                     <input type="number" id="pe-target" class="text-input" min="0" step="50" value="${Math.round((customer.renewalTargetCents || 0) / 100)}" />
                    </div>
                    <div>
-                     <label class="micro-label" for="pe-renewal">Renewal / Milestone Date</label>
+                     <label class="micro-label" for="pe-renewal">Contract Renewal Date</label>
                      <input type="date" id="pe-renewal" class="text-input" value="${esc(customer.renewalDate || '')}" />
                    </div>
                  </div>
                  <div class="panel-actions" style="justify-content:space-between;margin-top:6px;">
                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
                      <button type="submit" class="btn btn-ink btn-sm">Save Profile</button>
-                     <button type="button" class="btn btn-outline btn-sm" id="btn-rotate-magic-link">Rotate Pass Link</button>
+                     <button type="button" class="btn btn-outline btn-sm" id="btn-rotate-magic-link">Rotate Portal Link</button>
                    </div>
-                   <button type="button" class="btn btn-danger-outline btn-sm" id="btn-delete-customer">Delete Member</button>
+                   <button type="button" class="btn btn-danger-outline btn-sm" id="btn-delete-customer">Delete Account</button>
                  </div>
                </form>
              </details>`
@@ -1460,12 +1561,12 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
       }
 
       <form id="profile-note-form" class="auth-form" style="padding:14px;background:var(--paper);border:1.5px solid var(--ink);margin-bottom:14px;">
-        <strong>Log Note for CRM, Finance / Billing, or Renewals</strong>
+        <strong>Log Note for CRM, Finance / AP-AR, or Renewals</strong>
         <div class="two-col-inputs">
           <div>
             <label class="micro-label" for="note-cat">Category</label>
             <select id="note-cat" class="select-input">
-              <option value="ap_ar">Finance / Invoice Credit</option>
+              <option value="ap_ar">Finance / AP-AR Credit</option>
               <option value="renewal">Renewal Strategy</option>
               <option value="crm">CRM Account Update</option>
               <option value="marketing">Marketing / Case Study</option>
@@ -1485,11 +1586,11 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
           <input type="text" id="note-cn" list="note-cn-list" class="text-input mono-val" placeholder="Credit Note Code (CN-...)" aria-label="Credit Note Code" />
         </div>
         <datalist id="note-cn-list">${openCodes.map((c) => `<option value="${esc(c.code)}">${esc(c.code)} (${fmtCents(c.remainingCents, { exact: true })})</option>`).join('')}</datalist>
-        <textarea id="note-body" rows="2" class="text-input" placeholder="e.g., Apply $250 credit note CN-2026-4812 to Q4 renewal invoice." required aria-label="Account note body"></textarea>
+        <textarea id="note-body" rows="2" class="text-input" placeholder="e.g., Apply $500 credit note CN-2026-4812 to Q4 renewal invoice." required aria-label="Account note body"></textarea>
         <button type="submit" class="btn btn-emerald btn-sm">Save &amp; Route Note</button>
       </form>
 
-      <h4 style="margin-bottom:8px;">CRM &amp; Finance Notes (${notes.length})</h4>
+      <h4 style="margin-bottom:8px;">CRM &amp; AP/AR Notes (${notes.length})</h4>
       <div style="margin-bottom:14px;">
         ${
           notes.length
@@ -1509,7 +1610,7 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
         }
       </div>
 
-      <h4 style="margin-bottom:8px;">Tracked Codes &amp; Credit Notes (${instruments.length})</h4>
+      <h4 style="margin-bottom:8px;">Tracked Credit Notes (${instruments.length})</h4>
       <div style="margin-bottom:14px;">
         ${
           instruments.length
@@ -1518,8 +1619,9 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
                   (i) => `<div class="delivery-row">
                     <div class="card-head-row">
                       <strong class="mono-val">${esc(i.code)}</strong>
-                      <div style="display:flex;gap:6px;align-items:center;">
+                      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                         <span class="status-badge ${i.status === 'redeemed' || i.status === 'revoked' ? '' : 'is-emerald'}">${esc(labelOf(i.status))} (${fmtCents(i.remainingCents, { exact: true })} avail)</span>
+                        <button type="button" class="btn btn-outline btn-sm drawer-memo-btn" data-code="${esc(i.code)}">Printable Memo</button>
                         ${
                           canManage && (i.status === 'issued' || i.status === 'partially_redeemed')
                             ? `<button type="button" class="btn btn-danger-outline btn-sm drawer-revoke-btn" data-code="${esc(i.code)}">Revoke</button>`
@@ -1531,11 +1633,30 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
                   </div>`
                 )
                 .join('')
-            : '<p class="muted-text">No tracked codes issued to this member yet.</p>'
+            : '<p class="muted-text">No tracked credit notes issued to this account yet.</p>'
         }
       </div>
 
-      <h4 style="margin-bottom:8px;">Uploaded Brand Assets (${assets.length})</h4>
+      ${
+        upgradeClaims.length
+          ? `<h4 style="margin-bottom:8px;">Non-Tangible Upgrades (${upgradeClaims.length})</h4>
+             <div style="margin-bottom:14px;">
+               ${upgradeClaims
+                 .map(
+                   (u) => `<div class="delivery-row">
+                     <div class="card-head-row">
+                       <strong>${esc(u.upgradeTitle)}</strong>
+                       <span class="status-badge ${u.status === 'provisioned' ? 'is-emerald' : 'is-amber'}">${esc(labelOf(u.status))}</span>
+                     </div>
+                     <span class="muted-text">${fmtCents(u.creditCostCents)} credit | Requested by ${esc(u.requestedBy || customer.contactName)}</span>
+                   </div>`
+                 )
+                 .join('')}
+             </div>`
+          : ''
+      }
+
+      <h4 style="margin-bottom:8px;">Client Assets (${assets.length})</h4>
       <div>
         ${
           assets.length
@@ -1550,16 +1671,16 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
                     </div>
                     ${
                       directImg
-                        ? `<img src="${esc(directImg)}" alt="${esc(a.title)}" class="thumb-zoom" data-zoom-src="${esc(imgUrl || directImg)}" data-zoom-title="${esc(a.title)}" data-zoom-caption="${esc(a.caption)}" data-zoom-file="${esc(a.fileName || 'photo.jpg')}" style="max-height:110px;width:auto;object-fit:contain;border:1px solid var(--ink);" />`
+                        ? `<img src="${esc(directImg)}" alt="${esc(a.title)}" class="thumb-zoom" data-zoom-src="${esc(imgUrl || directImg)}" data-zoom-title="${esc(a.title)}" data-zoom-caption="${esc(a.caption)}" data-zoom-file="${esc(a.fileName || 'asset.jpg')}" style="max-height:110px;width:auto;object-fit:contain;border:1px solid var(--ink);" />`
                         : imgUrl
-                          ? `<img data-auth-src="${esc(imgUrl)}" alt="${esc(a.title)}" class="thumb-zoom hidden" data-zoom-src="${esc(imgUrl)}" data-zoom-title="${esc(a.title)}" data-zoom-caption="${esc(a.caption)}" data-zoom-file="${esc(a.fileName || 'photo.jpg')}" style="max-height:110px;width:auto;object-fit:contain;border:1px solid var(--ink);" />`
+                          ? `<img data-auth-src="${esc(imgUrl)}" alt="${esc(a.title)}" class="thumb-zoom hidden" data-zoom-src="${esc(imgUrl)}" data-zoom-title="${esc(a.title)}" data-zoom-caption="${esc(a.caption)}" data-zoom-file="${esc(a.fileName || 'asset.jpg')}" style="max-height:110px;width:auto;object-fit:contain;border:1px solid var(--ink);" />`
                           : ''
                     }
                     <span class="muted-text">"${esc(a.caption)}"</span>
                   </div>`;
                 })
                 .join('')
-            : '<p class="muted-text">No uploaded photos or stories from this member yet.</p>'
+            : '<p class="muted-text">No uploaded case study assets from this account yet.</p>'
         }
       </div>
     `;
@@ -1575,6 +1696,70 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
           triggerEl: img
         })
       );
+    });
+
+    const newOfferBtn = document.getElementById('drawer-new-offer-btn');
+    if (newOfferBtn) {
+      newOfferBtn.addEventListener('click', () => {
+        closeModal('profile-modal');
+        openRenewalOfferModal(customer.id, newOfferBtn);
+      });
+    }
+
+    document.getElementById('drawer-copy-csm-email')?.addEventListener('click', () => {
+      const latestOffer = offers[0];
+      const portalLink = customer.portalUrl || `${window.location.origin}/#portal/${customer.magicToken}`;
+      const offerLine = latestOffer ? `View your personalized Renewal Offer (with 2-year & 3-year options): ${window.location.origin}/#offer/${latestOffer.offerToken}\n` : '';
+      const emailTxt = `Hi ${customer.contactName},\n\nAhead of ${customer.companyName}'s upcoming renewal (${customer.renewalDate || 'upcoming term'}), you currently have ${fmtCents(customer.creditsEarnedCents, { exact: true })} in earned credits toward your ${fmtCents(customer.renewalTargetCents)} target.\n\n${offerLine}You can apply credits directly to your renewal invoice or trade them for zero-cost seats/upgrades in your private portal (no password needed): ${portalLink}\n\nBest,\n${state.user?.name || state.workspace?.name || 'Your Account Team'}`;
+      copyText(emailTxt, 'Copied CSM renewal email draft to clipboard.');
+    });
+
+    document.getElementById('drawer-copy-apar-summary')?.addEventListener('click', () => {
+      const codesList = openCodes.map((c) => `  - ${c.code}: ${fmtCents(c.remainingCents, { exact: true })} open (${c.memo || 'Earned Advocacy Credit'})`).join('\n') || '  - No open credit notes';
+      const financeTxt = `AP/AR CREDIT SUMMARY | ${customer.companyName}\nPrimary Contact: ${customer.contactName} (${customer.contactEmail})\nACV: ${fmtCents(customer.acvCents)} | Renewal Date: ${customer.renewalDate || 'TBD'}\nTotal Open Earned Credit Balance: ${fmtCents(openBalanceCents, { exact: true })}\nOpen Credit Notes:\n${codesList}`;
+      copyText(financeTxt, 'Copied AP/AR finance credit summary to clipboard.');
+    });
+
+    body.querySelectorAll('.copy-contact-portal-btn').forEach((btn) => {
+      btn.addEventListener('click', () => copyText(btn.dataset.url, 'Copied stakeholder personal portal link.'));
+    });
+
+    body.querySelectorAll('.del-contact-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await apiFetch(`/api/customers/${customerId}/contacts/${btn.dataset.contactId}`, { method: 'DELETE' });
+          showToast('Stakeholder removed.');
+          openCustomerProfileModal(customerId, null, { preserveTrigger: true });
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+
+    const addContactForm = document.getElementById('add-contact-form');
+    if (addContactForm) {
+      addContactForm.addEventListener('submit', async (evt) => {
+        evt.preventDefault();
+        try {
+          await apiFetch(`/api/customers/${customerId}/contacts`, {
+            method: 'POST',
+            body: JSON.stringify({
+              name: document.getElementById('ct-name').value.trim(),
+              email: document.getElementById('ct-email').value.trim(),
+              title: document.getElementById('ct-title').value.trim(),
+              contactRole: document.getElementById('ct-role').value
+            })
+          });
+          showToast('Stakeholder added with private portal link.');
+          openCustomerProfileModal(customerId, null, { preserveTrigger: true });
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+
+    body.querySelectorAll('.drawer-memo-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openCreditMemoModal(btn.dataset.code, btn));
     });
 
     const editForm = document.getElementById('profile-edit-form');
@@ -1595,7 +1780,7 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
               renewalDate: document.getElementById('pe-renewal').value
             })
           });
-          showToast('Member profile updated.');
+          showToast('Account profile updated.');
           openCustomerProfileModal(customerId, null, { preserveTrigger: true });
           loadCustomers();
         } catch (err) {
@@ -1608,7 +1793,7 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
     if (rotateBtn) {
       rotateBtn.addEventListener('click', () => {
         openConfirmModal({
-          title: 'Rotate Member Pass Link',
+          title: 'Rotate Client Portal Link',
           message: `Generate a fresh magic link for ${customer.contactName}? Their previous link will stop working immediately.`,
           confirmLabel: 'Rotate Link',
           triggerEl: rotateBtn,
@@ -1618,7 +1803,7 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
                 method: 'PATCH',
                 body: JSON.stringify({ rotateMagicToken: true })
               });
-              showToast('New private Member Pass link generated.');
+              showToast('New private Client Portal link generated.');
               openCustomerProfileModal(customerId, null, { preserveTrigger: true });
               loadCustomers();
             } catch (err) {
@@ -1633,15 +1818,15 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
     if (delCustBtn) {
       delCustBtn.addEventListener('click', () => {
         openConfirmModal({
-          title: 'Delete Member Profile',
-          message: `Permanently delete ${customer.contactName} (${customer.contactEmail}) from your roster? This cannot be undone.`,
-          confirmLabel: 'Delete Member',
+          title: 'Delete Account Profile',
+          message: `Permanently delete ${customer.companyName} (${customer.contactEmail}) from your accounts? This cannot be undone.`,
+          confirmLabel: 'Delete Account',
           triggerEl: delCustBtn,
           onConfirm: async () => {
             try {
               await apiFetch(`/api/customers/${customerId}`, { method: 'DELETE' });
               closeModal('profile-modal');
-              showToast('Member profile deleted.');
+              showToast('Account profile deleted.');
               loadCustomers();
             } catch (err) {
               showToast(err.message, true);
@@ -1656,16 +1841,16 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
         const code = btn.dataset.code;
         openConfirmModal({
           title: `Revoke ${code}`,
-          message: `Cancel ${code} and roll back its unredeemed balance from ${customer.contactName}'s credit total?`,
-          confirmLabel: 'Revoke Code',
+          message: `Cancel ${code} and roll back its unredeemed balance from ${customer.companyName}'s credit total?`,
+          confirmLabel: 'Revoke Credit Note',
           triggerEl: btn,
           onConfirm: async () => {
             try {
               await apiFetch(`/api/instruments/${encodeURIComponent(code)}/revoke`, {
                 method: 'POST',
-                body: JSON.stringify({ reason: 'Revoked from member profile' })
+                body: JSON.stringify({ reason: 'Revoked from account profile' })
               });
-              showToast(`Code ${code} revoked and credit balance rolled back.`);
+              showToast(`Credit note ${code} revoked and credit balance rolled back.`);
               openCustomerProfileModal(customerId, null, { preserveTrigger: true });
               loadCustomers();
             } catch (err) {
@@ -1691,7 +1876,7 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
               body: document.getElementById('note-body').value.trim()
             })
           });
-          showToast('Note logged to customer profile.');
+          showToast('Note logged to account profile.');
           openCustomerProfileModal(customerId, null, { preserveTrigger: true });
           loadCustomers();
         } catch (err) {
@@ -1878,7 +2063,7 @@ async function loadBrandJoinPortal(slug) {
               </div>`
             : ''
         }
-        ${ws.whiteLabelEnabled ? '' : '<p class="muted-text" style="font-size:11px;margin-top:8px;">Powered by VouchDrop</p>'}
+        ${ws.whiteLabelEnabled ? '' : '<p class="muted-text" style="font-size:11px;margin-top:8px;">Powered by EarnDown</p>'}
       </div>
     `;
 
@@ -1994,6 +2179,174 @@ async function loadPortalForCurrentContext() {
   }
 }
 
+async function loadOfferByToken(offerToken) {
+  state.activeOfferToken = offerToken;
+  setMemberShellMode(!state.user);
+  const container = document.getElementById('portal-content');
+  container.innerHTML = '<div class="panel-card"><p class="muted-text">Loading personalized renewal offer...</p></div>';
+  try {
+    const data = await apiFetch(`/api/portal/offer/${encodeURIComponent(offerToken)}`, { noAuth: true });
+    renderRenewalOfferPage(data);
+  } catch (err) {
+    container.innerHTML = `<div class="panel-card"><h3>Renewal Offer Unavailable</h3><p class="muted-text">${esc(err.message)}</p></div>`;
+  }
+}
+
+function renderRenewalOfferPage(data) {
+  const { workspace, offer, customer, progress, portalToken, bounties = [], upgradeClaims = [] } = data;
+  const container = document.getElementById('portal-content');
+  const accent = safeColor(workspace.brandColor);
+  const accentFg = isLightHex(accent) ? '#11211B' : '#FFFDF8';
+  const accentText = isLightHex(accent) ? '#11211B' : accent;
+  const safeLogo = safeImgSrc(workspace.logoUrl);
+  const logoHtml = safeLogo
+    ? `<img src="${esc(safeLogo)}" alt="${esc(workspace.name)}" style="height:40px;max-width:160px;object-fit:contain;" />`
+    : `<span class="portal-brand-seal" style="background:${accent};color:${accentFg};">${esc(brandInitials(workspace.name))}</span>`;
+  const terms = Array.isArray(offer.multiYearTerms) && offer.multiYearTerms.length ? offer.multiYearTerms : [];
+  let selectedYears = Number(offer.selectedTermYears || 1);
+  const baseAcv = Number(offer.contractValueCents || customer.acvCents || 0);
+  const maxAdvocacyCents = Number(offer.maxDiscountCents || 0);
+
+  function renderOfferInner() {
+    const activeTerm = terms.find((t) => Number(t.years) === selectedYears) || terms[0] || { years: 1, label: '1-Year Standard', termDiscountPct: 0, creditMultiplier: 1, bonusPerk: '' };
+    const multiYrDiscountCents = Math.round((baseAcv * Number(activeTerm.termDiscountPct || 0)) / 100);
+    const boostedMaxCreditCents = Math.round(maxAdvocacyCents * Number(activeTerm.creditMultiplier || 1));
+    const earnedBoostedCents = Math.round(Number(progress.earnedTowardsOfferCents || 0) * Number(activeTerm.creditMultiplier || 1));
+    const netAnnualCents = Math.max(0, baseAcv - multiYrDiscountCents - earnedBoostedCents);
+
+    container.innerHTML = `
+      <div class="portal-hero-banner" style="border-top:6px solid ${accent};">
+        <div class="card-head-row">
+          <div style="display:flex;align-items:flex-start;gap:12px;">
+            ${logoHtml}
+            <div>
+              <span class="eyebrow" style="color:${accentText};">${esc(workspace.name)} &middot; PERSONALIZED RENEWAL OFFER</span>
+              <h2>${esc(offer.title || 'Earned Renewal Credit Offer')}</h2>
+              <span class="muted-text">Prepared for <strong>${esc(customer.companyName)}</strong> (${esc(customer.contactName)}) &middot; Renewal Date: <strong>${esc(offer.renewalDate || customer.renewalDate || 'Upcoming')}</strong></span>
+            </div>
+          </div>
+          <span class="status-badge ${offer.status === 'accepted' ? 'is-emerald' : ''}" style="${offer.status === 'accepted' ? `background:${accent};color:${accentFg};` : ''}">${esc(labelOf(offer.status || 'active'))}</span>
+        </div>
+
+        ${offer.personalNote ? `<div class="panel-inset" style="font-size:14px;">"${esc(offer.personalNote)}"</div>` : ''}
+
+        <div class="kpi-strip" style="margin-bottom:0;">
+          <div class="kpi-box"><span class="micro-label">ANNUAL CONTRACT (ACV)</span><strong class="mono-num">${fmtCents(baseAcv)}</strong></div>
+          <div class="kpi-box"><span class="micro-label">MULTI-YEAR SAVINGS</span><strong class="mono-num accent-emerald">${fmtCents(multiYrDiscountCents)}/yr</strong></div>
+          <div class="kpi-box"><span class="micro-label">MAX EARNABLE CREDIT</span><strong class="mono-num accent-emerald">${fmtCents(boostedMaxCreditCents)}</strong></div>
+          <div class="kpi-box"><span class="micro-label">EST. NET ANNUAL RATE</span><strong class="mono-num">${fmtCents(netAnnualCents)}/yr</strong></div>
+        </div>
+
+        <div>
+          <div class="card-head-row" style="margin-bottom:6px;">
+            <span class="micro-label">EARNED CREDIT PROGRESS (${fmtCents(progress.earnedTowardsOfferCents)} / ${fmtCents(maxAdvocacyCents)} BASE)</span>
+            <span class="mono-val">${progress.progressPct}%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${progress.progressPct}%;background:${accent};"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Multi-Year Term Selector -->
+      <div class="panel-card" style="margin-bottom:20px;">
+        <div class="card-head-row">
+          <div>
+            <span class="eyebrow" style="color:${accentText};">STEP 1 &middot; CHOOSE YOUR RENEWAL TERM</span>
+            <h3>Unlock Multi-Year Discounts &amp; Boosted Earned Credits</h3>
+            <p class="muted-text">Compare 1-Year, 2-Year, and 3-Year renewal terms. Longer commitments stack both an immediate term discount and a credit multiplier on every advocacy activity.</p>
+          </div>
+        </div>
+        <div class="term-grid">
+          ${terms
+            .map((t) => {
+              const isSel = Number(t.years) === selectedYears;
+              const yrDisc = Math.round((baseAcv * Number(t.termDiscountPct || 0)) / 100);
+              return `
+              <button type="button" class="term-card${isSel ? ' is-selected' : ''}" data-select-years="${t.years}">
+                <div class="card-head-row" style="width:100%;">
+                  <strong>${esc(t.label || `${t.years}-Year Term`)}</strong>
+                  <span class="status-badge ${isSel ? 'is-emerald' : ''}">${Number(t.termDiscountPct || 0)}% OFF</span>
+                </div>
+                <div class="mono-num" style="font-size:20px;font-weight:800;">${fmtCents(Math.max(0, baseAcv - yrDisc))}/yr</div>
+                <span class="muted-text" style="font-size:12.5px;">Earned Credit Multiplier: <strong>${Number(t.creditMultiplier || 1)}x</strong></span>
+                ${t.bonusPerk ? `<span style="font-size:12px;color:var(--emerald);font-weight:600;">+ ${esc(t.bonusPerk)}</span>` : ''}
+              </button>`;
+            })
+            .join('')}
+        </div>
+        <div class="panel-inset" style="margin-top:10px;">
+          <label class="micro-label" for="offer-buyer-note">Optional Note for Your Account Team / Finance</label>
+          <div class="counter-lookup-row" style="margin-top:6px;">
+            <input type="text" id="offer-buyer-note" class="text-input" placeholder="e.g., Please send the 2-year order form with our earned credits applied." />
+            <button type="button" class="btn btn-brand" id="btn-confirm-term-selection" style="background:${accent};color:${accentFg};">Lock In ${selectedYears}-Year Option</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Eligible Activities & Portal CTA -->
+      <div class="panel-card" style="margin-bottom:20px;">
+        <div class="card-head-row">
+          <div>
+            <span class="eyebrow" style="color:${accentText};">STEP 2 &middot; EARN DOWN YOUR RENEWAL OR TRADE FOR UPGRADES</span>
+            <h3>Complete ${offer.requiredActivities} Activities to Earn Up to ${fmtCents(boostedMaxCreditCents)}</h3>
+            <p class="muted-text">Apply earned credits directly to your renewal invoice OR trade them for extra seats, usage packs, and premium add-ons in your private portal.</p>
+          </div>
+          <button type="button" class="btn btn-ink" id="btn-open-portal-from-offer">Open Full Client Portal -></button>
+        </div>
+        <div class="portal-bounties-grid" style="margin-top:14px;margin-bottom:0;">
+          ${bounties
+            .slice(0, 6)
+            .map(
+              (b) => `<div class="feature-card">
+                <div class="card-head-row">
+                  <strong>${esc(b.title)}</strong>
+                  <span class="status-badge is-emerald">${esc(b.rewardLabel)}</span>
+                </div>
+                <p class="muted-text" style="font-size:13px;">${esc(b.description)}</p>
+              </div>`
+            )
+            .join('')}
+        </div>
+        ${upgradeClaims.length ? `<p class="muted-text" style="margin-top:12px;font-size:12.5px;">Active non-tangible upgrades claimed: ${upgradeClaims.map((u) => esc(u.upgradeTitle)).join(', ')}</p>` : ''}
+        ${workspace.whiteLabelEnabled ? '' : '<p class="muted-text" style="margin-top:14px;font-size:11px;">Powered by EarnDown</p>'}
+      </div>
+    `;
+
+    container.querySelectorAll('[data-select-years]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedYears = Number(btn.dataset.selectYears);
+        renderOfferInner();
+      });
+    });
+
+    document.getElementById('btn-confirm-term-selection')?.addEventListener('click', (e) =>
+      withButtonBusy(e.currentTarget, 'Locking Term...', async () => {
+        try {
+          const buyerNote = document.getElementById('offer-buyer-note')?.value.trim() || '';
+          const res = await apiFetch(`/api/portal/offer/${encodeURIComponent(offer.offerToken)}/select-term`, {
+            method: 'POST',
+            body: JSON.stringify({ termYears: selectedYears, buyerNote }),
+            noAuth: true
+          });
+          offer.status = res.offer.status;
+          offer.selectedTermYears = res.offer.selectedTermYears;
+          showToast(`Locked in ${selectedYears}-Year renewal term! Your account team has been notified.`);
+          renderOfferInner();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      })
+    );
+
+    document.getElementById('btn-open-portal-from-offer')?.addEventListener('click', () => {
+      if (portalToken) setActiveView('portal', portalToken);
+    });
+  }
+
+  renderOfferInner();
+}
+
 async function loadPortalByToken(magicToken) {
   try {
     state.portalPreviewMode = 'member';
@@ -2007,13 +2360,9 @@ async function loadPortalByToken(magicToken) {
 }
 
 function getFriendShareText(workspace, customer) {
-  const shareHost = workspace.whiteLabelEnabled && workspace.customDomain ? workspace.customDomain : `${window.location.host}/${workspace.slug}`;
-  const isFormal = workspace.businessType === 'saas' || workspace.businessType === 'smb_services';
+  const shareHost = workspace.whiteLabelEnabled && workspace.customDomain ? workspace.customDomain : `${window.location.host}/j/${workspace.slug}`;
   const welcomeAmt = Number(workspace.referralWelcomeCents || 0) > 0 ? ` (${fmtCents(workspace.referralWelcomeCents)} welcome credit)` : '';
-  if (isFormal) {
-    return `Hi! I'm part of the ${workspace.name} client partner program and have an invite link for you${welcomeAmt}: https://${shareHost}?ref=${customer.memberCode}`;
-  }
-  return `Psst - I'm in the ${workspace.name} ${workspace.clubTitle || 'Regulars Club'} and have a welcome pass with your name on it${welcomeAmt}. Grab it here: https://${shareHost}?ref=${customer.memberCode}`;
+  return `Hi! We partner with ${workspace.name} and have a direct peer invite link for you${welcomeAmt}: https://${shareHost}?ref=${customer.memberCode}`;
 }
 
 function openCounterCodeModal(instrument, triggerEl) {
@@ -2028,78 +2377,67 @@ function openCounterCodeModal(instrument, triggerEl) {
 }
 
 function renderCustomerPortal(data) {
-  const { workspace, customer, bounties, submissions, instruments = [], pointsShop = null } = data;
+  const {
+    workspace,
+    actorContact = null,
+    customer,
+    bounties = [],
+    submissions = [],
+    instruments = [],
+    upgradeCatalog = [],
+    upgradeClaims = [],
+    vocItems = [],
+    activeOffers = []
+  } = data;
   const container = document.getElementById('portal-content');
   const voice = workspace.voice || {};
-  const isFormal = workspace.businessType === 'saas' || workspace.businessType === 'smb_services';
   const accent = safeColor(workspace.brandColor);
   const accentFg = isLightHex(accent) ? '#11211B' : '#FFFDF8';
   const accentText = isLightHex(accent) ? '#11211B' : accent;
-  const ptsLbl = workspace.pointsLabel || 'Points';
+  const ptsLbl = workspace.pointsLabel || 'Renewal Credits';
   const safeLogo = safeImgSrc(workspace.logoUrl);
   const logoHtml = safeLogo
     ? `<img src="${esc(safeLogo)}" alt="${esc(workspace.name)}" style="height:40px;max-width:160px;object-fit:contain;" />`
     : `<span class="portal-brand-seal" style="background:${accent};color:${accentFg};">${esc(brandInitials(workspace.name))}</span>`;
   const friendShareText = getFriendShareText(workspace, customer);
-  const refBounty = bounties.find((b) => b.bountyType === 'referral');
-  const refWelcomeAmt = Number(workspace.referralWelcomeCents || 0);
-  const refBonusAmt = Number(workspace.referralReferrerCents || 0);
-  const refHookHeadline =
-    refWelcomeAmt > 0 && refBonusAmt > 0
-      ? `GIVE ${fmtCents(refWelcomeAmt)}, GET ${fmtCents(refBonusAmt)} WHEN THEY JOIN`
-      : refBounty
-        ? `SHARE A WELCOME PASS, UNLOCK ${refBounty.rewardLabel.toUpperCase()}`
-        : 'SHARE A WELCOME PASS, UNLOCK YOUR NEXT REWARD';
-
-  const thresholds = workspace.tierThresholds || { Regular: 0, Insider: 500, VIP: 1500, Ambassador: 5000 };
-  const tierNames = ['Regular', 'Insider', 'VIP', 'Ambassador'];
-  const lifetimePts = Number(customer.lifetimePoints ?? customer.pointsBalance ?? 0);
-  const tierStripHtml = `
-    <div class="tier-progress-strip">
-      ${tierNames
-        .map((t) => {
-          const minPts = Number(thresholds[t] || 0);
-          const isCurrent = String(customer.tier || 'Regular').toLowerCase() === t.toLowerCase();
-          const reached = lifetimePts >= minPts || isCurrent;
-          return `<div class="tier-step${isCurrent ? ' is-current' : reached ? ' is-reached' : ''}">
-            <strong>${esc(t)}</strong>
-            <span>${minPts.toLocaleString()} ${esc(ptsLbl)}</span>
-          </div>`;
-        })
-        .join('')}
-    </div>`;
-
+  const availableUpgradeCents = Number(customer.availableUpgradeCreditCents ?? customer.creditsEarnedCents ?? 0);
   const ptsBalance = Number(customer.pointsBalance || 0);
-  const shopRate = pointsShop?.pointsPerDollar || workspace.pointsPerDollar || 10;
-  const minShopPts = pointsShop?.minPointsToRedeem || Math.max(50, shopRate * 5);
-  const shopTiers = [1, 2, 5].map((mult) => {
-    const ptsCost = minShopPts * mult;
-    const dollars = Math.floor(ptsCost / shopRate);
-    return { ptsCost, dollars, canAfford: ptsBalance >= ptsCost };
-  });
+  let selectedNps = null;
+
+  const latestOffer = activeOffers[0] || null;
 
   container.innerHTML = `
-    <div class="portal-hero-banner" data-voice="${isFormal ? 'formal' : 'club'}" style="border-top: 6px solid ${accent};">
+    <div class="portal-hero-banner" data-voice="formal" style="border-top: 6px solid ${accent};">
       <div class="card-head-row">
         <div style="display:flex;align-items:flex-start;gap:12px;">
           ${logoHtml}
           <div style="min-width:0;">
-            <span class="eyebrow" style="color:${accentText};">${esc(workspace.name)} ${esc((workspace.clubTitle || voice.clubName || 'Member Club').toUpperCase())}</span>
-            <h2>${esc(isFormal ? `Welcome, ${customer.contactName}.` : `You're on the list, ${customer.contactName}.`)}</h2>
-            <span class="muted-text">${isFormal ? 'Account Status' : 'Insider Status'}: <strong>${esc(customer.tier || 'Regular')}</strong> &middot; Pass ${esc(customer.memberCode || 'MEMBER')} &middot; Zero passwords required</span>
+            <span class="eyebrow" style="color:${accentText};">${esc(workspace.name)} &middot; ${esc((workspace.clubTitle || voice.clubName || 'Customer Renewal Portal').toUpperCase())}</span>
+            <h2>Welcome, ${esc(customer.contactName)}.</h2>
+            <span class="muted-text">Account: <strong>${esc(customer.companyName)}</strong>${actorContact ? ` &middot; Signed in as <strong>${esc(actorContact.title || labelOf(actorContact.contactRole))}</strong>` : ''} &middot; Renewal: <strong>${esc(customer.renewalDate || 'Upcoming')}</strong> &middot; Zero passwords required</span>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <span class="status-badge" style="background:${accent};color:${accentFg};border-color:var(--ink);">${ptsBalance.toLocaleString()} ${esc(ptsLbl)}</span>
-          <span class="status-badge">${fmtCents(customer.creditsEarnedCents, { exact: true })} EARNED</span>
+          <span class="status-badge" style="background:${accent};color:${accentFg};border-color:var(--ink);">${fmtCents(customer.creditsEarnedCents, { exact: true })} EARNED</span>
+          <span class="status-badge">${ptsBalance.toLocaleString()} ${esc(ptsLbl)}</span>
         </div>
       </div>
 
-      ${tierStripHtml}
+      ${
+        latestOffer
+          ? `<div class="viral-share-box" style="background:#EFFAF4;border-color:${accent};">
+               <div>
+                 <span class="micro-label" style="color:${accentText};">ACTIVE RENEWAL OFFER &middot; MULTI-YEAR BENEFITS AVAILABLE</span>
+                 <div style="font-weight:700;font-size:15px;margin-top:2px;">${esc(latestOffer.title)} (Up to ${fmtCents(latestOffer.maxDiscountCents)} + Multi-Year Lock-In Discounts)</div>
+               </div>
+               <button type="button" class="btn btn-brand btn-sm" id="portal-view-offer-btn" data-offer-token="${esc(latestOffer.offerToken)}" style="background:${accent};color:${accentFg};">View Renewal Offer &amp; Multi-Year Options -></button>
+             </div>`
+          : ''
+      }
 
       <div>
         <div class="card-head-row" style="margin-bottom:6px;">
-          <span class="micro-label">${isFormal ? 'RENEWAL CREDIT GOAL' : 'INSIDER GOAL PROGRESS'} (${fmtCents(customer.renewalTargetCents)} GOAL)</span>
+          <span class="micro-label">RENEWAL CREDIT TARGET (${fmtCents(customer.renewalTargetCents)} GOAL &middot; ${fmtCents(customer.annualCapCents)} ANNUAL CAP)</span>
           <span class="mono-val">${customer.renewalProgressPct}%</span>
         </div>
         <div class="progress-track">
@@ -2107,90 +2445,90 @@ function renderCustomerPortal(data) {
         </div>
       </div>
 
-      <!-- 1-Tap Viral Friend Gift Pass Hook -->
       <div class="viral-share-box">
         <div>
-          <span class="micro-label" style="color:#7A4D04;">${esc(refHookHeadline)}</span>
-          <div class="viral-share-quote">${esc(
-            isFormal
-              ? `Share your personal referral link (${customer.memberCode}) with a peer to unlock tracked account credits.`
-              : `"Psst - I have a secret ${workspace.name} welcome pass with your name on it..."`
-          )}</div>
+          <span class="micro-label" style="color:#7A4D04;">SHARE A PEER REFERRAL &middot; EARN ACCOUNT CREDITS</span>
+          <div class="viral-share-quote">Share your personal peer referral link (${esc(customer.memberCode)}) to unlock tracked renewal credits or seat upgrades.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-ink btn-sm" id="btn-copy-friend-pass">${isFormal ? 'Copy Referral Link' : 'Copy Friend Invite'}</button>
-          <a class="btn btn-outline btn-sm" style="text-decoration:none;" href="sms:?body=${encodeURIComponent(friendShareText)}">${isFormal ? 'Share via SMS' : 'Text a Friend'}</a>
+          <button type="button" class="btn btn-ink btn-sm" id="btn-copy-friend-pass">Copy Peer Referral Link</button>
         </div>
       </div>
     </div>
 
-    <!-- Self-Serve Points-to-Reward Shop -->
-    <div class="panel-card" style="margin-bottom:20px;">
-      <div class="card-head-row">
-        <div>
-          <span class="micro-label" style="color:${accentText};">POINTS SHOP &middot; ${shopRate} ${esc(ptsLbl).toUpperCase()} = $1.00</span>
-          <h3>Convert Your ${esc(ptsLbl)} Into Instant Reward Codes</h3>
-          <p class="muted-text">Available balance: <strong>${ptsBalance.toLocaleString()} ${esc(ptsLbl)}</strong> (worth up to ${fmtMoney(Math.floor(ptsBalance / shopRate))}). Redeem anytime with 1 tap.</p>
-        </div>
-      </div>
-      <div class="points-shop-grid">
-        ${shopTiers
-          .map(
-            (tier) => `
-          <div class="points-shop-card">
-            <span class="micro-label">${tier.ptsCost.toLocaleString()} ${esc(ptsLbl)}</span>
-            <strong class="mono-num" style="font-size:22px;">${fmtMoney(tier.dollars)} Reward</strong>
-            <button type="button" class="btn ${tier.canAfford ? 'btn-emerald' : 'btn-outline'} btn-sm btn-full redeem-points-btn" data-pts="${tier.ptsCost}" ${tier.canAfford ? '' : 'disabled'}>
-              ${tier.canAfford ? `Redeem ${tier.ptsCost.toLocaleString()} ${esc(ptsLbl)}` : `Need ${(tier.ptsCost - ptsBalance).toLocaleString()} more`}
-            </button>
-          </div>`
-          )
-          .join('')}
-      </div>
-    </div>
-
+    <!-- Customizable Non-Tangible Upgrades Catalog -->
     ${
-      workspace.freeformEnabled !== false
-        ? `<!-- Free-Form Submission & Brand Asset Drop -->
-           <div class="panel-card" style="margin-bottom:20px;border-left:5px solid ${accent};">
-             <div class="card-head-row">
-               <div>
-                 <span class="micro-label" style="color:${accentText};">${isFormal ? 'DIRECT PARTNER SUBMISSION' : 'INSIDER FAST-TRACK'} &middot; NO PASSWORD NEEDED</span>
-                 <h3>${isFormal ? 'Share a Workflow Win, Story, or Peer Intro' : 'Share a Favorite Moment or Introduce a Friend'}</h3>
-                 <p class="muted-text">Got a great photo, quick shoutout, or someone who would love ${esc(workspace.name)}? Share it in 20 seconds${Number(workspace.freeformRewardCents || 0) > 0 ? ` to unlock ${fmtCents(workspace.freeformRewardCents)}` : ''}.</p>
-               </div>
-               <button type="button" class="btn btn-brand btn-sm" id="btn-open-freeform" style="background:${accent};color:${accentFg};">Share Photo or Note</button>
-             </div>
-           </div>`
+      upgradeCatalog.length
+        ? `<div class="panel-card" style="margin-bottom:20px;">
+            <div class="card-head-row">
+              <div>
+                <span class="micro-label" style="color:${accentText};">TRADE CREDITS FOR NON-TANGIBLE UPGRADES</span>
+                <h3>Redeem Earned Credits for Extra Seats, Usage Packs, Add-Ons &amp; Advisory Hours</h3>
+                <p class="muted-text">Available earned credit balance for upgrades: <strong class="mono-num accent-emerald">${fmtCents(availableUpgradeCents, { exact: true })}</strong></p>
+              </div>
+            </div>
+            <div class="upgrade-grid" style="margin-top:12px;">
+              ${upgradeCatalog
+                .map((u) => {
+                  const cost = Number(u.creditCostCents || 0);
+                  const canAfford = availableUpgradeCents >= cost;
+                  return `<div class="upgrade-card">
+                    <div>
+                      <div class="card-head-row">
+                        <span class="status-badge">${esc(labelOf(u.category))}</span>
+                        <strong class="mono-num">${fmtCents(cost)} credit</strong>
+                      </div>
+                      <h4 style="margin:8px 0 4px;">${esc(u.title)}</h4>
+                      <p class="muted-text" style="font-size:13px;margin:0;">${esc(u.description || u.quantityLabel || '')}</p>
+                    </div>
+                    <button type="button" class="btn ${canAfford ? 'btn-emerald' : 'btn-outline'} btn-sm btn-full claim-upgrade-btn" data-upgrade-id="${esc(u.id)}" ${canAfford ? '' : 'disabled'}>
+                      ${canAfford ? `Trade ${fmtCents(cost)} for This Upgrade` : `Earn ${fmtCents(cost - availableUpgradeCents)} more to unlock`}
+                    </button>
+                  </div>`;
+                })
+                .join('')}
+            </div>
+            ${
+              upgradeClaims.length
+                ? `<div style="margin-top:14px;padding-top:12px;border-top:1.5px dashed var(--border);">
+                    <span class="micro-label">YOUR UPGRADE REQUESTS (${upgradeClaims.length})</span>
+                    ${upgradeClaims
+                      .map(
+                        (c) => `<div class="delivery-row" style="margin-top:6px;">
+                          <div class="card-head-row">
+                            <strong>${esc(c.title || c.upgradeTitle)} (${fmtCents(c.creditCostCents)})</strong>
+                            <span class="status-badge ${c.status === 'provisioned' ? 'is-emerald' : 'is-amber'}">${esc(labelOf(c.status))}</span>
+                          </div>
+                        </div>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </div>`
         : ''
     }
 
+    <!-- Active AP/AR Credit Notes -->
     ${
       instruments.length
         ? `<div class="panel-card" style="margin-bottom:20px;">
-            <h3>Your Active Reward Codes &amp; Credit Notes</h3>
+            <h3>Your Tracked Invoice Credit Notes (${instruments.length})</h3>
             <div style="margin-top:10px;">
               ${instruments
                 .map((i) => {
                   const isActive = i.status === 'issued' || i.status === 'partially_redeemed';
-                  const guide =
-                    i.instrumentType === 'shopify_discount'
-                      ? 'Apply at Shopify checkout'
-                      : i.instrumentType === 'credit_note'
-                        ? 'Applied to your invoice or renewal'
-                        : 'Show at checkout counter';
                   return `<div class="delivery-row">
                     <div class="card-head-row">
                       <div>
                         <strong class="mono-val">${esc(i.code)}</strong>
-                        <span class="muted-text" style="margin-left:8px;font-size:12px;">${guide}${i.expiresAt ? ` &middot; Exp ${fmtDateShort(i.expiresAt)}` : ''}</span>
+                        <span class="muted-text" style="margin-left:8px;font-size:12px;">${esc(i.memo || 'Applied to your renewal invoice')}${i.expiresAt ? ` &middot; Exp ${fmtDateShort(i.expiresAt)}` : ''}</span>
                       </div>
                       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                         <span class="status-badge" style="${!isActive ? '' : `background:${accent};color:${accentFg};`}">${esc(labelOf(i.status))} | ${fmtCents(i.remainingCents, { exact: true })} avail</span>
                         ${
                           isActive
-                            ? `<button type="button" class="btn btn-ink btn-sm show-counter-code-btn" data-inst-id="${esc(i.id)}">Show at Counter</button>
-                               <button type="button" class="btn btn-outline btn-sm copy-code-btn" data-code="${esc(i.code)}">Copy</button>`
+                            ? `<button type="button" class="btn btn-outline btn-sm copy-code-btn" data-code="${esc(i.code)}">Copy ID</button>`
                             : ''
                         }
                       </div>
@@ -2203,8 +2541,10 @@ function renderCustomerPortal(data) {
         : ''
     }
 
-    <div class="section-header" style="margin-bottom:16px;">
-      <h3>${isFormal ? 'A La Carte Partner Credits Menu' : 'A La Carte Perks Menu'}</h3>
+    <!-- A La Carte Advocacy Activities -->
+    <div class="section-header section-header-split" style="margin-bottom:14px;">
+      <h3>A La Carte Earned-Credit Activities</h3>
+      ${workspace.freeformEnabled !== false ? `<button type="button" class="btn btn-outline btn-sm" id="btn-open-freeform">+ Submit Custom Contribution</button>` : ''}
     </div>
     <div class="portal-bounties-grid">
       ${bounties
@@ -2225,15 +2565,72 @@ function renderCustomerPortal(data) {
             <p class="muted-text" style="flex:1;">${esc(b.description)}</p>
             ${cooldownText ? `<span class="status-badge is-amber" style="align-self:flex-start;margin-bottom:8px;">${esc(cooldownText)}</span>` : ''}
             <button type="button" class="btn ${elg.available ? 'btn-ink' : 'btn-outline'} btn-full portal-claim-btn" data-bounty-id="${b.id}" ${elg.available ? '' : 'disabled'}>
-              ${elg.available ? (isFormal ? 'Submit & Earn Credit' : 'Unlock This Perk') : esc(cooldownText)}
+              ${elg.available ? 'Submit & Earn Credit' : esc(cooldownText)}
             </button>
           </article>`;
         })
         .join('')}
     </div>
 
+    <!-- Embedded Voice of the Customer (VoC) Pulse Widget -->
+    <div class="panel-card" style="margin-top:20px;border-left:5px solid ${accent};">
+      <span class="micro-label" style="color:${accentText};">VOICE OF THE CUSTOMER &middot; DIRECT ROADMAP FEEDBACK</span>
+      <h3>How are we doing? Share a Pulse Score or Product Request</h3>
+      <p class="muted-text" style="font-size:13px;">Your feedback goes straight to our executive and product team and closes the loop when your request ships.</p>
+      <form id="portal-voc-form" class="auth-form" style="margin-top:10px;">
+        <div>
+          <label class="micro-label">How likely are you to recommend ${esc(workspace.name)} to a peer? (0 = Not Likely, 10 = Extremely Likely)</label>
+          <div class="nps-scale-row" id="portal-nps-scale">
+            ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              .map(
+                (n) => `<button type="button" class="nps-btn ${n <= 6 ? 'is-detractor' : n >= 9 ? 'is-promoter' : ''}" data-nps="${n}">${n}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+        <div class="two-col-inputs">
+          <div>
+            <label class="micro-label" for="pvoc-theme">Topic / Theme</label>
+            <select id="pvoc-theme" class="select-input">
+              <option value="product_gap">Product / Feature Request</option>
+              <option value="integration">Integrations &amp; API</option>
+              <option value="onboarding">Onboarding &amp; Enablement</option>
+              <option value="pricing_value">Pricing &amp; Renewal Value</option>
+              <option value="support_cs">Support &amp; Account Team</option>
+              <option value="praise">Win / Positive Outcome</option>
+            </select>
+          </div>
+          <div>
+            <label class="micro-label" for="pvoc-title">Headline</label>
+            <input type="text" id="pvoc-title" class="text-input" placeholder="e.g., Add Salesforce bi-directional sync" required />
+          </div>
+        </div>
+        <label class="micro-label" for="pvoc-body">Details (Optional)</label>
+        <textarea id="pvoc-body" rows="2" class="text-input" placeholder="Tell us what would make our partnership a 10/10 ahead of renewal..."></textarea>
+        <button type="submit" class="btn btn-ink btn-sm" style="align-self:flex-start;">Submit Voice of Customer Feedback</button>
+      </form>
+      ${
+        vocItems.length
+          ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--border);">
+               <span class="micro-label">YOUR SUBMITTED FEEDBACK STATUS (${vocItems.length})</span>
+               ${vocItems
+                 .slice(0, 4)
+                 .map(
+                   (v) => `<div class="delivery-row" style="margin-top:6px;">
+                     <div class="card-head-row">
+                       <strong>${esc(v.title)}</strong>
+                       <span class="status-badge ${v.status === 'shipped' ? 'is-emerald' : ''}">${esc(labelOf(v.status))}</span>
+                     </div>
+                   </div>`
+                 )
+                 .join('')}
+             </div>`
+          : ''
+      }
+    </div>
+
     <div class="panel-card" style="margin-top:20px;">
-      <h3>Your Recent Activity (${submissions.length})</h3>
+      <h3>Account Advocacy History (${submissions.length})</h3>
       ${
         submissions.length
           ? submissions
@@ -2244,50 +2641,75 @@ function renderCustomerPortal(data) {
                   <strong>${esc(s.bountyTitle)}</strong>
                   <span class="status-badge ${s.status === 'approved' ? '' : s.status === 'rejected' ? 'is-danger' : 'is-amber'}" style="${s.status === 'approved' ? `background:${accent};color:${accentFg};` : ''}">${esc(labelOf(s.status))} | ${esc(s.rewardLabel)}</span>
                 </div>
-                <span class="muted-text">${s.voucherCode ? `Code: ${esc(s.voucherCode)} | ` : ''}Submitted ${esc(s.createdAt.slice(0, 10))}${s.reviewerNote && s.status === 'rejected' ? ` | Note: ${esc(s.reviewerNote)}` : ''}</span>
+                <span class="muted-text">${s.voucherCode ? `Credit Note: ${esc(s.voucherCode)} | ` : ''}Submitted ${esc(s.createdAt.slice(0, 10))}${s.reviewerNote && s.status === 'rejected' ? ` | Note: ${esc(s.reviewerNote)}` : ''}</span>
               </div>`
               )
               .join('')
-          : '<p class="muted-text" style="margin-top:8px;">No submissions yet. Pick a task above or share a quick photo/referral anytime.</p>'
+          : '<p class="muted-text" style="margin-top:8px;">No submissions yet. Pick an activity above to start earning down your renewal.</p>'
       }
-      ${workspace.whiteLabelEnabled ? '' : '<p class="muted-text" style="margin-top:12px;font-size:11px;">Powered by VouchDrop</p>'}
+      ${workspace.whiteLabelEnabled ? '' : '<p class="muted-text" style="margin-top:12px;font-size:11px;">Powered by EarnDown</p>'}
     </div>
   `;
 
-  document.getElementById('btn-copy-friend-pass').addEventListener('click', () => {
-    copyText(friendShareText, 'Referral invite copied! Paste in any text, email, or DM.');
+  document.getElementById('portal-view-offer-btn')?.addEventListener('click', (e) => {
+    const tok = e.currentTarget.dataset.offerToken;
+    if (tok) loadOfferByToken(tok);
+  });
+
+  document.getElementById('btn-copy-friend-pass')?.addEventListener('click', () => {
+    copyText(friendShareText, 'Peer referral invite copied! Paste in any email or Slack message.');
   });
 
   container.querySelectorAll('.copy-code-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      copyText(btn.dataset.code, `Copied code ${btn.dataset.code}`);
-    });
+    btn.addEventListener('click', () => copyText(btn.dataset.code, `Copied Credit Note ID ${btn.dataset.code}`));
   });
 
-  container.querySelectorAll('.show-counter-code-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const inst = instruments.find((x) => x.id === btn.dataset.instId);
-      if (inst) openCounterCodeModal(inst, btn);
-    });
-  });
-
-  container.querySelectorAll('.redeem-points-btn').forEach((btn) => {
+  container.querySelectorAll('.claim-upgrade-btn').forEach((btn) => {
     btn.addEventListener('click', () =>
-      withButtonBusy(btn, 'Issuing...', async () => {
+      withButtonBusy(btn, 'Requesting...', async () => {
         try {
-          const pts = Number(btn.dataset.pts);
-          const res = await apiFetch(`/api/portal/${encodeURIComponent(state.activePortalToken)}/redeem-points`, {
+          const res = await apiFetch(`/api/portal/${encodeURIComponent(state.activePortalToken)}/claim-upgrade`, {
             method: 'POST',
-            body: JSON.stringify({ pointsToRedeem: pts }),
+            body: JSON.stringify({ upgradeId: btn.dataset.upgradeId }),
             noAuth: true
           });
-          showToast(`Redeemed ${pts} ${ptsLbl} into code ${res.instrument.code} (${fmtCents(res.amountCents)})!`);
+          showToast(`Requested "${res.claim.upgradeTitle}"! Your account team will provision it shortly.`);
           loadPortalByToken(state.activePortalToken);
         } catch (err) {
           showToast(err.message, true);
         }
       })
     );
+  });
+
+  container.querySelectorAll('#portal-nps-scale .nps-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedNps = Number(btn.dataset.nps);
+      container.querySelectorAll('#portal-nps-scale .nps-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+
+  document.getElementById('portal-voc-form')?.addEventListener('submit', async (evt) => {
+    evt.preventDefault();
+    const submitBtn = evt.currentTarget.querySelector('button[type="submit"]');
+    await withButtonBusy(submitBtn, 'Sending...', async () => {
+      try {
+        await apiFetch(`/api/portal/${encodeURIComponent(state.activePortalToken)}/voc`, {
+          method: 'POST',
+          body: JSON.stringify({
+            npsScore: selectedNps,
+            theme: document.getElementById('pvoc-theme').value,
+            title: document.getElementById('pvoc-title').value.trim(),
+            body: document.getElementById('pvoc-body').value.trim()
+          }),
+          noAuth: true
+        });
+        showToast('Thank you! Your feedback has been routed to our product and CS leadership.');
+        loadPortalByToken(state.activePortalToken);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
   });
 
   const ffBtn = document.getElementById('btn-open-freeform');
@@ -2297,8 +2719,8 @@ function renderCustomerPortal(data) {
         {
           id: 'freeform',
           bountyType: 'freeform',
-          title: isFormal ? 'Share a Workflow Win or Peer Intro' : 'Share a Favorite Moment or Friend Intro',
-          description: `Upload up to 4 photos (automatically resized from your phone), share a shoutout, or introduce a friend to ${workspace.name}.`
+          title: 'Submit Custom Client Contribution',
+          description: `Share a workflow win, executive quote, screenshot, or warm peer introduction with ${workspace.name}.`
         },
         e.currentTarget
       );
@@ -2746,15 +3168,360 @@ async function handleUndoRedemption(code, triggerBtn) {
   });
 }
 
+// ==================== VIEW 5: EMBEDDED VOICE OF THE CUSTOMER (VOC) HUB ====================
+async function loadVocView() {
+  syncAuthGates();
+  if (!state.user) return;
+  try {
+    const [vocData, custData] = await Promise.all([
+      apiFetch('/api/voc'),
+      state.customers.length ? Promise.resolve({ customers: state.customers }) : apiFetch('/api/customers')
+    ]);
+    state.vocItems = vocData.items || [];
+    state.vocSummary = vocData.summary || null;
+    if (custData?.customers) state.customers = custData.customers;
+
+    const custSel = document.getElementById('voc-customer');
+    if (custSel) {
+      custSel.innerHTML = state.customers
+        .map((c) => `<option value="${c.id}">${esc(c.companyName)} (${esc(c.contactName)})</option>`)
+        .join('');
+    }
+    renderVocHub();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderVocHub() {
+  const s = state.vocSummary || { totalCount: 0, npsScore: null, promoters: 0, passives: 0, detractors: 0, atRiskArrCents: 0, byTheme: [] };
+  const kpiEl = document.getElementById('voc-kpi-strip');
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="kpi-box"><span class="micro-label">LIVE ACCOUNT NPS</span><strong class="mono-num ${s.npsScore !== null && s.npsScore >= 30 ? 'accent-emerald' : ''}">${s.npsScore !== null ? s.npsScore : 'N/A'}</strong></div>
+      <div class="kpi-box"><span class="micro-label">PROMOTERS / PASSIVES / DETRACTORS</span><strong class="mono-num">${s.promoters} / ${s.passives} / ${s.detractors}</strong></div>
+      <div class="kpi-box"><span class="micro-label">AT-RISK ARR (DETRACTORS)</span><strong class="mono-num" style="color:${s.atRiskArrCents > 0 ? 'var(--danger)' : 'var(--ink)'};">${fmtCents(s.atRiskArrCents)}</strong></div>
+      <div class="kpi-box"><span class="micro-label">TOTAL VOC SIGNALS</span><strong class="mono-num">${s.totalCount ?? state.vocItems.length}</strong></div>
+    `;
+  }
+
+  const themesEl = document.getElementById('voc-themes-table');
+  if (themesEl) {
+    const themes = s.byTheme || [];
+    themesEl.innerHTML = themes.length
+      ? themes
+          .map(
+            (t) => `<div class="voc-theme-row">
+              <div>
+                <strong>${esc(t.label)}</strong>
+                <div class="muted-text" style="font-size:12px;">${t.count} signal${t.count === 1 ? '' : 's'} across ${t.accountCount || 1} account${(t.accountCount || 1) === 1 ? '' : 's'}</div>
+              </div>
+              <strong class="mono-num accent-emerald">${fmtCents(t.totalArrCents || 0)} ARR</strong>
+            </div>`
+          )
+          .join('')
+      : '<p class="muted-text">No VoC signals captured yet. Submissions from Client Portals or QBR notes appear here ranked by ARR.</p>';
+  }
+
+  const listEl = document.getElementById('voc-items-list');
+  if (!listEl) return;
+  const sentFilter = document.getElementById('voc-filter-sentiment')?.value || 'all';
+  const statusFilter = document.getElementById('voc-filter-status')?.value || 'all';
+  const canManage = ['owner', 'manager'].includes(state.user?.workspaceRole || 'owner');
+
+  const filtered = state.vocItems.filter((item) => {
+    if (sentFilter !== 'all' && item.sentiment !== sentFilter) return false;
+    if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+    return true;
+  });
+
+  if (!filtered.length) {
+    listEl.innerHTML = '<p class="muted-text">No Voice of Customer entries match this filter.</p>';
+    return;
+  }
+
+  listEl.innerHTML = filtered
+    .map(
+      (v) => `
+      <div class="delivery-row">
+        <div class="card-head-row">
+          <div>
+            <strong>${esc(v.title)}</strong>
+            <span class="muted-text" style="margin-left:8px;font-size:12px;">${esc(v.customerCompany || 'Account')} (${esc(v.contactName || 'Contact')}) &middot; ${fmtCents(v.customerAcvCents || v.arrImpactCents || 0)} ARR</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            ${v.npsScore !== null && v.npsScore !== undefined ? `<span class="status-badge voc-badge-${esc(v.sentiment)}">NPS ${v.npsScore}/10</span>` : `<span class="status-badge voc-badge-${esc(v.sentiment)}">${esc(labelOf(v.sentiment))}</span>`}
+            <span class="status-badge">${esc(labelOf(v.theme))}</span>
+          </div>
+        </div>
+        ${v.body ? `<p class="muted-text" style="margin:6px 0;font-size:13.5px;">"${esc(v.body)}"</p>` : ''}
+        <div class="card-head-row" style="margin-top:6px;">
+          <span class="micro-label">${fmtDateShort(v.createdAt)}</span>
+          ${
+            canManage
+              ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                   <select class="select-input voc-stage-select" data-id="${v.id}" style="padding:4px 8px;font-size:12px;">
+                     ${['new', 'under_review', 'planned', 'shipped', 'closed'].map((st) => `<option value="${st}" ${v.status === st ? 'selected' : ''}>${esc(labelOf(st))}</option>`).join('')}
+                   </select>
+                   ${
+                     v.status !== 'shipped'
+                       ? `<button type="button" class="btn btn-emerald btn-sm voc-notify-shipped-btn" data-id="${v.id}">Ship &amp; Notify Client</button>`
+                       : `<span class="status-badge is-emerald">Shipped</span>`
+                   }
+                 </div>`
+              : `<span class="status-badge">${esc(labelOf(v.status))}</span>`
+          }
+        </div>
+      </div>`
+    )
+    .join('');
+
+  listEl.querySelectorAll('.voc-stage-select').forEach((sel) => {
+    sel.addEventListener('change', async () => {
+      try {
+        await apiFetch(`/api/voc/${sel.dataset.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: sel.value })
+        });
+        showToast(`Updated roadmap stage to ${labelOf(sel.value)}.`);
+        loadVocView();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+
+  listEl.querySelectorAll('.voc-notify-shipped-btn').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      withButtonBusy(btn, 'Notifying...', async () => {
+        try {
+          await apiFetch(`/api/voc/${btn.dataset.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: 'shipped', notifyCustomerShipped: true })
+          });
+          showToast('Marked Shipped and emailed closed-loop update to the customer!');
+          loadVocView();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      })
+    );
+  });
+}
+
+// ==================== RENEWAL OFFERS, UPGRADE QUEUE & PRINTABLE AP/AR CREDIT MEMO ====================
+function openRenewalOfferModal(preselectCustomerId = '', triggerEl = document.activeElement) {
+  const sel = document.getElementById('offer-customer');
+  if (sel && state.customers.length) {
+    sel.innerHTML = state.customers
+      .map((c) => `<option value="${c.id}">${esc(c.companyName)} (${esc(c.contactName)} | ${fmtCents(c.acvCents)})</option>`)
+      .join('');
+    if (preselectCustomerId) sel.value = preselectCustomerId;
+    const picked = state.customers.find((c) => c.id === sel.value) || state.customers[0];
+    if (picked) {
+      document.getElementById('offer-contract-val').value = Math.round((picked.acvCents || 2400000) / 100);
+      document.getElementById('offer-max-disc').value = Math.round((picked.renewalTargetCents || 240000) / 100);
+      document.getElementById('offer-renewal-date').value = picked.renewalDate || '';
+      document.getElementById('offer-title').value = `${picked.companyName} Earned Renewal Offer`;
+    }
+  }
+  openModal('renewal-offer-modal', triggerEl);
+}
+
+function renderRenewalOffers() {
+  const el = document.getElementById('renewal-offers-list');
+  if (!el) return;
+  if (!state.offers.length) {
+    el.innerHTML = '<p class="muted-text">No active renewal offers yet. Click "+ Create Renewal Offer" to send a personalized 1-click offer with 1/2/3-year term options.</p>';
+    return;
+  }
+  el.innerHTML = state.offers
+    .slice(0, 12)
+    .map(
+      (o) => `
+      <div class="delivery-row">
+        <div class="card-head-row">
+          <div>
+            <strong>${esc(o.customerCompany)} &middot; ${esc(o.title)}</strong>
+            <div class="muted-text" style="font-size:12px;">ACV ${fmtCents(o.contractValueCents)} | Max Credit ${fmtCents(o.maxDiscountCents)} | Selected Term: <strong>${o.selectedTermYears || 1}-Year</strong>${o.viewedAt ? ` | Viewed ${fmtDateShort(o.viewedAt)}` : ''}</div>
+          </div>
+          <span class="status-badge ${o.status === 'accepted' ? 'is-emerald' : 'is-amber'}">${esc(labelOf(o.status))}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+          <button type="button" class="btn btn-ink btn-sm preview-offer-btn" data-token="${esc(o.offerToken)}">Preview Offer Page</button>
+          <button type="button" class="btn btn-outline btn-sm copy-offer-url-btn" data-url="${esc(o.offerUrl || `${window.location.origin}/#offer/${o.offerToken}`)}">Copy 1-Click Offer Link</button>
+        </div>
+      </div>`
+    )
+    .join('');
+
+  el.querySelectorAll('.preview-offer-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setActiveView('portal', '', { skipLoad: true, preserveUrl: true });
+      loadOfferByToken(btn.dataset.token);
+    });
+  });
+
+  el.querySelectorAll('.copy-offer-url-btn').forEach((btn) => {
+    btn.addEventListener('click', () => copyText(btn.dataset.url, 'Copied 1-click Renewal Offer link!'));
+  });
+}
+
+function renderUpgradeClaimsQueue() {
+  const el = document.getElementById('upgrade-claims-queue');
+  if (!el) return;
+  const canManage = ['owner', 'manager'].includes(state.user?.workspaceRole || 'owner');
+  if (!state.upgradeClaims.length) {
+    el.innerHTML = '<p class="muted-text">No non-tangible upgrade requests yet. When accounts trade earned credits for seats, usage packs, or add-ons, they appear here for provisioning.</p>';
+    return;
+  }
+  el.innerHTML = state.upgradeClaims
+    .slice(0, 12)
+    .map(
+      (u) => `
+      <div class="delivery-row">
+        <div class="card-head-row">
+          <div>
+            <strong>${esc(u.customerCompany)} &middot; ${esc(u.title || u.upgradeTitle)}</strong>
+            <div class="muted-text" style="font-size:12px;">${esc(labelOf(u.category || u.upgradeCategory))} | ${fmtCents(u.creditCostCents)} earned credit</div>
+          </div>
+          <span class="status-badge ${u.status === 'provisioned' ? 'is-emerald' : u.status === 'declined' ? 'is-danger' : 'is-amber'}">${esc(labelOf(u.status))}</span>
+        </div>
+        ${
+          canManage && u.status === 'requested'
+            ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                 <button type="button" class="btn btn-emerald btn-sm provision-upgrade-btn" data-id="${u.id}">Mark Provisioned &amp; Email Client</button>
+                 <button type="button" class="btn btn-danger-outline btn-sm cancel-upgrade-btn" data-id="${u.id}">Decline</button>
+               </div>`
+            : ''
+        }
+      </div>`
+    )
+    .join('');
+
+  el.querySelectorAll('.provision-upgrade-btn').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      withButtonBusy(btn, 'Provisioning...', async () => {
+        try {
+          await apiFetch(`/api/offers/upgrades/${btn.dataset.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: 'provisioned' })
+          });
+          showToast('Upgrade marked provisioned and confirmation emailed to client.');
+          loadVerifyView();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      })
+    );
+  });
+
+  el.querySelectorAll('.cancel-upgrade-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await apiFetch(`/api/offers/upgrades/${btn.dataset.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'declined' })
+        });
+        showToast('Upgrade request declined and credit returned to account balance.');
+        loadVerifyView();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+}
+
+async function openCreditMemoModal(code, triggerEl = document.activeElement) {
+  const area = document.getElementById('credit-memo-print-area');
+  openModal('credit-memo-modal', triggerEl);
+  area.innerHTML = '<p class="muted-text">Loading AP/AR Credit Memo...</p>';
+  try {
+    const data = await apiFetch(`/api/instruments/${encodeURIComponent(code)}/memo`);
+    const m = data.memo;
+    state.activeMemoData = m;
+    const issuerName = m.issuer?.workspaceName || state.workspace?.name || 'Issuer';
+    const acct = m.account || { companyName: 'Account', contactName: '', contactEmail: '', renewalDate: 'TBD', financeContacts: [] };
+    const safeLogo = safeImgSrc(m.issuer?.logoUrl);
+    area.innerHTML = `
+      <div class="credit-memo-header">
+        <div>
+          ${safeLogo ? `<img src="${esc(safeLogo)}" alt="${esc(issuerName)}" style="height:34px;max-width:140px;object-fit:contain;margin-bottom:6px;display:block;" />` : ''}
+          <h3 style="margin:0;">CREDIT MEMORANDUM</h3>
+          <div class="muted-text" style="font-size:13px;">Issued by <strong>${esc(issuerName)}</strong></div>
+        </div>
+        <div style="text-align:right;">
+          <div class="mono-val" style="font-size:18px;font-weight:800;">${esc(m.memoNumber)}</div>
+          <div class="muted-text" style="font-size:12px;">Issued: ${fmtDateShort(m.issuedAt)}</div>
+          ${m.expiresAt ? `<div class="muted-text" style="font-size:12px;">Valid Until: ${fmtDateShort(m.expiresAt)}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="two-col-inputs" style="margin-bottom:14px;">
+        <div>
+          <span class="micro-label">BILL TO / ACCOUNT</span>
+          <div><strong>${esc(acct.companyName)}</strong></div>
+          <div style="font-size:13px;">${esc(acct.contactName)} (${esc(acct.contactEmail)})</div>
+          ${acct.financeContacts?.length ? `<div class="muted-text" style="font-size:12px;">Finance/AP CC: ${acct.financeContacts.map((f) => esc(f.email)).join(', ')}</div>` : ''}
+        </div>
+        <div>
+          <span class="micro-label">ACCOUNTING REFERENCE</span>
+          <div style="font-size:13px;">Invoice / PO Ref: <strong>${esc(m.invoiceRef || 'Next Renewal Invoice')}</strong></div>
+          <div style="font-size:13px;">Contract Renewal Date: <strong>${esc(acct.renewalDate || 'TBD')}</strong></div>
+          <div style="font-size:13px;">Status: <strong>${esc(labelOf(m.status))}</strong></div>
+        </div>
+      </div>
+
+      <table class="credit-memo-table">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>Original Credit</th>
+            <th>Applied to Date</th>
+            <th>Open Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${esc(m.notes || m.activity?.title || 'Earned Customer Advocacy Renewal Credit')}</td>
+            <td class="mono-num">${fmtCents(m.amountCents, { exact: true })}</td>
+            <td class="mono-num">${fmtCents(m.redeemedCents, { exact: true })}</td>
+            <td class="mono-num"><strong>${fmtCents(m.remainingCents, { exact: true })}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      ${
+        m.redemptionHistory?.length
+          ? `<div style="margin-top:10px;">
+               <span class="micro-label">APPLICATION HISTORY</span>
+               ${m.redemptionHistory
+                 .map(
+                   (h) => `<div style="font-size:12px;margin-top:4px;">${fmtDateShort(h.redeemedAt)}: Applied ${fmtCents(h.amountCents, { exact: true })} (Ref: ${esc(h.invoiceRef || 'Invoice')})</div>`
+                 )
+                 .join('')}
+             </div>`
+          : ''
+      }
+      <p class="muted-text" style="font-size:11.5px;margin-top:16px;border-top:1px dashed #D3CBC0;padding-top:10px;">
+        Reference <strong>${esc(m.memoNumber)}</strong> on your renewal remittance or AP ledger. Non-transferable earned credit issued under ${esc(issuerName)} customer advocacy terms.${m.issuer?.whiteLabelEnabled ? '' : ' Generated via EarnDown.'}
+      </p>
+    `;
+  } catch (err) {
+    area.innerHTML = `<p class="muted-text">${esc(err.message)}</p>`;
+  }
+}
+
 async function loadVerifyView() {
   syncAuthGates();
   if (!state.user) return;
   try {
-    const [subData, alertData, instData, custData] = await Promise.all([
+    const [subData, alertData, instData, custData, offerData] = await Promise.all([
       apiFetch('/api/submissions'),
       apiFetch('/api/alerts'),
       apiFetch('/api/instruments'),
-      apiFetch('/api/customers')
+      apiFetch('/api/customers'),
+      apiFetch('/api/offers').catch(() => ({ offers: [], upgradeClaims: [] }))
     ]);
     state.submissions = subData.submissions || [];
     state.proofAssets = subData.proofAssets || [];
@@ -2764,15 +3531,19 @@ async function loadVerifyView() {
     state.alerts = alertData.alerts || [];
     state.instruments = instData.instruments || [];
     state.customers = custData.customers || [];
+    state.offers = offerData.offers || [];
+    state.upgradeClaims = offerData.upgradeClaims || [];
     state.selectedSubIds.clear();
 
     const custSel = document.getElementById('inst-customer');
     custSel.innerHTML = state.customers
-      .map((c) => `<option value="${c.id}">${esc(c.contactName)} (${esc(c.companyName)})</option>`)
+      .map((c) => `<option value="${c.id}">${esc(c.companyName)} (${esc(c.contactName)})</option>`)
       .join('');
 
     updateNavAlertPill(alertData.unreadCount || 0);
     renderRoiKpis(alertData.metrics);
+    renderRenewalOffers();
+    renderUpgradeClaimsQueue();
     renderMerchantAlerts(state.alerts, alertData.unreadCount || 0);
     renderInstrumentsLedger();
     renderSubmissionsQueue();
@@ -2787,12 +3558,11 @@ async function loadVerifyView() {
 
 function renderRoiKpis(metrics = {}) {
   const l = state.roiLedger || {};
-  const attrCents = Number(l.dtcAttributedRevenueCents || 0);
   document.getElementById('roi-kpi-strip').innerHTML = `
-    <div class="kpi-box"><span class="micro-label">UNREDEEMED EXPOSURE</span><strong class="mono-num" style="color:${metrics.thresholdExceeded ? '#8A5804' : 'var(--ink)'};">${fmtCents(metrics.totalExposureCents || 0, { exact: true })}</strong></div>
-    <div class="kpi-box"><span class="micro-label">CREDITS REDEEMED</span><strong class="mono-num accent-emerald">${fmtCents(metrics.totalRedeemedCents || 0, { exact: true })}</strong></div>
-    <div class="kpi-box"><span class="micro-label">${attrCents > 0 ? 'SHOPIFY ATTRIBUTED REV' : 'MARGIN PROTECTED'}</span><strong class="mono-num accent-emerald">${fmtCents(attrCents > 0 ? attrCents : l.cashMarginProtectedCents || 0)}</strong></div>
-    <div class="kpi-box"><span class="micro-label">BRAND ASSETS &middot; K-FACTOR</span><strong class="mono-num">${l.uploadedAssetsCount || 0} files &middot; ${l.kFactor ?? 0}x</strong></div>
+    <div class="kpi-box"><span class="micro-label">OPEN CREDIT EXPOSURE</span><strong class="mono-num" style="color:${metrics.thresholdExceeded ? '#8A5804' : 'var(--ink)'};">${fmtCents(metrics.totalExposureCents || 0, { exact: true })}</strong></div>
+    <div class="kpi-box"><span class="micro-label">CREDITS APPLIED</span><strong class="mono-num accent-emerald">${fmtCents(metrics.totalRedeemedCents || 0, { exact: true })}</strong></div>
+    <div class="kpi-box"><span class="micro-label">ARR MARGIN PROTECTED</span><strong class="mono-num accent-emerald">${fmtCents(l.cashMarginProtectedCents || 0)}</strong></div>
+    <div class="kpi-box"><span class="micro-label">ACTIVE OFFERS &middot; UPGRADES</span><strong class="mono-num">${state.offers.length} offers &middot; ${state.upgradeClaims.length} upgrades</strong></div>
   `;
 }
 
@@ -2803,14 +3573,14 @@ function renderMerchantAlerts(alerts = state.alerts, unreadCount = null) {
 
   const filtered = alerts.filter((a) => {
     if (state.alertUnreadOnly && a.acknowledged) return false;
-    if (state.alertFilter === 'action') return a.severity === 'critical' || a.alertType === 'referral_lead' || a.alertType === 'cap_reached';
+    if (state.alertFilter === 'action') return a.severity === 'critical' || a.alertType === 'referral_lead' || a.alertType === 'voc_renewal_risk' || a.alertType === 'renewal_term_selected' || a.alertType === 'cap_reached';
     if (state.alertFilter === 'warning') return a.severity === 'warning' || a.severity === 'critical';
     if (state.alertFilter === 'info') return a.severity === 'info';
     return true;
   });
 
   if (!filtered.length) {
-    el.innerHTML = '<p class="muted-text">No alerts match this filter. Alerts fire automatically on exposure spikes, warm referral leads, redemptions, and uploads.</p>';
+    el.innerHTML = '<p class="muted-text">No alerts match this filter. Alerts fire automatically on VoC renewal risks, multi-year lock-ins, upgrade requests, warm referrals, and exposure spikes.</p>';
     return;
   }
 
@@ -2881,10 +3651,10 @@ function renderInstrumentsLedger() {
   });
 
   const countLbl = document.getElementById('ledger-count-label');
-  if (countLbl) countLbl.textContent = `${filtered.length} code${filtered.length === 1 ? '' : 's'}`;
+  if (countLbl) countLbl.textContent = `${filtered.length} note${filtered.length === 1 ? '' : 's'}`;
 
   if (!filtered.length) {
-    el.innerHTML = '<p class="muted-text">No matching Shopify codes, vouchers, or Credit Notes.</p>';
+    el.innerHTML = '<p class="muted-text">No matching Credit Notes or account credits.</p>';
     return;
   }
 
@@ -2901,9 +3671,10 @@ function renderInstrumentsLedger() {
           <span class="status-badge ${isOpen ? 'is-emerald' : i.status === 'revoked' ? 'is-danger' : ''}">${esc(labelOf(i.status))} | ${fmtCents(i.remainingCents, { exact: true })} / ${fmtCents(i.amountCents, { exact: true })}</span>
         </div>
         <div class="card-head-row" style="margin-top:4px;">
-          <span class="muted-text">${esc(i.customerName)} &middot; ${esc(labelOf(i.instrumentType))}${i.invoiceRef ? ` | Ref: ${esc(i.invoiceRef)}` : ''}${i.expiresAt ? ` | Exp ${fmtDateShort(i.expiresAt)}` : ''}</span>
+          <span class="muted-text">${esc(i.customerCompany || i.customerName)} &middot; ${esc(labelOf(i.instrumentType))}${i.invoiceRef ? ` | Ref: ${esc(i.invoiceRef)}` : ''}${i.expiresAt ? ` | Exp ${fmtDateShort(i.expiresAt)}` : ''}</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${isOpen ? `<button type="button" class="btn btn-ink btn-sm prefill-redeem-btn" data-code="${esc(i.code)}">Look Up &amp; Redeem</button>` : ''}
+            <button type="button" class="btn btn-outline btn-sm ledger-memo-btn" data-code="${esc(i.code)}">Printable Memo</button>
+            ${isOpen ? `<button type="button" class="btn btn-ink btn-sm prefill-redeem-btn" data-code="${esc(i.code)}">Look Up &amp; Apply</button>` : ''}
             ${canUndo ? `<button type="button" class="btn btn-outline btn-sm ledger-undo-btn" data-code="${esc(i.code)}">Undo</button>` : ''}
             ${isOpen && canManage ? `<button type="button" class="btn btn-danger-outline btn-sm ledger-revoke-btn" data-code="${esc(i.code)}">Revoke</button>` : ''}
           </div>
@@ -2912,8 +3683,12 @@ function renderInstrumentsLedger() {
       })
       .join('') +
     (filtered.length > visible.length
-      ? `<button type="button" class="btn btn-outline btn-sm btn-full" id="btn-more-ledger" style="margin-top:8px;">Load More Codes (${filtered.length - visible.length} remaining)</button>`
+      ? `<button type="button" class="btn btn-outline btn-sm btn-full" id="btn-more-ledger" style="margin-top:8px;">Load More Notes (${filtered.length - visible.length} remaining)</button>`
       : '');
+
+  el.querySelectorAll('.ledger-memo-btn').forEach((btn) => {
+    btn.addEventListener('click', () => openCreditMemoModal(btn.dataset.code, btn));
+  });
 
   el.querySelectorAll('.prefill-redeem-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3216,7 +3991,7 @@ async function handleExportAssets(format) {
   }
   await downloadAuthFile(
     `/api/assets/export?format=${encodeURIComponent(format)}&clearedOnly=${clearedOnly}`,
-    `vouchdrop-assets.${format === 'presskit' ? 'html' : format}`
+    `earndown-assets.${format === 'presskit' ? 'html' : format}`
   );
   showToast(`Exported ${clearedOnly === '1' ? 'rights-cleared ' : ''}brand assets (${format.toUpperCase()}).`);
 }
@@ -3227,36 +4002,45 @@ function renderProofWall() {
     ws && ws.plan !== 'free' && ws.whiteLabelEnabled && ws.customDomain && ws.customDomainVerified
       ? `https://${ws.customDomain}`
       : window.location.origin;
-  const snippet = `<script src="${embedOrigin}/proof-embed.js" data-vouchdrop-slug="${esc(ws?.slug || 'your-slug')}" async></script>`;
+  const snippet = `<script src="${embedOrigin}/proof-embed.js" data-earndown-slug="${esc(ws?.slug || 'your-slug')}" async></script>`;
   document.getElementById('proof-embed-snippet').textContent = snippet;
 
   const grid = document.getElementById('proof-wall-grid');
   const canManage = ['owner', 'manager'].includes(state.user?.workspaceRole || 'owner');
   if (!state.proofAssets.length) {
-    grid.innerHTML = '<p class="muted-text">Consented spotlights publish here automatically upon approval.</p>';
+    grid.innerHTML = '<p class="muted-text">Consented B2B case studies and executive quotes publish here automatically upon approval.</p>';
     return;
   }
   grid.innerHTML = state.proofAssets
     .map((p) => {
       const img = safeImgSrc(p.imageUrl);
       const isPub = p.published !== false;
+      const rfpCopy = `${p.headline}${p.metricsHighlight ? ` (${p.metricsHighlight})` : ''}\n"${p.quote}"\n- ${p.authorName}${p.authorTitle ? `, ${p.authorTitle}` : ''}${p.customerCompany ? ` at ${p.customerCompany}` : ''}`;
       return `
       <article class="feature-card" style="${isPub ? '' : 'opacity:0.55;'}">
         <div class="card-head-row">
           <span class="status-badge ${isPub ? 'is-emerald' : 'is-amber'}">${esc(isPub ? labelOf(p.assetType) : 'Hidden from Wall')}</span>
+          ${p.metricsHighlight ? `<span class="status-badge" style="background:var(--ink);color:var(--white);">${esc(p.metricsHighlight)}</span>` : ''}
+        </div>
+        ${img ? `<img src="${esc(img)}" alt="${esc(p.headline)}" style="width:100%;max-height:150px;object-fit:cover;border:1.5px solid var(--ink);margin:8px 0;" />` : ''}
+        <h4>${esc(p.headline)}</h4>
+        <p class="muted-text">"${esc(p.quote)}"</p>
+        <span class="micro-label" style="margin-top:8px;">${esc(p.authorName)}${p.authorTitle ? `, ${esc(p.authorTitle)}` : ''}${p.customerCompany ? ` | ${esc(p.customerCompany)}` : ''}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" class="btn btn-ink btn-sm copy-rfp-btn" data-rfp="${esc(rfpCopy)}">Copy for Sales Deck / RFP</button>
           ${
             canManage
               ? `<button type="button" class="btn btn-outline btn-sm toggle-proof-btn" data-id="${p.id}" data-pub="${isPub}">${isPub ? 'Hide' : 'Republish'}</button>`
               : ''
           }
         </div>
-        ${img ? `<img src="${esc(img)}" alt="${esc(p.headline)}" style="width:100%;max-height:150px;object-fit:cover;border:1.5px solid var(--ink);margin:8px 0;" />` : ''}
-        <h4>${esc(p.headline)}</h4>
-        <p class="muted-text">"${esc(p.quote)}"</p>
-        <span class="micro-label" style="margin-top:8px;">${esc(p.authorName)}${p.customerCompany ? ` | ${esc(p.customerCompany)}` : ''}</span>
       </article>`;
     })
     .join('');
+
+  grid.querySelectorAll('.copy-rfp-btn').forEach((btn) => {
+    btn.addEventListener('click', () => copyText(btn.dataset.rfp, 'Copied executive proof card for sales deck / RFP!'));
+  });
 
   grid.querySelectorAll('.toggle-proof-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -3266,7 +4050,7 @@ function renderProofWall() {
           method: 'PATCH',
           body: JSON.stringify({ published: nextPub })
         });
-        showToast(nextPub ? 'Republished to Verified Proof Wall.' : 'Hidden from public Proof Wall.');
+        showToast(nextPub ? 'Republished to Sales Proof Wall.' : 'Hidden from public Proof Wall.');
         loadVerifyView();
       } catch (err) {
         showToast(err.message, true);
@@ -3326,7 +4110,7 @@ function renderDnsStatusBox() {
   if (!dns || !dns.customDomain) {
     badge.textContent = 'NOT CONFIGURED';
     badge.className = 'status-badge';
-    txt.innerHTML = 'Save a custom domain above (e.g., <code>club.yourbrand.com</code>) on any paid plan, then point a CNAME to <code>clubs.vouchdrop.com</code> and click Verify DNS.';
+    txt.innerHTML = 'Save a custom domain above (e.g., <code>renewals.yourcompany.com</code>) on any paid plan, then point a CNAME to <code>portal.earndown.com</code> and click Verify DNS.';
     if (btn) btn.disabled = true;
     return;
   }
@@ -3334,7 +4118,7 @@ function renderDnsStatusBox() {
   if (dns.verified) {
     badge.textContent = 'DNS VERIFIED';
     badge.className = 'status-badge is-emerald';
-    txt.innerHTML = `<strong>https://${esc(dns.customDomain)}</strong> is verified and active across all Member Pass emails, Counter QR codes, and Proof Wall embeds.`;
+    txt.innerHTML = `<strong>https://${esc(dns.customDomain)}</strong> is verified and active across all Client Portal links, Renewal Offers, and Proof Wall embeds.`;
   } else {
     badge.textContent = 'PENDING DNS';
     badge.className = 'status-badge is-amber';
@@ -3350,15 +4134,15 @@ function renderSettingsWhiteLabelPreview() {
   const domain = document.getElementById('set-custom-domain')?.value.trim() || state.workspace.customDomain;
   const color = safeColor(document.getElementById('set-brand-color')?.value || state.workspace.brandColor);
   const wl = Boolean(document.getElementById('set-white-label')?.checked);
-  const pts = document.getElementById('set-points-label')?.value.trim() || 'Points';
+  const pts = document.getElementById('set-points-label')?.value.trim() || 'Renewal Credits';
   const logoSrc = safeImgSrc(state.pendingLogoDataUrl || (!state.clearLogoRequested && (document.getElementById('set-logo-url')?.value.trim() || state.workspace.logoUrl)));
   const fg = isLightHex(color) ? '#11211B' : '#FFFDF8';
   const isFree = state.workspace.plan === 'free';
   const wlNote = wl
     ? isFree
-      ? 'Preview mode on Free plan: upgrade to Local & SMB ($39/mo annual) to publish White-Label & Store Logo live.'
-      : '100% White-Label: zero VouchDrop branding on Member Pass & emails.'
-    : 'Free tier displays a subtle Powered by VouchDrop badge.';
+      ? 'Preview mode on Free Sandbox: upgrade to Agency & Services ($79/mo annual) to publish White-Label & Company Logo live.'
+      : '100% White-Label: zero EarnDown branding on Client Portal, Renewal Offers & emails.'
+    : 'Free Sandbox displays a subtle Powered by EarnDown badge.';
 
   el.innerHTML = `
     <div style="border:2px solid var(--ink);border-top:6px solid ${color};background:var(--paper);padding:16px;margin-top:8px;">
@@ -3367,10 +4151,10 @@ function renderSettingsWhiteLabelPreview() {
           ${logoSrc ? `<img src="${esc(logoSrc)}" alt="${esc(name)}" style="height:36px;max-width:120px;object-fit:contain;flex-shrink:0;" />` : `<span class="portal-brand-seal" style="width:36px;height:36px;font-size:14px;background:${color};color:${fg};">${esc(brandInitials(name))}</span>`}
           <div style="min-width:0;overflow-wrap:anywhere;">
             <strong>${esc(name)}</strong>
-            <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(wl && domain ? domain : `vouchdrop.com/${slug}`)}</div>
+            <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(wl && domain ? domain : `earndown.com/${slug}`)}</div>
           </div>
         </div>
-        <span class="status-badge" style="background:${color};color:${fg};border-color:var(--ink);">450 ${esc(pts)}</span>
+        <span class="status-badge" style="background:${color};color:${fg};border-color:var(--ink);">1,500 ${esc(pts)}</span>
       </div>
       <div class="muted-text" style="font-size:11.5px;margin-top:10px;">${wlNote}</div>
     </div>
@@ -3465,6 +4249,49 @@ async function loadTeamMembers() {
   }
 }
 
+function renderUpgradeCatalogEditor() {
+  const el = document.getElementById('upgrade-catalog-list');
+  if (!el) return;
+  const list = state.upgradeCatalogDraft || [];
+  if (!list.length) {
+    el.innerHTML = '<p class="muted-text" style="font-size:12.5px;margin:0;">No non-tangible upgrade options configured yet. Add one below (e.g., +5 User Seats or 100k API Calls).</p>';
+    return;
+  }
+  el.innerHTML = list
+    .map(
+      (item, idx) => `
+      <div class="delivery-row" style="margin-bottom:0;">
+        <div class="card-head-row">
+          <div>
+            <strong>${esc(item.title)}</strong>
+            <span class="muted-text" style="margin-left:8px;font-size:12px;">${esc(labelOf(item.category))} | ${fmtCents(item.creditCostCents)} credit${item.quantityLabel ? ` | ${esc(item.quantityLabel)}` : ''}</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" class="upg-toggle-cb" data-idx="${idx}" ${item.active !== false ? 'checked' : ''} /> Active
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm upg-remove-btn" data-idx="${idx}" aria-label="Remove upgrade">&times;</button>
+          </div>
+        </div>
+      </div>`
+    )
+    .join('');
+
+  el.querySelectorAll('.upg-toggle-cb').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const idx = Number(cb.dataset.idx);
+      if (state.upgradeCatalogDraft[idx]) state.upgradeCatalogDraft[idx].active = cb.checked;
+    });
+  });
+
+  el.querySelectorAll('.upg-remove-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.upgradeCatalogDraft.splice(Number(btn.dataset.idx), 1);
+      renderUpgradeCatalogEditor();
+    });
+  });
+}
+
 async function loadSettingsView() {
   syncAuthGates();
   if (!state.user || !state.workspace) return;
@@ -3474,30 +4301,31 @@ async function loadSettingsView() {
     const ws = data.workspace;
     state.workspace = { ...state.workspace, ...ws };
     state.dnsInstructions = data.dnsInstructions || null;
+    state.upgradeCatalogDraft = Array.isArray(ws.upgradeCatalog) ? ws.upgradeCatalog.map((u) => ({ ...u })) : [];
     state.logoDirty = false;
     state.clearLogoRequested = false;
     state.pendingLogoDataUrl = '';
 
     document.getElementById('set-ws-name').value = ws.name || '';
     document.getElementById('set-slug').value = ws.slug || '';
-    document.getElementById('set-biz-type').value = ws.businessType || 'brick_and_mortar';
+    document.getElementById('set-biz-type').value = ws.businessType || 'saas';
     document.getElementById('set-club-title').value = ws.clubTitle || '';
     document.getElementById('set-logo-url').value = ws.logoUrl && ws.logoUrl.startsWith('http') ? ws.logoUrl : '';
     document.getElementById('set-custom-domain').value = ws.customDomain || '';
     document.getElementById('set-brand-color').value = safeColor(ws.brandColor);
     document.getElementById('set-white-label').checked = Boolean(ws.whiteLabelEnabled);
 
-    document.getElementById('set-points-label').value = ws.pointsLabel || 'Points';
-    document.getElementById('set-points-rate').value = ws.pointsPerDollar || 10;
-    document.getElementById('set-default-disc').value = ws.defaultDiscountPct || 15;
+    document.getElementById('set-points-label').value = ws.pointsLabel || 'Renewal Credits';
+    document.getElementById('set-points-rate').value = ws.pointsPerDollar || 1;
+    document.getElementById('set-default-disc').value = ws.defaultDiscountPct || 10;
     document.getElementById('set-cap-pct').value = ws.defaultAnnualCapPct || 15;
-    document.getElementById('set-expiry-days').value = ws.voucherExpiryDays || 180;
-    document.getElementById('set-freeform-rail').value = ws.freeformRewardRail || 'store_voucher';
-    document.getElementById('set-freeform-dollars').value = Number(((ws.freeformRewardCents ?? 1500) / 100).toFixed(2));
+    document.getElementById('set-expiry-days').value = ws.voucherExpiryDays || 365;
+    document.getElementById('set-freeform-rail').value = ws.freeformRewardRail || 'credit_note';
+    document.getElementById('set-freeform-dollars').value = Number(((ws.freeformRewardCents ?? 25000) / 100).toFixed(2));
     document.getElementById('set-freeform-enabled').checked = ws.freeformEnabled !== false;
-    document.getElementById('set-ref-welcome').value = Number(((ws.referralWelcomeCents ?? 1000) / 100).toFixed(2));
-    document.getElementById('set-ref-referrer').value = Number(((ws.referralReferrerCents ?? 1500) / 100).toFixed(2));
-    document.getElementById('set-alert-threshold').value = Math.round((ws.alertExposureThresholdCents || 100000) / 100);
+    document.getElementById('set-ref-welcome').value = Number(((ws.referralWelcomeCents ?? 25000) / 100).toFixed(2));
+    document.getElementById('set-ref-referrer').value = Number(((ws.referralReferrerCents ?? 50000) / 100).toFixed(2));
+    document.getElementById('set-alert-threshold').value = Math.round((ws.alertExposureThresholdCents || 500000) / 100);
     document.getElementById('set-alert-email').value = ws.alertEmail || '';
 
     document.getElementById('set-shopify-domain').value = ws.shopifyStoreDomain || '';
@@ -3514,15 +4342,16 @@ async function loadSettingsView() {
 
     document.getElementById('set-plan-badge').textContent = String(ws.plan || 'free').toUpperCase();
     document.getElementById('set-plan-meta').textContent =
-      `${ws.billingCycle || 'monthly'} billing | ${data.entitlements.paid ? 'White-Label + Store Logo + Custom Domain UNLOCKED' : 'Upgrade to any paid plan ($39/mo annual) for White-Label & Store Logo'}`;
+      `${ws.billingCycle || 'monthly'} billing | ${data.entitlements.paid ? 'White-Label + Company Logo + Custom Domain UNLOCKED' : 'Upgrade to any paid plan ($79/mo annual) for White-Label & Company Logo'}`;
 
     const u = state.usage || {};
     document.getElementById('set-usage-meters').innerHTML = `
-      <div class="delivery-row" style="margin-bottom:0;"><div class="card-head-row"><span>Members</span><strong class="mono-num">${u.customersUsed ?? 0} / ${u.customerLimit ?? 25}</strong></div></div>
-      <div class="delivery-row" style="margin-bottom:0;"><div class="card-head-row"><span>A La Carte Tasks</span><strong class="mono-num">${u.bountiesUsed ?? 0} / ${u.bountyLimit ?? 6}</strong></div></div>
+      <div class="delivery-row" style="margin-bottom:0;"><div class="card-head-row"><span>Company Accounts</span><strong class="mono-num">${u.customersUsed ?? 0} / ${u.customerLimit ?? 10}</strong></div></div>
+      <div class="delivery-row" style="margin-bottom:0;"><div class="card-head-row"><span>Advocacy Activities</span><strong class="mono-num">${u.bountiesUsed ?? 0} / ${u.bountyLimit ?? 6}</strong></div></div>
       <div class="delivery-row" style="margin-bottom:0;"><div class="card-head-row"><span>Team Seats</span><strong class="mono-num">${u.seatsUsed ?? 1} / ${u.seatLimit ?? 1}</strong></div></div>
-      <div class="delivery-row" style="margin-bottom:0;"><div class="card-head-row"><span>Uploaded Brand Assets</span><strong class="mono-num">${u.assetsUsed ?? 0}</strong></div></div>
+      <div class="delivery-row" style="margin-bottom:0;"><div class="card-head-row"><span>Client Assets</span><strong class="mono-num">${u.assetsUsed ?? 0}</strong></div></div>
     `;
+    renderUpgradeCatalogEditor();
     renderDnsStatusBox();
     renderSettingsWhiteLabelPreview();
     setActiveSettingsTab(state.activeSettingsTab || 'branding');
@@ -3548,12 +4377,13 @@ async function handleSettingsSave(evt) {
         pointsPerDollar: Number(document.getElementById('set-points-rate').value),
         defaultDiscountPct: Number(document.getElementById('set-default-disc').value),
         defaultAnnualCapPct: Number(document.getElementById('set-cap-pct').value),
-        voucherExpiryDays: Number(document.getElementById('set-expiry-days').value || 180),
+        voucherExpiryDays: Number(document.getElementById('set-expiry-days').value || 365),
         freeformEnabled: document.getElementById('set-freeform-enabled').checked,
         freeformRewardRail: document.getElementById('set-freeform-rail').value,
         freeformRewardDollars: Number(document.getElementById('set-freeform-dollars').value || 0),
         referralWelcomeDollars: Number(document.getElementById('set-ref-welcome').value || 0),
         referralReferrerDollars: Number(document.getElementById('set-ref-referrer').value || 0),
+        upgradeCatalog: state.upgradeCatalogDraft,
         shopifyStoreDomain: document.getElementById('set-shopify-domain').value.trim(),
         shopifyAdminToken: document.getElementById('set-shopify-token').value.trim(),
         shopifyWebhookSecret: document.getElementById('set-shopify-wh-secret').value.trim(),
@@ -3579,14 +4409,16 @@ async function handleSettingsSave(evt) {
 
       const data = await apiFetch('/api/settings', { method: 'PATCH', body: JSON.stringify(payload) });
       state.workspace = { ...state.workspace, ...data.workspace };
+      state.upgradeCatalogDraft = Array.isArray(data.workspace.upgradeCatalog) ? data.workspace.upgradeCatalog.map((u) => ({ ...u })) : state.upgradeCatalogDraft;
       state.dnsInstructions = data.dnsInstructions || null;
       state.pendingLogoDataUrl = '';
       state.logoDirty = false;
       state.clearLogoRequested = false;
       renderHeaderAuth();
+      renderUpgradeCatalogEditor();
       renderDnsStatusBox();
       renderSettingsWhiteLabelPreview();
-      showToast('White-label branding, economics & integration settings saved.');
+      showToast('White-label branding, upgrade catalog & integration settings saved.');
     } catch (err) {
       showToast(err.message, true);
     }
@@ -3641,12 +4473,11 @@ async function init() {
       document.querySelectorAll('[data-roi-preset]').forEach((b) => b.classList.toggle('is-active', b === btn));
       const p = btn.dataset.roiPreset;
       const presets = {
-        local: { customers: 120, acv: 400 },
-        ecommerce_dtc: { customers: 250, acv: 400 },
-        smb: { customers: 90, acv: 6000 },
-        saas: { customers: 80, acv: 24000 }
+        saas: { customers: 60, acv: 24000 },
+        agencies: { customers: 25, acv: 60000 },
+        b2b_services: { customers: 80, acv: 18000 }
       };
-      const picked = presets[p] || presets.local;
+      const picked = presets[p] || presets.saas;
       document.getElementById('roi-customers').value = picked.customers;
       document.getElementById('roi-acv').value = picked.acv;
       updateRoiCalculator();
@@ -3773,7 +4604,7 @@ async function init() {
     handleUndoRedemption(state.lastRedeemedCode, e.currentTarget);
   });
   document.getElementById('btn-export-ledger-csv').addEventListener('click', () => {
-    downloadAuthFile('/api/instruments/export?format=csv', `${state.workspace?.slug || 'vouchdrop'}-ledger.csv`);
+    downloadAuthFile('/api/instruments/export?format=csv', `${state.workspace?.slug || 'earndown'}-ledger.csv`);
     showToast('Exported ledger CSV.');
   });
   document.getElementById('btn-send-expiry-reminders').addEventListener('click', (e) =>
@@ -4122,10 +4953,152 @@ async function init() {
     }
   });
 
+  // EarnDown B2B: Non-Tangible Upgrade Catalog add button
+  document.getElementById('btn-add-upgrade-item')?.addEventListener('click', () => {
+    const title = document.getElementById('upg-new-title')?.value.trim();
+    const category = document.getElementById('upg-new-cat')?.value || 'addon';
+    const costDollars = Number(document.getElementById('upg-new-cost')?.value || 0);
+    const quantityLabel = document.getElementById('upg-new-qty')?.value.trim() || '';
+    const description = document.getElementById('upg-new-desc')?.value.trim() || '';
+    if (!title || title.length < 2) {
+      showToast('Enter an upgrade title first (e.g., +5 Additional User Seats).', true);
+      return;
+    }
+    state.upgradeCatalogDraft.push({
+      id: `upg_${Date.now().toString(36)}`,
+      category,
+      title,
+      description,
+      creditCostCents: Math.max(0, Math.round(costDollars * 100)),
+      quantityLabel,
+      active: true
+    });
+    document.getElementById('upg-new-title').value = '';
+    document.getElementById('upg-new-cost').value = '';
+    document.getElementById('upg-new-qty').value = '';
+    document.getElementById('upg-new-desc').value = '';
+    renderUpgradeCatalogEditor();
+    showToast('Added upgrade option to draft. Click Save Settings to publish.');
+  });
+
+  // EarnDown B2B: 1-Click Renewal Offer modal triggers & submission
+  ['btn-open-offer-modal', 'btn-open-offer-modal-2', 'btn-open-offer-from-accounts'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', async (e) => {
+      if (!state.customers.length && state.user) {
+        const custData = await apiFetch('/api/customers').catch(() => ({ customers: [] }));
+        state.customers = custData.customers || [];
+      }
+      openRenewalOfferModal('', e.currentTarget);
+    });
+  });
+
+  document.getElementById('offer-customer')?.addEventListener('change', (e) => {
+    const picked = state.customers.find((c) => c.id === e.target.value);
+    if (!picked) return;
+    document.getElementById('offer-contract-val').value = Math.round((picked.acvCents || 2400000) / 100);
+    document.getElementById('offer-max-disc').value = Math.round((picked.renewalTargetCents || 240000) / 100);
+    document.getElementById('offer-renewal-date').value = picked.renewalDate || '';
+    document.getElementById('offer-title').value = `${picked.companyName} Earned Renewal Offer`;
+  });
+
+  document.getElementById('renewal-offer-form')?.addEventListener('submit', async (evt) => {
+    evt.preventDefault();
+    const form = evt.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    await withButtonBusy(submitBtn, 'Creating Offer...', async () => {
+      try {
+        const multiYearTerms = [
+          { years: 1, label: '1-Year Standard', termDiscountPct: 0, creditMultiplier: 1, bonusPerk: 'Standard earned credits' },
+          {
+            years: 2,
+            label: '2-Year Growth',
+            termDiscountPct: Number(document.getElementById('offer-yr2-disc').value || 8),
+            creditMultiplier: Number(document.getElementById('offer-yr2-mult').value || 1.5),
+            bonusPerk: document.getElementById('offer-yr2-perk').value.trim()
+          },
+          {
+            years: 3,
+            label: '3-Year Enterprise',
+            termDiscountPct: Number(document.getElementById('offer-yr3-disc').value || 15),
+            creditMultiplier: Number(document.getElementById('offer-yr3-mult').value || 2),
+            bonusPerk: document.getElementById('offer-yr3-perk').value.trim()
+          }
+        ];
+        const res = await apiFetch('/api/offers', {
+          method: 'POST',
+          body: JSON.stringify({
+            customerId: document.getElementById('offer-customer').value,
+            title: document.getElementById('offer-title').value.trim(),
+            renewalDate: document.getElementById('offer-renewal-date').value,
+            contractValueDollars: Number(document.getElementById('offer-contract-val').value || 0),
+            maxDiscountDollars: Number(document.getElementById('offer-max-disc').value || 0),
+            requiredActivities: Number(document.getElementById('offer-req-act').value || 2),
+            expiresInDays: Number(document.getElementById('offer-expires-days').value || 60),
+            personalNote: document.getElementById('offer-note').value.trim(),
+            multiYearTerms,
+            sendEmail: document.getElementById('offer-send-email').checked
+          })
+        });
+        closeModal('renewal-offer-modal');
+        showToast(res.emailed ? 'Renewal Offer created and emailed to champion!' : '1-Click Renewal Offer created!');
+        if (state.activeView === 'verify') loadVerifyView();
+        else setActiveView('verify');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+
+  // EarnDown B2B: Printable AP/AR Credit Memo modal actions
+  document.getElementById('btn-print-credit-memo')?.addEventListener('click', () => {
+    document.body.classList.add('printing-memo');
+    window.print();
+    setTimeout(() => document.body.classList.remove('printing-memo'), 400);
+  });
+
+  document.getElementById('btn-copy-memo-summary')?.addEventListener('click', () => {
+    const m = state.activeMemoData;
+    if (!m) return;
+    const summary = `CREDIT MEMO ${m.memoNumber}\nIssuer: ${m.issuer?.workspaceName || state.workspace?.name || 'EarnDown'}\nBill To: ${m.account?.companyName || m.account?.contactName || 'Client Account'} (${m.account?.contactName || ''} <${m.account?.contactEmail || ''}>)\nInvoice Ref: ${m.invoiceRef || 'Next Renewal Invoice'}\nOriginal Credit: ${fmtCents(m.amountCents || 0, { exact: true })} | Applied: ${fmtCents(m.redeemedCents || 0, { exact: true })} | Open Balance: ${fmtCents(m.remainingCents || 0, { exact: true })}\nReason: ${m.notes || m.activity?.bountyTitle || 'Earned Renewal Credit'}`;
+    copyText(summary, 'Copied AP/AR Credit Memo summary to clipboard.');
+  });
+
+  // EarnDown B2B: Embedded VoC Hub listeners
+  document.getElementById('btn-refresh-voc')?.addEventListener('click', loadVocView);
+  document.getElementById('voc-filter-sentiment')?.addEventListener('change', renderVocHub);
+  document.getElementById('voc-filter-status')?.addEventListener('change', renderVocHub);
+  document.getElementById('voc-create-form')?.addEventListener('submit', async (evt) => {
+    evt.preventDefault();
+    const form = evt.currentTarget;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const npsRaw = document.getElementById('voc-nps').value.trim();
+    await withButtonBusy(submitBtn, 'Logging...', async () => {
+      try {
+        await apiFetch('/api/voc', {
+          method: 'POST',
+          body: JSON.stringify({
+            customerId: document.getElementById('voc-customer').value,
+            theme: document.getElementById('voc-theme').value,
+            npsScore: npsRaw === '' ? null : Number(npsRaw),
+            title: document.getElementById('voc-title').value.trim(),
+            body: document.getElementById('voc-body').value.trim()
+          })
+        });
+        form.reset();
+        showToast('Logged Voice of Customer signal and updated ARR weights.');
+        loadVocView();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+
   try {
     const catalog = await apiFetch('/api/catalog', { noAuth: true });
     state.bountyTypes = catalog.bountyTypes || [];
     state.rewardRails = catalog.rewardRails || [];
+    state.upgradeCategories = catalog.upgradeCategories || [];
+    state.vocThemes = catalog.vocThemes || [];
     state.plans = catalog.plans || [];
   } catch {
     showToast('Could not load catalog. Please refresh.', true);
@@ -4138,8 +5111,16 @@ async function init() {
   renderPricingGrids();
   await hydrateSession();
 
-  // Branded path routing: /j/<slug>, /p/<token>, or /<slug>
+  // Branded path routing: /j/<slug>, /p/<token>, /o/<offerToken>, or /<slug>
   const pathRaw = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  if (pathRaw.startsWith('o/')) {
+    const offerTok = pathRaw.slice(2).split('/')[0];
+    if (offerTok) {
+      setActiveView('portal', '', { skipLoad: true, preserveUrl: true });
+      loadOfferByToken(offerTok);
+      return;
+    }
+  }
   if (pathRaw.startsWith('j/')) {
     const slug = pathRaw.slice(2).split('/')[0];
     if (slug) {
@@ -4163,6 +5144,11 @@ async function init() {
 
   const rawHash = window.location.hash.replace(/^#/, '');
   const cleanHash = rawHash.split('?')[0];
+  if (cleanHash.startsWith('offer/')) {
+    setActiveView('portal', '', { skipLoad: true, preserveUrl: true });
+    loadOfferByToken(cleanHash.slice('offer/'.length));
+    return;
+  }
   if (cleanHash.startsWith('reset-password/')) {
     openResetPasswordModal(cleanHash.slice('reset-password/'.length), false);
     return;
@@ -4185,9 +5171,17 @@ async function init() {
     return;
   }
 
-  // Custom brand domain resolution (e.g., club.yourbrand.com)
+  // Custom brand domain resolution (e.g., renewals.yourcompany.com)
   const host = window.location.hostname.toLowerCase();
-  if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.endsWith('.vouchdrop.com') && host !== 'vouchdrop.com') {
+  if (
+    host &&
+    host !== 'localhost' &&
+    host !== '127.0.0.1' &&
+    !host.endsWith('.earndown.com') &&
+    host !== 'earndown.com' &&
+    !host.endsWith('.vouchdrop.com') &&
+    host !== 'vouchdrop.com'
+  ) {
     try {
       const ctx = await apiFetch('/api/domain-context', { noAuth: true });
       if (ctx?.customDomainActive && ctx?.slug) {

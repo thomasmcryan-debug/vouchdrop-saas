@@ -1752,9 +1752,167 @@ body.is-member-portal .site-footer {
 @media (max-width: 680px) {
   .qr-distribution-grid,
   .counter-lookup-row,
-  .filter-grid-4 {
+  .filter-grid-4,
+  .three-col-inputs,
+  .term-grid,
+  .upgrade-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==================== EARNDOWN B2B RENEWALS, UPGRADES & VOC ==================== */
+.three-col-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.term-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+
+.term-card {
+  border: 2px solid var(--ink);
+  background: var(--white);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  text-align: left;
+}
+
+.term-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.term-card.is-selected {
+  border-color: var(--emerald);
+  background: #F0FAF5;
+  box-shadow: 5px 5px 0 var(--emerald);
+}
+
+.upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.upgrade-card {
+  border: 2px solid var(--ink);
+  background: var(--white);
+  padding: 16px;
+  box-shadow: 4px 4px 0 var(--ink);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nps-scale-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+
+.nps-btn {
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.nps-btn.is-active {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.nps-btn.is-detractor.is-active {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.nps-btn.is-promoter.is-active {
+  background: var(--emerald);
+  border-color: var(--emerald);
+}
+
+.voc-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  background: var(--paper);
+  margin-bottom: 8px;
+}
+
+.voc-badge-detractor {
+  background: #FDE8E8;
+  color: #9B1C1C;
+  border: 1px solid #9B1C1C;
+}
+
+.voc-badge-promoter {
+  background: #DEF7EC;
+  color: #03543F;
+  border: 1px solid #03543F;
+}
+
+.voc-badge-passive {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #92400E;
+}
+
+.credit-memo-sheet {
+  background: #FFFFFF;
+  border: 2px solid #11211B;
+  padding: 24px;
+  color: #11211B;
+}
+
+.credit-memo-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  border-bottom: 2px solid #11211B;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+
+.credit-memo-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0;
+  font-size: 13.5px;
+}
+
+.credit-memo-table th,
+.credit-memo-table td {
+  border: 1px solid #D3CBC0;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.credit-memo-table th {
+  background: #F5F0E5;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
 }
 
 @page {
@@ -1767,25 +1925,44 @@ body.is-member-portal .site-footer {
     visibility: hidden;
   }
 
+  .no-print {
+    display: none !important;
+  }
+
   .modal-backdrop,
   .modal-card {
     overflow: visible !important;
     max-height: none !important;
     background: none !important;
     box-shadow: none !important;
+    border: 0 !important;
   }
 
-  #standee-print-area,
-  #standee-print-area * {
+  body:not(.printing-memo) #standee-print-area,
+  body:not(.printing-memo) #standee-print-area * {
     visibility: visible;
   }
 
-  #standee-print-area {
+  body:not(.printing-memo) #standee-print-area {
     position: fixed;
     inset: 0;
     margin: auto;
     width: 5in;
     min-height: 7in;
     box-shadow: none !important;
+  }
+
+  body.printing-memo #credit-memo-print-area,
+  body.printing-memo #credit-memo-print-area * {
+    visibility: visible;
+  }
+
+  body.printing-memo #credit-memo-print-area {
+    position: fixed;
+    inset: 0;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 7.5in;
+    border: 1.5px solid #11211B !important;
   }
 }

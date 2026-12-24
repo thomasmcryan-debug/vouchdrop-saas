@@ -322,18 +322,30 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
     }
   });
 
-  // Full Customer Profile detail (timeline, notes, tracked instruments, uploaded assets)
+  // Full Company Account Profile detail (timeline, stakeholders, offers, upgrades, VoC, notes, tracked credit notes, assets)
   router.get('/:id', requireAuth, async (req, res, next) => {
     try {
       const { workspace } = req.auth;
       const customer = await store.getCustomer(workspace.id, req.params.id);
       if (!customer) return res.status(404).json({ error: 'Customer profile not found.' });
 
-      const [submissions, instruments, notes, assets] = await Promise.all([
+      const [submissions, instruments, notes, assets, contacts, offers, upgradeClaims, vocItems] = await Promise.all([
         store.listSubmissions(workspace.id, { customerId: customer.id }),
         store.listInstruments(workspace.id, { customerId: customer.id }),
         store.listCustomerNotes(workspace.id, { customerId: customer.id }),
-        store.listCustomerAssets(workspace.id, { customerId: customer.id })
+        store.listCustomerAssets(workspace.id, { customerId: customer.id }),
+        typeof store.listAccountContacts === 'function'
+          ? store.listAccountContacts(workspace.id, { customerId: customer.id })
+          : Promise.resolve([]),
+        typeof store.listRenewalOffers === 'function'
+          ? store.listRenewalOffers(workspace.id, { customerId: customer.id })
+          : Promise.resolve([]),
+        typeof store.listUpgradeClaims === 'function'
+          ? store.listUpgradeClaims(workspace.id, { customerId: customer.id })
+          : Promise.resolve([]),
+        typeof store.listVocFeedback === 'function'
+          ? store.listVocFeedback(workspace.id, { customerId: customer.id })
+          : Promise.resolve([])
       ]);
 
       return res.json({
@@ -342,6 +354,13 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
           portalUrl: buildPortalUrl(config, workspace, customer.magicToken),
           referenceStatus: getReferenceCooldownStatus(customer)
         },
+        contacts: contacts.map((ct) => ({
+          ...ct,
+          portalUrl: buildPortalUrl(config, workspace, ct.magicToken)
+        })),
+        offers,
+        upgradeClaims,
+        vocItems,
         submissions,
         instruments,
         notes,
@@ -352,6 +371,72 @@ export function createCustomersRouter({ config, store, requireAuth, emailService
           imageUrl: a.dataUrl ? `/api/assets/${a.id}/image` : a.externalUrl || ''
         }))
       });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Multi-Contact Company Stakeholders (Champion, Executive Sponsor, AP/Finance, Technical)
+  router.get('/:id/contacts', requireAuth, async (req, res, next) => {
+    try {
+      const { workspace } = req.auth;
+      const customer = await store.getCustomer(workspace.id, req.params.id);
+      if (!customer) return res.status(404).json({ error: 'Company account not found.' });
+      const contacts = await store.listAccountContacts(workspace.id, { customerId: customer.id });
+      return res.json({
+        contacts: contacts.map((ct) => ({
+          ...ct,
+          portalUrl: buildPortalUrl(config, workspace, ct.magicToken)
+        }))
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/:id/contacts', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
+    try {
+      const { workspace } = req.auth;
+      const customer = await store.getCustomer(workspace.id, req.params.id);
+      if (!customer) return res.status(404).json({ error: 'Company account not found.' });
+
+      const name = String(req.body?.name || '').trim();
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const title = String(req.body?.title || '').trim();
+      const phone = String(req.body?.phone || '').trim();
+      const contactRole = ['champion', 'executive', 'finance_ap', 'technical'].includes(req.body?.contactRole)
+        ? req.body.contactRole
+        : 'champion';
+
+      if (name.length < 2) return res.status(400).json({ error: 'Stakeholder name must be at least 2 characters.' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Provide a valid stakeholder email.' });
+
+      const created = await store.createAccountContact({
+        workspaceId: workspace.id,
+        customerId: customer.id,
+        name,
+        email,
+        title,
+        contactRole,
+        phone
+      });
+      return res.status(201).json({
+        contact: {
+          ...created,
+          portalUrl: buildPortalUrl(config, workspace, created.magicToken)
+        }
+      });
+    } catch (err) {
+      if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
+      return next(err);
+    }
+  });
+
+  router.delete('/:id/contacts/:contactId', requireAuth, requireRole('owner', 'manager'), async (req, res, next) => {
+    try {
+      const ok = await store.deleteAccountContact(req.auth.workspace.id, req.params.id, req.params.contactId);
+      if (!ok) return res.status(404).json({ error: 'Stakeholder not found.' });
+      return res.json({ ok: true });
     } catch (err) {
       return next(err);
     }

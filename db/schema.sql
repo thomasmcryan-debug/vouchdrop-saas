@@ -350,3 +350,89 @@ CREATE TABLE IF NOT EXISTS auth_action_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_auth_action_tokens_user_purpose ON auth_action_tokens(user_id, purpose);
+
+CREATE TABLE IF NOT EXISTS account_contacts (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_id TEXT NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  contact_role TEXT NOT NULL DEFAULT 'champion',
+  phone TEXT NOT NULL DEFAULT '',
+  magic_token TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_account_contacts_customer_id ON account_contacts(customer_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_account_contacts_cust_email_unique ON account_contacts(customer_id, LOWER(email));
+
+CREATE TABLE IF NOT EXISTS renewal_offers (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_id TEXT NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+  offer_token TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  renewal_date TEXT NOT NULL DEFAULT '',
+  contract_value_cents INTEGER NOT NULL DEFAULT 0,
+  max_discount_cents INTEGER NOT NULL DEFAULT 0,
+  required_activities INTEGER NOT NULL DEFAULT 2,
+  selected_bounty_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  multi_year_terms JSONB NOT NULL DEFAULT '[]'::jsonb,
+  selected_term_years INTEGER NOT NULL DEFAULT 1,
+  personal_note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  expires_at TIMESTAMPTZ,
+  created_by TEXT NOT NULL DEFAULT 'Owner',
+  viewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS upgrade_catalog JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE renewal_offers ADD COLUMN IF NOT EXISTS multi_year_terms JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE renewal_offers ADD COLUMN IF NOT EXISTS selected_term_years INTEGER NOT NULL DEFAULT 1;
+
+CREATE INDEX IF NOT EXISTS idx_renewal_offers_workspace_id ON renewal_offers(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_renewal_offers_customer_id ON renewal_offers(customer_id);
+
+CREATE TABLE IF NOT EXISTS upgrade_claims (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_id TEXT NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+  upgrade_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'seats',
+  credit_cost_cents INTEGER NOT NULL DEFAULT 0,
+  retail_value_cents INTEGER NOT NULL DEFAULT 0,
+  requested_by TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'requested',
+  fulfillment_note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  fulfilled_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_upgrade_claims_workspace_id ON upgrade_claims(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_upgrade_claims_customer_id ON upgrade_claims(customer_id);
+
+CREATE TABLE IF NOT EXISTS voc_feedback (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_id TEXT NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+  submission_id TEXT REFERENCES submissions(id) ON DELETE SET NULL,
+  contact_name TEXT NOT NULL DEFAULT '',
+  contact_email TEXT NOT NULL DEFAULT '',
+  nps_score INTEGER,
+  sentiment TEXT NOT NULL DEFAULT 'passive',
+  theme TEXT NOT NULL DEFAULT 'product_gap',
+  urgency TEXT NOT NULL DEFAULT 'medium',
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  arr_impact_cents INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'new',
+  internal_owner_note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_voc_feedback_workspace_id ON voc_feedback(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_voc_feedback_customer_id ON voc_feedback(customer_id);

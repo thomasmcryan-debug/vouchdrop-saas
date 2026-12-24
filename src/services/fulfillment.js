@@ -50,10 +50,12 @@ export function createFulfillmentService({ config, store, emailService, shopifyS
     try {
       await assertSafeOutboundUrl(url.trim(), lookupFn);
       const bodyStr = JSON.stringify(payloadObj);
-      const headers = { 'Content-Type': 'application/json', 'User-Agent': 'VouchDrop-Router/1.0' };
+      const headers = { 'Content-Type': 'application/json', 'User-Agent': 'EarnDown-Router/1.0' };
       if (signWithSecret) {
         const ts = Math.floor(Date.now() / 1000);
-        headers['X-VouchDrop-Signature'] = signOutboundWebhook(signWithSecret, ts, bodyStr);
+        const signed = signOutboundWebhook(signWithSecret, ts, bodyStr);
+        headers['X-EarnDown-Signature'] = signed;
+        headers['X-VouchDrop-Signature'] = signed;
       }
 
       const controller = new AbortController();
@@ -497,8 +499,8 @@ export function createFulfillmentService({ config, store, emailService, shopifyS
             payloadObj: {
               text:
                 submission.bountyType === 'referral'
-                  ? `[VouchDrop Referral] ${customer.contactName} (${customer.companyName}) referred ${refInfo.prospectName || 'a friend'} (${refInfo.prospectCompany || ''}).`
-                  : `[VouchDrop Advocate] ${customer.contactName} stepped up for ${effectiveBounty.title}.`,
+                  ? `[EarnDown Referral] ${customer.contactName} (${customer.companyName}) referred ${refInfo.prospectName || 'a peer'} (${refInfo.prospectCompany || ''}).`
+                  : `[EarnDown Advocate] ${customer.contactName} stepped up for ${effectiveBounty.title}.`,
               customerCompany: customer.companyName,
               bountyType: submission.bountyType,
               summary: refInfo
@@ -519,9 +521,10 @@ export function createFulfillmentService({ config, store, emailService, shopifyS
           channel: 'product_feedback',
           targetLabel: 'Product / Operations Feedback Router',
           payloadObj: {
-            text: `[VouchDrop Feedback] ${brief.ticketTitle || effectiveBounty.title}: ${brief.summary || ''}`,
+            text: `[EarnDown VoC Feedback] ${brief.ticketTitle || effectiveBounty.title}: ${brief.summary || ''}`,
             priority: brief.priority || 'Medium',
-            customerName: customer.contactName
+            customerName: customer.contactName,
+            customerCompany: customer.companyName
           }
         })
       );
@@ -531,10 +534,25 @@ export function createFulfillmentService({ config, store, emailService, shopifyS
     const referrerInstrument = await issueReferrerBonusIfEligible({ workspace, referredCustomer: updatedCustomer }).catch(() => null);
 
     const whiteLabel = Boolean(workspace.whiteLabelEnabled && isPaidPlan(workspace.plan));
+    // Auto-CC any finance_ap stakeholders on the account when a Credit Note is issued
+    const recipientEmails = new Set([customer.contactEmail.toLowerCase()]);
+    if (submission.payload?.submittedByEmail) {
+      recipientEmails.add(String(submission.payload.submittedByEmail).trim().toLowerCase());
+    }
+    if (instrument?.instrumentType === 'credit_note' && typeof store.listAccountContacts === 'function') {
+      const contacts = await store.listAccountContacts(workspace.id, { customerId: customer.id }).catch(() => []);
+      for (const ct of contacts) {
+        if (ct.contactRole === 'finance_ap' && ct.email) {
+          recipientEmails.add(ct.email.toLowerCase());
+        }
+      }
+    }
+    const emailTargets = Array.from(recipientEmails);
+
     await emailService
       .sendRewardApprovedEmail({
-        to: customer.contactEmail,
-        contactName: customer.contactName,
+        to: emailTargets.length === 1 ? emailTargets[0] : emailTargets,
+        contactName: submission.payload?.submittedByName || customer.contactName,
         workspaceName: workspace.name,
         bountyTitle: effectiveBounty.title,
         rewardLabel: effectiveRewardLabel,

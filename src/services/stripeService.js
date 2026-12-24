@@ -1,19 +1,22 @@
 import Stripe from 'stripe';
-import { getPlan, getPlanPriceCents, PLAN_ORDER, sanitizeWorkspace } from '../data/plans.js';
+import { getPlan, getPlanPriceCents, normalizePlanId, PLAN_ORDER, sanitizeWorkspace } from '../data/plans.js';
 
 export function createStripeService(config, store) {
   const stripe = config.stripeSecretKey ? new Stripe(config.stripeSecretKey) : null;
 
   async function createCheckoutSession({ workspace, user, targetPlan, billingCycle = 'monthly' }) {
-    if (!PLAN_ORDER.includes(targetPlan)) {
+    const rawTarget = String(targetPlan || '').trim();
+    const resolvedPlan = rawTarget === 'smb' ? 'agency' : rawTarget;
+    if (!PLAN_ORDER.includes(resolvedPlan)) {
       const err = new Error('Invalid target plan.');
       err.status = 400;
       throw err;
     }
+    const normalizedPlan = normalizePlanId(resolvedPlan);
     const cycle = billingCycle === 'annual' ? 'annual' : 'monthly';
-    const plan = getPlan(targetPlan);
+    const plan = getPlan(normalizedPlan);
 
-    if (targetPlan === 'free') {
+    if (normalizedPlan === 'free') {
       if (stripe && workspace.stripeSubscriptionId) {
         await stripe.subscriptions.cancel(workspace.stripeSubscriptionId).catch(() => {});
       }
@@ -38,14 +41,14 @@ export function createStripeService(config, store) {
         customerId = c.id;
         await store.updateWorkspace(workspace.id, { stripeCustomerId: customerId });
       }
-      const priceId = config.stripePrices[targetPlan]?.[cycle];
+      const priceId = config.stripePrices[normalizedPlan]?.[cycle];
       const lineItem = priceId
         ? { price: priceId, quantity: 1 }
         : {
             price_data: {
               currency: 'usd',
-              product_data: { name: `VouchDrop ${plan.name} (${cycle})`, description: plan.tagline },
-              unit_amount: getPlanPriceCents(targetPlan, cycle),
+              product_data: { name: `EarnDown ${plan.name} (${cycle})`, description: plan.tagline },
+              unit_amount: getPlanPriceCents(normalizedPlan, cycle),
               recurring: { interval: cycle === 'annual' ? 'year' : 'month' }
             },
             quantity: 1
@@ -56,9 +59,9 @@ export function createStripeService(config, store) {
         customer: customerId,
         line_items: [lineItem],
         client_reference_id: workspace.id,
-        metadata: { workspaceId: workspace.id, targetPlan, billingCycle: cycle },
-        subscription_data: { metadata: { workspaceId: workspace.id, targetPlan, billingCycle: cycle } },
-        success_url: `${config.appUrl}/#settings?billing=success&plan=${targetPlan}`,
+        metadata: { workspaceId: workspace.id, targetPlan: normalizedPlan, billingCycle: cycle },
+        subscription_data: { metadata: { workspaceId: workspace.id, targetPlan: normalizedPlan, billingCycle: cycle } },
+        success_url: `${config.appUrl}/#settings?billing=success&plan=${normalizedPlan}`,
         cancel_url: `${config.appUrl}/#settings?billing=cancelled`
       });
       return { mode: 'stripe', immediate: false, checkoutUrl: session.url, sessionId: session.id };
@@ -71,7 +74,7 @@ export function createStripeService(config, store) {
     }
 
     const updated = await store.updateWorkspace(workspace.id, {
-      plan: targetPlan,
+      plan: normalizedPlan,
       billingCycle: cycle,
       subscriptionStatus: 'active',
       stripeCustomerId: workspace.stripeCustomerId || `cus_sim_${workspace.id.slice(-8)}`

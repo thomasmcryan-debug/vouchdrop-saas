@@ -1,11 +1,11 @@
 export const PLANS = {
   free: {
     id: 'free',
-    name: 'Free',
-    tagline: 'Test your first 25 regulars free. No credit card required.',
+    name: 'Sandbox',
+    tagline: 'Test earned renewal credits with up to 10 accounts free. No credit card required.',
     monthlyPrice: 0,
     annualMonthlyPrice: 0,
-    customerLimit: 25,
+    customerLimit: 10,
     bountyLimit: 6,
     seatLimit: 1,
     webhooksEnabled: false,
@@ -14,48 +14,48 @@ export const PLANS = {
     customDomainEnabled: false,
     shopifySyncEnabled: false,
     assetExportEnabled: true,
-    badge: 'Free Forever',
+    badge: 'Free Sandbox',
     highlights: [
-      'Up to 25 participating regulars',
-      '6 customizable a la carte tasks & perks',
-      'Counter QR Code + vouchdrop.com/yourbrand link',
-      'Free-form customer submissions & photo uploads',
-      '1-click Voucher redemption & Proof Wall (includes VouchDrop badge)'
+      'Up to 10 participating B2B company accounts',
+      '6 customizable a la carte advocacy activities',
+      '1-Click Earned-Discount Renewal Offer links',
+      'Tracked AP/AR Credit Notes (CN-YYYY-XXXX) & PDF Memos',
+      'Embeddable B2B Outcome Proof Wall (includes EarnDown badge)'
     ]
   },
-  smb: {
-    id: 'smb',
-    name: 'Local & SMB',
-    tagline: 'One referred customer pays for the whole year. Full white-label included.',
-    monthlyPrice: 49,
-    annualMonthlyPrice: 39,
-    customerLimit: 500,
-    bountyLimit: 25,
-    seatLimit: 3,
+  agency: {
+    id: 'agency',
+    name: 'Agency & Services',
+    tagline: 'One retained retainer or warm client intro pays for the whole year. Full white-label included.',
+    monthlyPrice: 99,
+    annualMonthlyPrice: 79,
+    customerLimit: 100,
+    bountyLimit: 30,
+    seatLimit: 5,
     webhooksEnabled: true,
     storeLogoEnabled: true,
     whiteLabelEnabled: true,
     customDomainEnabled: true,
     shopifySyncEnabled: true,
     assetExportEnabled: true,
-    badge: 'Best Value | White-Label',
+    badge: 'Best for Agencies | White-Label',
     highlights: [
-      'Your Store Logo, 100% White-Label & Custom Brand URL (zero VouchDrop branding)',
-      'Up to 500 active club members, 25 custom tasks & 3 team seats',
-      'Shopify discount codes & tracked credit notes',
-      'Website Playbook Generator + Asset Export pack',
-      'Reward budget alerts, customer notes & invoice credit tracking'
+      'Your Company Logo, 100% White-Label & Custom Domain (zero EarnDown branding)',
+      'Up to 100 company accounts, 30 custom activities & 5 team seats (RBAC)',
+      'Multi-contact company accounts (champions + AP/Finance stakeholders)',
+      'Printable AP/AR Credit Memos, CRM/Finance Webhooks & CSV ledger export',
+      'Website Program Playbook Generator + Sales-Ready Proof Wall'
     ]
   },
   growth: {
     id: 'growth',
-    name: 'Growth',
-    tagline: 'For growing Shopify brands, multi-site SMBs & SaaS teams scaling referrals.',
-    monthlyPrice: 149,
-    annualMonthlyPrice: 122,
-    customerLimit: 5000,
+    name: 'Growth SaaS',
+    tagline: 'For B2B SaaS & CS teams replacing blanket renewal discounts with earned advocacy.',
+    monthlyPrice: 249,
+    annualMonthlyPrice: 199,
+    customerLimit: 1000,
     bountyLimit: 100,
-    seatLimit: 10,
+    seatLimit: 15,
     webhooksEnabled: true,
     storeLogoEnabled: true,
     whiteLabelEnabled: true,
@@ -64,20 +64,20 @@ export const PLANS = {
     assetExportEnabled: true,
     badge: 'Most Popular',
     highlights: [
-      'Your Store Logo, 100% White-Label & Custom Brand URL (zero VouchDrop branding)',
-      'Up to 5,000 members, 100 customizable tasks & 10 team seats',
-      'Automated Stripe credits, Shopify codes & Credit Notes',
-      'CRM + finance renewal note routing & webhooks',
-      'Reference burnout caps + real-time budget exposure alerts'
+      'Your Company Logo, 100% White-Label & Custom Domain (zero EarnDown branding)',
+      'Up to 1,000 company accounts, 100 activities & 15 team seats',
+      'Automated Stripe Invoice Balance Credits & Tracked Credit Notes',
+      '90-day Peer Reference Burnout Caps + Renewal Exposure Alerts',
+      'Slack, HubSpot, Salesforce & AP/AR Finance webhook routing'
     ]
   },
   scale: {
     id: 'scale',
-    name: 'Scale',
-    tagline: 'High-volume franchises & brands running an always-on customer referral engine.',
-    monthlyPrice: 399,
-    annualMonthlyPrice: 329,
-    customerLimit: 50000,
+    name: 'Enterprise Scale',
+    tagline: 'High-volume B2B organizations running an always-on customer advocacy and renewal credit engine.',
+    monthlyPrice: 499,
+    annualMonthlyPrice: 399,
+    customerLimit: 25000,
     bountyLimit: 500,
     seatLimit: 50,
     webhooksEnabled: true,
@@ -86,31 +86,38 @@ export const PLANS = {
     customDomainEnabled: true,
     shopifySyncEnabled: true,
     assetExportEnabled: true,
-    badge: 'Multi-Location Scale',
+    badge: 'Enterprise Scale',
     highlights: [
-      'Your Store Logo, 100% White-Label & Custom Brand URLs (zero VouchDrop branding)',
-      'Up to 50,000 member profiles, 50 team seats & custom rules',
-      'Full Shopify, Stripe, Credit Note & invoice ledger sync',
-      'Bulk customer email invites & press-kit asset exports',
-      'Priority webhook & custom domain SLA'
+      'Your Company Logo, 100% White-Label & Custom Domain (zero EarnDown branding)',
+      'Up to 25,000 company accounts, 50 team seats & multi-contact rollups',
+      'Full Stripe, Credit Note, Renewal Offer & AP/AR ledger sync',
+      'Bulk account CSV import, targeted invites & executive asset exports',
+      'Priority webhook SLA & automated credit expiry sweeps'
     ]
   }
 };
 
-export const PLAN_ORDER = ['free', 'smb', 'growth', 'scale'];
+export const PLAN_ORDER = ['free', 'agency', 'growth', 'scale'];
+
+export function normalizePlanId(planId) {
+  if (planId === 'smb') return 'agency';
+  return PLANS[planId] ? planId : 'free';
+}
 
 export function getPlan(planId) {
-  return PLANS[planId] || PLANS.free;
+  return PLANS[normalizePlanId(planId)] || PLANS.free;
 }
 
 export function isPaidPlan(planId) {
-  return planId === 'smb' || planId === 'growth' || planId === 'scale';
+  const norm = normalizePlanId(planId);
+  return norm === 'agency' || norm === 'growth' || norm === 'scale';
 }
 
 export function sanitizeWorkspace(ws) {
   if (!ws) return null;
   return {
     ...ws,
+    plan: normalizePlanId(ws.plan),
     shopifyAdminToken: ws.shopifyAdminToken ? '••••••••' : '',
     hasShopifyToken: Boolean(ws.shopifyAdminToken),
     shopifyWebhookSecret: ws.shopifyWebhookSecret ? '••••••••' : '',

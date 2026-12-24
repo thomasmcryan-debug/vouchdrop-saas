@@ -1,6 +1,14 @@
 import express from 'express';
 import { isPaidPlan, PLANS, PLAN_ORDER } from '../data/plans.js';
-import { BOUNTY_TYPES, BUSINESS_TYPES, REWARD_RAILS, getVerticalVoice } from '../data/templates.js';
+import {
+  BOUNTY_TYPES,
+  BUSINESS_TYPES,
+  REWARD_RAILS,
+  UPGRADE_CATEGORIES,
+  VOC_THEMES,
+  getDefaultMultiYearTerms,
+  getVerticalVoice
+} from '../data/templates.js';
 import { buildJoinUrl, hasVerifiedCustomDomain } from '../services/urlHelper.js';
 
 const SAFE_IMG_DATA_RE = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i;
@@ -13,6 +21,9 @@ export function createCatalogRouter({ config, store }) {
       businessTypes: BUSINESS_TYPES,
       bountyTypes: BOUNTY_TYPES,
       rewardRails: REWARD_RAILS,
+      upgradeCategories: UPGRADE_CATEGORIES,
+      vocThemes: VOC_THEMES,
+      defaultMultiYearTerms: getDefaultMultiYearTerms(),
       plans: PLAN_ORDER.map((id) => PLANS[id])
     });
   });

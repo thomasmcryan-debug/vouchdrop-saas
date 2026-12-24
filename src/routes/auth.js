@@ -7,13 +7,13 @@ function sanitizeUser(u) {
 }
 
 function setCookie(res, token, config) {
-  const parts = [`vd_token=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${config.jwtTtlSeconds}`];
+  const parts = [`ed_token=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${config.jwtTtlSeconds}`];
   if (config.isProduction) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
 function clearCookie(res, config) {
-  const parts = ['vd_token=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  const parts = ['ed_token=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
   if (config.isProduction) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
@@ -26,8 +26,8 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
       const name = String(req.body?.name || '').trim();
       const email = String(req.body?.email || '').trim().toLowerCase();
       const password = String(req.body?.password || '');
-      const workspaceName = String(req.body?.workspaceName || '').trim() || `${name || 'My'} Business`;
-      const businessType = String(req.body?.businessType || 'brick_and_mortar').trim();
+      const workspaceName = String(req.body?.workspaceName || '').trim() || `${name || 'My'} Company`;
+      const businessType = String(req.body?.businessType || 'saas').trim();
 
       if (name.length < 2 || name.length > 80) return res.status(400).json({ error: 'Name must be 2 to 80 characters.' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Provide a valid email address.' });

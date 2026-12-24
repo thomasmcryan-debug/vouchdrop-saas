@@ -1,16 +1,26 @@
 import express from 'express';
 import { getPlan, isPaidPlan } from '../data/plans.js';
-import { getVerticalVoice } from '../data/templates.js';
+import {
+  VOC_THEMES,
+  getDefaultMultiYearTerms,
+  getDefaultUpgradeCatalog,
+  getVerticalVoice
+} from '../data/templates.js';
 import { signQuickApproveToken } from '../services/authCrypto.js';
 import { distillSubmission, getReferenceCooldownStatus } from '../services/compliance.js';
-import { buildPortalUrl, hasVerifiedCustomDomain } from '../services/urlHelper.js';
+import { buildOfferUrl, buildPortalUrl, hasVerifiedCustomDomain } from '../services/urlHelper.js';
 
 const SAFE_ASSET_DATA_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]{16,700000}$/i;
 const VALID_ASSET_CATS = new Set(['photo', 'case_study', 'referral_story', 'unboxing', 'review', 'freeform']);
+const VALID_VOC_THEMES = new Set(VOC_THEMES.map((t) => t.id));
 
 function serializePublicWorkspace(workspace) {
   const paid = isPaidPlan(workspace.plan);
   const voice = getVerticalVoice(workspace.businessType);
+  const rawUpgrades =
+    Array.isArray(workspace.upgradeCatalog) && workspace.upgradeCatalog.length > 0
+      ? workspace.upgradeCatalog
+      : getDefaultUpgradeCatalog(workspace.businessType);
   return {
     name: workspace.name,
     slug: workspace.slug,
@@ -21,14 +31,15 @@ function serializePublicWorkspace(workspace) {
     logoUrl: paid ? workspace.logoUrl || '' : '',
     whiteLabelEnabled: Boolean(paid && workspace.whiteLabelEnabled),
     customDomain: hasVerifiedCustomDomain(workspace) ? workspace.customDomain : '',
-    pointsLabel: workspace.pointsLabel || voice.defaultPointsLabel || 'Points',
-    pointsPerDollar: Number(workspace.pointsPerDollar || 10),
+    pointsLabel: workspace.pointsLabel || voice.defaultPointsLabel || 'Renewal Credits',
+    pointsPerDollar: Number(workspace.pointsPerDollar || 1),
     freeformEnabled: workspace.freeformEnabled !== false,
-    freeformRewardCents: Number(workspace.freeformRewardCents ?? 1500),
-    freeformRewardRail: workspace.freeformRewardRail || 'store_voucher',
-    referralWelcomeCents: Number(workspace.referralWelcomeCents ?? 1000),
-    referralReferrerCents: Number(workspace.referralReferrerCents ?? 1500),
-    tierThresholds: workspace.tierThresholds || { Regular: 0, Insider: 500, VIP: 1500, Ambassador: 5000 }
+    freeformRewardCents: Number(workspace.freeformRewardCents ?? 25000),
+    freeformRewardRail: workspace.freeformRewardRail || 'credit_note',
+    referralWelcomeCents: Number(workspace.referralWelcomeCents ?? 25000),
+    referralReferrerCents: Number(workspace.referralReferrerCents ?? 50000),
+    tierThresholds: workspace.tierThresholds || { Regular: 0, Insider: 500, VIP: 1500, Ambassador: 5000 },
+    upgradeCatalog: rawUpgrades.filter((u) => u && u.active !== false)
   };
 }
 
@@ -361,17 +372,192 @@ export function createPortalRouter({
     }
   });
 
-  // Customer-facing magic-link portal (zero password required) with upfront cooldown eligibility & points shop info
-  router.get('/:magicToken', portalRateLimiter, async (req, res, next) => {
-    try {
-      const customer = await store.findCustomerByMagicToken(req.params.magicToken);
-      if (!customer) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
+  // Resolve either primary customer magicToken OR secondary stakeholder account_contact magicToken
+  async function resolvePortalIdentity(magicToken) {
+    const token = String(magicToken || '').trim();
+    if (!token) return null;
+    const customer = await store.findCustomerByMagicToken(token);
+    if (customer) return { customer, actorContact: null };
+    if (typeof store.findAccountContactByMagicToken === 'function') {
+      const contact = await store.findAccountContactByMagicToken(token);
+      if (contact) {
+        const parentCustomer = await store.getCustomer(contact.workspaceId, contact.customerId);
+        if (parentCustomer) {
+          return {
+            customer: parentCustomer,
+            actorContact: {
+              id: contact.id,
+              name: contact.name,
+              email: contact.email,
+              title: contact.title,
+              contactRole: contact.contactRole
+            }
+          };
+        }
+      }
+    }
+    return null;
+  }
 
-      const workspace = await store.getWorkspace(customer.workspaceId);
-      const [bounties, submissions, instruments] = await Promise.all([
+  // Public 1-Click Earned-Discount Renewal Offer Page (with interactive Multi-Year Term Selector)
+  router.get('/offer/:offerToken', portalRateLimiter, async (req, res, next) => {
+    try {
+      const offer = await store.findRenewalOfferByToken(req.params.offerToken);
+      if (!offer) return res.status(404).json({ error: 'Renewal offer link is invalid or expired.' });
+
+      const workspace = await store.getWorkspace(offer.workspaceId);
+      const customer = await store.getCustomer(offer.workspaceId, offer.customerId);
+      if (!workspace || !customer) return res.status(404).json({ error: 'Renewal offer account not found.' });
+
+      if (!offer.viewedAt) {
+        const viewedAt = new Date().toISOString();
+        await store.updateRenewalOffer(workspace.id, offer.id, { viewedAt }).catch(() => {});
+        offer.viewedAt = viewedAt;
+      }
+
+      const [bounties, submissions, upgradeClaims, instruments] = await Promise.all([
         store.listBounties(workspace.id, { activeOnly: true }),
         store.listSubmissions(workspace.id, { customerId: customer.id }),
+        store.listUpgradeClaims(workspace.id, { customerId: customer.id }),
         store.listInstruments(workspace.id, { customerId: customer.id })
+      ]);
+
+      const selectedSet = new Set(offer.selectedBountyIds || []);
+      const eligibleBounties = selectedSet.size > 0 ? bounties.filter((b) => selectedSet.has(b.id)) : bounties;
+      const approvedCount = submissions.filter((s) => s.status === 'approved').length;
+      const earnedTowardsOfferCents = Math.min(Number(customer.creditsEarnedCents || 0), Number(offer.maxDiscountCents || 0));
+      const claimedUpgradeCents = upgradeClaims
+        .filter((u) => u.status !== 'cancelled')
+        .reduce((sum, u) => sum + Number(u.creditCostCents || 0), 0);
+      const availableUpgradeCreditCents = Math.max(0, Number(customer.creditsEarnedCents || 0) - claimedUpgradeCents);
+
+      const multiYearTerms =
+        Array.isArray(offer.multiYearTerms) && offer.multiYearTerms.length > 0
+          ? offer.multiYearTerms
+          : getDefaultMultiYearTerms();
+
+      return res.json({
+        workspace: serializePublicWorkspace(workspace),
+        offer: {
+          ...offer,
+          multiYearTerms,
+          offerUrl: buildOfferUrl(config, workspace, offer.offerToken)
+        },
+        customer: {
+          id: customer.id,
+          companyName: customer.companyName,
+          contactName: customer.contactName,
+          acvCents: customer.acvCents,
+          renewalDate: offer.renewalDate || customer.renewalDate,
+          creditsEarnedCents: customer.creditsEarnedCents,
+          annualCapCents: customer.annualCapCents,
+          pointsBalance: customer.pointsBalance,
+          tier: customer.tier
+        },
+        progress: {
+          approvedActivities: approvedCount,
+          requiredActivities: offer.requiredActivities,
+          earnedTowardsOfferCents,
+          remainingEarnableCents: Math.max(0, Number(offer.maxDiscountCents || 0) - earnedTowardsOfferCents),
+          progressPct:
+            offer.maxDiscountCents > 0 ? Math.min(100, Math.round((earnedTowardsOfferCents / offer.maxDiscountCents) * 100)) : 0,
+          availableUpgradeCreditCents
+        },
+        portalToken: customer.magicToken,
+        portalUrl: buildPortalUrl(config, workspace, customer.magicToken),
+        bounties: eligibleBounties,
+        upgradeClaims,
+        instruments
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Buyer selects a 1-Year / 2-Year / 3-Year renewal term directly on the Renewal Offer page
+  router.post('/offer/:offerToken/select-term', portalRateLimiter, async (req, res, next) => {
+    try {
+      const offer = await store.findRenewalOfferByToken(req.params.offerToken);
+      if (!offer) return res.status(404).json({ error: 'Renewal offer link is invalid or expired.' });
+
+      const workspace = await store.getWorkspace(offer.workspaceId);
+      const customer = await store.getCustomer(offer.workspaceId, offer.customerId);
+      if (!workspace || !customer) return res.status(404).json({ error: 'Renewal offer account not found.' });
+
+      const requestedYears = Math.round(Number(req.body?.termYears || 1));
+      const terms =
+        Array.isArray(offer.multiYearTerms) && offer.multiYearTerms.length > 0
+          ? offer.multiYearTerms
+          : getDefaultMultiYearTerms();
+      const matchedTerm = terms.find((t) => Number(t.years) === requestedYears);
+      if (!matchedTerm) {
+        return res.status(400).json({ error: 'Select one of the available renewal term options.' });
+      }
+
+      const buyerNote = String(req.body?.buyerNote || '').trim().slice(0, 400);
+      const updated = await store.updateRenewalOffer(workspace.id, offer.id, {
+        selectedTermYears: matchedTerm.years,
+        status: 'accepted'
+      });
+
+      const annualValueDollars = Math.round(Number(offer.contractValueCents || customer.acvCents || 0) / 100);
+      const multiYearDiscountDollars = Math.round((annualValueDollars * Number(matchedTerm.termDiscountPct || 0)) / 100);
+
+      await store.createAlert({
+        workspaceId: workspace.id,
+        alertType: 'renewal_term_selected',
+        severity: 'critical',
+        title: `Renewal Term Selected: ${customer.companyName} (${matchedTerm.label || `${matchedTerm.years}-Year`})`,
+        message: `${customer.contactName} selected the ${matchedTerm.label || `${matchedTerm.years}-Year`} renewal option (${matchedTerm.termDiscountPct}% multi-year discount, ${matchedTerm.creditMultiplier}x credit boost${matchedTerm.bonusPerk ? `, perk: ${matchedTerm.bonusPerk}` : ''}).${buyerNote ? ` Note: "${buyerNote}"` : ''}`,
+        metadata: {
+          offerId: offer.id,
+          customerId: customer.id,
+          termYears: matchedTerm.years,
+          termDiscountPct: matchedTerm.termDiscountPct,
+          creditMultiplier: matchedTerm.creditMultiplier,
+          multiYearDiscountDollars
+        }
+      });
+
+      const ownerUser = await store.findWorkspaceOwner(workspace.id);
+      const alertTarget = workspace.alertEmail || ownerUser?.email;
+      if (alertTarget && emailService) {
+        await emailService
+          .sendMerchantAlertEmail({
+            to: alertTarget,
+            workspaceName: workspace.name,
+            severity: 'info',
+            title: `${customer.companyName} locked in a ${matchedTerm.years}-Year Renewal Option`,
+            message: `${customer.contactName} selected ${matchedTerm.label || `${matchedTerm.years}-Year`} on "${offer.title}" (${matchedTerm.termDiscountPct}% multi-year discount, ${matchedTerm.creditMultiplier}x earned-credit boost).`
+          })
+          .catch(() => {});
+      }
+
+      return res.json({
+        ok: true,
+        offer: updated,
+        selectedTerm: matchedTerm
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Customer-facing magic-link portal (zero password required; works for primary champion OR secondary stakeholders)
+  router.get('/:magicToken', portalRateLimiter, async (req, res, next) => {
+    try {
+      const identity = await resolvePortalIdentity(req.params.magicToken);
+      if (!identity) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
+
+      const { customer, actorContact } = identity;
+      const workspace = await store.getWorkspace(customer.workspaceId);
+      const [bounties, submissions, instruments, upgradeClaims, vocItems, activeOffers] = await Promise.all([
+        store.listBounties(workspace.id, { activeOnly: true }),
+        store.listSubmissions(workspace.id, { customerId: customer.id }),
+        store.listInstruments(workspace.id, { customerId: customer.id }),
+        store.listUpgradeClaims(workspace.id, { customerId: customer.id }),
+        store.listVocFeedback(workspace.id, { customerId: customer.id }),
+        store.listRenewalOffers(workspace.id, { customerId: customer.id })
       ]);
 
       const renewalProgressPct =
@@ -379,8 +565,11 @@ export function createPortalRouter({
           ? Math.min(100, Math.round((customer.creditsEarnedCents / customer.renewalTargetCents) * 100))
           : 0;
       const remainingCapCents = Math.max(0, customer.annualCapCents - customer.creditsEarnedCents);
+      const claimedUpgradeCents = upgradeClaims
+        .filter((u) => u.status !== 'cancelled')
+        .reduce((sum, u) => sum + Number(u.creditCostCents || 0), 0);
+      const availableUpgradeCreditCents = Math.max(0, Number(customer.creditsEarnedCents || 0) - claimedUpgradeCents);
 
-      // Compute upfront eligibility/cooldown metadata per task so Member Pass shows badges before submit
       const enrichedBounties = bounties.map((b) => {
         const prior = submissions.filter((s) => s.bountyId === b.id && s.status !== 'rejected');
         let cooldownRemainingDays = 0;
@@ -406,21 +595,26 @@ export function createPortalRouter({
         };
       });
 
-      const pointsPerDollar = Math.max(1, Number(workspace.pointsPerDollar || 10));
+      const pointsPerDollar = Math.max(1, Number(workspace.pointsPerDollar || 1));
       const minPointsToRedeem = Math.max(50, pointsPerDollar * 5);
+      const publicWs = serializePublicWorkspace(workspace);
 
       return res.json({
-        workspace: serializePublicWorkspace(workspace),
+        workspace: publicWs,
+        actorContact,
         customer: {
           id: customer.id,
           memberCode: customer.memberCode,
           tier: customer.tier,
           companyName: customer.companyName,
-          contactName: customer.contactName,
+          contactName: actorContact ? actorContact.name : customer.contactName,
+          primaryContactName: customer.contactName,
+          acvCents: customer.acvCents,
           renewalDate: customer.renewalDate,
           renewalTargetCents: customer.renewalTargetCents,
           annualCapCents: customer.annualCapCents,
           creditsEarnedCents: customer.creditsEarnedCents,
+          availableUpgradeCreditCents,
           pointsBalance: customer.pointsBalance,
           lifetimePoints: customer.lifetimePoints,
           remainingCapCents,
@@ -428,11 +622,20 @@ export function createPortalRouter({
           referenceStatus: getReferenceCooldownStatus(customer)
         },
         pointsShop: {
-          pointsLabel: workspace.pointsLabel || 'Points',
+          pointsLabel: workspace.pointsLabel || 'Renewal Credits',
           pointsPerDollar,
           minPointsToRedeem,
           redeemableDollars: Math.floor(Number(customer.pointsBalance || 0) / pointsPerDollar)
         },
+        upgradeCatalog: publicWs.upgradeCatalog,
+        upgradeClaims,
+        vocItems: vocItems.slice(0, 10),
+        activeOffers: activeOffers
+          .filter((o) => o.status !== 'expired')
+          .map((o) => ({
+            ...o,
+            offerUrl: buildOfferUrl(config, workspace, o.offerToken)
+          })),
         bounties: enrichedBounties,
         submissions,
         instruments
@@ -442,14 +645,188 @@ export function createPortalRouter({
     }
   });
 
+  // Customer Portal: Trade earned credits for customizable Non-Tangible Upgrades (seats, usage, add-ons, SLA)
+  router.post('/:magicToken/claim-upgrade', portalRateLimiter, async (req, res, next) => {
+    try {
+      const identity = await resolvePortalIdentity(req.params.magicToken);
+      if (!identity) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
+
+      const { customer, actorContact } = identity;
+      const workspace = await store.getWorkspace(customer.workspaceId);
+      const catalog =
+        Array.isArray(workspace.upgradeCatalog) && workspace.upgradeCatalog.length > 0
+          ? workspace.upgradeCatalog
+          : getDefaultUpgradeCatalog(workspace.businessType);
+
+      const upgradeId = String(req.body?.upgradeId || '').trim();
+      const upgrade = catalog.find((u) => u && u.id === upgradeId && u.active !== false);
+      if (!upgrade) {
+        return res.status(404).json({ error: 'Selected upgrade option is unavailable.' });
+      }
+
+      const existingClaims = await store.listUpgradeClaims(workspace.id, { customerId: customer.id });
+      const claimedCents = existingClaims
+        .filter((u) => u.status !== 'cancelled')
+        .reduce((sum, u) => sum + Number(u.creditCostCents || 0), 0);
+      const availableCreditCents = Math.max(0, Number(customer.creditsEarnedCents || 0) - claimedCents);
+      const costCents = Math.max(0, Math.round(Number(upgrade.creditCostCents || 0)));
+
+      if (availableCreditCents < costCents) {
+        return res.status(409).json({
+          error: `This upgrade requires $${(costCents / 100).toLocaleString()} in available earned credits (you currently have $${(availableCreditCents / 100).toLocaleString()} available).`,
+          code: 'INSUFFICIENT_CREDITS',
+          availableCreditCents,
+          requiredCents: costCents
+        });
+      }
+
+      const claim = await store.createUpgradeClaim({
+        workspaceId: workspace.id,
+        customerId: customer.id,
+        upgradeId: upgrade.id,
+        title: upgrade.title,
+        category: upgrade.category || 'addon',
+        creditCostCents: costCents,
+        retailValueCents: Number(upgrade.retailValueCents || costCents),
+        status: 'requested',
+        fulfillmentNote: String(req.body?.notes || '').trim().slice(0, 400),
+        requestedBy: actorContact ? `${actorContact.name} (${actorContact.title || actorContact.contactRole})` : customer.contactName
+      });
+
+      await store.createAlert({
+        workspaceId: workspace.id,
+        alertType: 'upgrade_claimed',
+        severity: 'warning',
+        title: `Upgrade Requested: ${customer.companyName} (${upgrade.title})`,
+        message: `${claim.requestedBy} redeemed $${(costCents / 100).toLocaleString()} in earned credits for "${upgrade.title}"${upgrade.quantityLabel ? ` (${upgrade.quantityLabel})` : ''}. Provision in the Renewals & Upgrades queue.`,
+        metadata: { claimId: claim.id, customerId: customer.id, upgradeId: upgrade.id, creditCostCents: costCents }
+      });
+
+      if (fulfillmentService && workspace.usageCreditWebhook) {
+        await fulfillmentService
+          .dispatchSafeWebhook({
+            workspace,
+            submissionId: null,
+            url: workspace.usageCreditWebhook,
+            channel: 'upgrade_claim',
+            targetLabel: 'Non-Tangible Upgrade Provisioning Webhook',
+            signWithSecret: workspace.usageWebhookSecret,
+            payloadObj: {
+              event: 'earndown.upgrade.claimed',
+              claimId: claim.id,
+              customerCompany: customer.companyName,
+              customerEmail: customer.contactEmail,
+              stripeCustomerId: customer.stripeCustomerId,
+              upgradeId: upgrade.id,
+              upgradeTitle: upgrade.title,
+              upgradeCategory: upgrade.category,
+              quantityLabel: upgrade.quantityLabel,
+              creditCostCents: costCents
+            }
+          })
+          .catch(() => {});
+      }
+
+      return res.status(201).json({
+        ok: true,
+        claim,
+        availableUpgradeCreditCents: Math.max(0, availableCreditCents - costCents)
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Customer Portal: Embedded Voice of the Customer (VoC) Pulse & Feature Feedback Submission
+  router.post('/:magicToken/voc', portalRateLimiter, async (req, res, next) => {
+    try {
+      const identity = await resolvePortalIdentity(req.params.magicToken);
+      if (!identity) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
+
+      const { customer, actorContact } = identity;
+      const workspace = await store.getWorkspace(customer.workspaceId);
+
+      const npsRaw = req.body?.npsScore;
+      const npsScore =
+        npsRaw === null || npsRaw === undefined || npsRaw === ''
+          ? null
+          : Math.max(0, Math.min(10, Math.round(Number(npsRaw))));
+      const theme = VALID_VOC_THEMES.has(req.body?.theme) ? req.body.theme : 'product_gap';
+      const title = String(req.body?.title || '').trim();
+      const body = String(req.body?.body || '').trim();
+
+      if (title.length < 3) {
+        return res.status(400).json({ error: 'Please include a short headline (3+ characters) for your feedback.' });
+      }
+
+      let sentiment = 'passive';
+      if (npsScore !== null) {
+        if (npsScore >= 9) sentiment = 'promoter';
+        else if (npsScore <= 6) sentiment = 'detractor';
+        else sentiment = 'passive';
+      } else if (['promoter', 'passive', 'detractor'].includes(req.body?.sentiment)) {
+        sentiment = req.body.sentiment;
+      }
+
+      const isRisk = sentiment === 'detractor' || req.body?.urgency === 'renewal_risk';
+      const item = await store.createVocFeedback({
+        workspaceId: workspace.id,
+        customerId: customer.id,
+        contactName: actorContact ? actorContact.name : customer.contactName,
+        contactEmail: actorContact ? actorContact.email : customer.contactEmail,
+        source: 'portal_pulse',
+        npsScore,
+        sentiment,
+        theme,
+        urgency: isRisk ? 'renewal_risk' : 'medium',
+        title: title.slice(0, 140),
+        body: body.slice(0, 1500),
+        status: 'new',
+        arrImpactCents: customer.acvCents || 0
+      });
+
+      await store.createAlert({
+        workspaceId: workspace.id,
+        alertType: isRisk ? 'voc_renewal_risk' : 'voc_submitted',
+        severity: isRisk ? 'critical' : 'info',
+        title: isRisk
+          ? `Renewal Risk VoC Signal: ${customer.companyName}${npsScore !== null ? ` (NPS ${npsScore}/10)` : ''}`
+          : `New VoC Feedback: ${customer.companyName} (${title.slice(0, 60)})`,
+        message: `${item.contactName} logged "${item.title}" [${theme}]. Account ARR at stake: $${Math.round((customer.acvCents || 0) / 100).toLocaleString()}.`,
+        metadata: { vocId: item.id, customerId: customer.id, npsScore, sentiment, theme, arrImpactCents: customer.acvCents || 0 }
+      });
+
+      if (isRisk && emailService) {
+        const ownerUser = await store.findWorkspaceOwner(workspace.id);
+        const alertTarget = workspace.alertEmail || ownerUser?.email;
+        if (alertTarget) {
+          await emailService
+            .sendMerchantAlertEmail({
+              to: alertTarget,
+              workspaceName: workspace.name,
+              severity: 'warning',
+              title: `Renewal Risk Alert: ${customer.companyName} logged detractor feedback`,
+              message: `${item.contactName} submitted "${item.title}"${npsScore !== null ? ` with NPS ${npsScore}/10` : ''} ($${Math.round((customer.acvCents || 0) / 100).toLocaleString()} ARR). Review immediately in your Voice of Customer Hub.`
+            })
+            .catch(() => {});
+        }
+      }
+
+      return res.status(201).json({ ok: true, item });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   // Self-serve Points-to-Reward Shop (atomic points deduction -> tracked reward code, auto-refund on failure)
   router.post('/:magicToken/redeem-points', portalRateLimiter, async (req, res, next) => {
     try {
-      const customer = await store.findCustomerByMagicToken(req.params.magicToken);
-      if (!customer) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
+      const identity = await resolvePortalIdentity(req.params.magicToken);
+      if (!identity) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
+      const { customer } = identity;
 
       const workspace = await store.getWorkspace(customer.workspaceId);
-      const pointsPerDollar = Math.max(1, Number(workspace.pointsPerDollar || 10));
+      const pointsPerDollar = Math.max(1, Number(workspace.pointsPerDollar || 1));
       const minPoints = Math.max(50, pointsPerDollar * 5);
       const pointsToRedeem = Math.round(Number(req.body?.pointsToRedeem || 0));
 
@@ -520,12 +897,13 @@ export function createPortalRouter({
     }
   });
 
-  // Submit a task OR a free-form brand assist (referral, case study, multi-photo upload, unboxing, quote)
+  // Submit a task OR a free-form brand assist (referral, case study, multi-photo upload, feedback, quote)
   router.post('/:magicToken/submissions', portalRateLimiter, async (req, res, next) => {
     try {
-      const customer = await store.findCustomerByMagicToken(req.params.magicToken);
-      if (!customer) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
+      const identity = await resolvePortalIdentity(req.params.magicToken);
+      if (!identity) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
 
+      const { customer, actorContact } = identity;
       const workspace = await store.getWorkspace(customer.workspaceId);
       const rawBountyId = String(req.body?.bountyId || '').trim();
       const isFreeform = !rawBountyId || rawBountyId === 'freeform';
@@ -534,7 +912,7 @@ export function createPortalRouter({
       if (isFreeform) {
         if (workspace.freeformEnabled === false) {
           return res.status(403).json({
-            error: 'Free-form brand drops are currently paused by this merchant. Pick a task from the menu instead.',
+            error: 'Free-form advocacy submissions are currently paused. Pick an activity from the menu instead.',
             code: 'FREEFORM_DISABLED'
           });
         }
@@ -544,21 +922,21 @@ export function createPortalRouter({
         const last24hCount = freeformSubs.filter((s) => Date.now() - new Date(s.createdAt).getTime() < 86400 * 1000).length;
         if (pendingCount >= 5 || last24hCount >= 10) {
           return res.status(429).json({
-            error: 'Free-form drop limit reached. Please wait for your pending drops to be reviewed before sending more.',
+            error: 'Free-form submission limit reached. Please wait for your pending items to be reviewed before sending more.',
             code: 'FREEFORM_RATE_LIMITED'
           });
         }
       } else {
         bounty = await store.getBounty(workspace.id, rawBountyId);
-        if (!bounty || !bounty.active) return res.status(404).json({ error: 'Task is unavailable.' });
+        if (!bounty || !bounty.active) return res.status(404).json({ error: 'Activity is unavailable.' });
 
-        // Enforce per-customer cooldown and max completions caps
+        // Enforce per-company cooldown and max completions caps
         const priorSubs = (await store.listSubmissions(workspace.id, { customerId: customer.id })).filter(
           (s) => s.bountyId === bounty.id && s.status !== 'rejected'
         );
         if (bounty.maxCompletionsPerCustomer > 0 && priorSubs.length >= bounty.maxCompletionsPerCustomer) {
           return res.status(409).json({
-            error: `You have reached the completion limit (${bounty.maxCompletionsPerCustomer}) for this task.`,
+            error: `Your account has reached the completion limit (${bounty.maxCompletionsPerCustomer}) for this activity.`,
             code: 'TASK_LIMIT_REACHED'
           });
         }
@@ -568,7 +946,7 @@ export function createPortalRouter({
           if (daysSince < bounty.cooldownDays) {
             const waitDays = Math.ceil(bounty.cooldownDays - daysSince);
             return res.status(429).json({
-              error: `Cooldown active for this task. Available again in ${waitDays} day(s).`,
+              error: `Cooldown active for this activity. Available again in ${waitDays} day(s).`,
               code: 'TASK_COOLDOWN_ACTIVE'
             });
           }
@@ -576,6 +954,15 @@ export function createPortalRouter({
       }
 
       const payload = typeof req.body?.payload === 'object' && req.body.payload ? { ...req.body.payload } : {};
+      if (actorContact) {
+        payload.submittedByName = actorContact.name;
+        payload.submittedByEmail = actorContact.email;
+        payload.submittedByRole = actorContact.contactRole;
+        if (!payload.authorTitle && actorContact.title) {
+          payload.authorTitle = actorContact.title;
+        }
+      }
+      const submitterDisplayName = actorContact ? actorContact.name : customer.contactName;
       const publishConsent = Boolean(req.body?.publishConsent);
       const ftcDisclosed = Boolean(req.body?.ftcDisclosed);
 
@@ -594,7 +981,7 @@ export function createPortalRouter({
         const phoneDigits = pPhone.replace(/\D/g, '');
         const hasValidPhone = phoneDigits.length >= 7 && phoneDigits.length <= 15;
         if (!pName) {
-          return res.status(400).json({ error: 'Provide your friend, neighbor, or peer name for referrals.' });
+          return res.status(400).json({ error: 'Provide your peer or executive contact name for referrals.' });
         }
         if (pEmail && !hasValidEmail) {
           return res.status(400).json({ error: 'Please enter a valid email address (or leave email blank and provide a phone number).' });
@@ -652,21 +1039,21 @@ export function createPortalRouter({
 
       delete payload.assetDataUrl;
 
-      const freeformCents = Number(workspace.freeformRewardCents ?? 1500);
-      const freeformRail = workspace.freeformRewardRail || (workspace.businessType === 'saas' ? 'credit_note' : 'store_voucher');
-      const freeformPoints = Math.max(50, Math.round((freeformCents / 100) * Number(workspace.pointsPerDollar || 10)));
+      const freeformCents = Number(workspace.freeformRewardCents ?? 25000);
+      const freeformRail = workspace.freeformRewardRail || 'credit_note';
+      const freeformPoints = Math.max(50, Math.round((freeformCents / 100) * Number(workspace.pointsPerDollar || 1)));
       const syntheticBounty = bounty || {
         id: null,
         bountyType: 'freeform',
-        title: String(req.body?.freeformTitle || payload.title || 'Free-Form Brand Assist').trim().slice(0, 100),
+        title: String(req.body?.freeformTitle || payload.title || 'Custom Client Contribution').trim().slice(0, 100),
         rewardRail: freeformRail,
         rewardAmountCents: freeformCents,
         pointsValue: freeformPoints,
-        discountPct: freeformCents === 0 ? workspace.defaultDiscountPct || 15 : 0,
+        discountPct: freeformCents === 0 ? workspace.defaultDiscountPct || 10 : 0,
         rewardLabel:
           freeformCents > 0
-            ? `$${(freeformCents / 100).toFixed(freeformCents % 100 === 0 ? 0 : 2)} ${freeformRail === 'credit_note' ? 'Credit Note' : freeformRail === 'shopify_discount' ? 'Shopify Code' : 'Insider Voucher'} (${freeformPoints} ${workspace.pointsLabel || 'pts'})`
-            : `${freeformPoints} ${workspace.pointsLabel || 'Points'}`,
+            ? `$${(freeformCents / 100).toFixed(freeformCents % 100 === 0 ? 0 : 2)} ${freeformRail === 'credit_note' ? 'Credit Note' : freeformRail === 'shopify_discount' ? 'Discount Code' : 'Renewal Credit'} (${freeformPoints} ${workspace.pointsLabel || 'Credits'})`
+            : `${freeformPoints} ${workspace.pointsLabel || 'Credits'}`,
         routingTarget: 'proof_wall',
         ftcDisclosureRequired: false,
         autoApprove: false
@@ -689,6 +1076,36 @@ export function createPortalRouter({
         pointsAwarded: syntheticBounty.pointsValue || 100,
         rewardLabel: syntheticBounty.rewardLabel
       });
+
+      // Automatically capture structured Voice of the Customer (VoC) record on product_feedback submissions
+      if (syntheticBounty.bountyType === 'product_feedback' && typeof store.createVocFeedback === 'function') {
+        const vocNpsRaw = payload.npsScore;
+        const vocNps =
+          vocNpsRaw !== undefined && vocNpsRaw !== null && vocNpsRaw !== ''
+            ? Math.max(0, Math.min(10, Math.round(Number(vocNpsRaw))))
+            : null;
+        const vocTheme = VALID_VOC_THEMES.has(payload.vocTheme) ? payload.vocTheme : 'product_gap';
+        const vocSentiment =
+          vocNps !== null ? (vocNps >= 9 ? 'promoter' : vocNps <= 6 ? 'detractor' : 'passive') : 'passive';
+        await store
+          .createVocFeedback({
+            workspaceId: workspace.id,
+            customerId: customer.id,
+            submissionId: submission.id,
+            contactName: submitterDisplayName,
+            contactEmail: actorContact ? actorContact.email : customer.contactEmail,
+            source: 'bounty_feedback',
+            npsScore: vocNps,
+            sentiment: vocSentiment,
+            theme: vocTheme,
+            urgency: vocSentiment === 'detractor' ? 'renewal_risk' : 'medium',
+            title: String(distilledSummary?.ticketTitle || payload.title || syntheticBounty.title).slice(0, 140),
+            body: String(payload.feedback || payload.notes || distilledSummary?.summary || '').slice(0, 1500),
+            status: 'new',
+            arrImpactCents: customer.acvCents || 0
+          })
+          .catch(() => {});
+      }
 
       const initialAssetStatus = syntheticBounty.autoApprove ? 'approved' : 'pending';
       const uploadedAssets = [];
@@ -735,7 +1152,7 @@ export function createPortalRouter({
       const uploadedAsset = uploadedAssets[0] || null;
       const ownerUser = await store.findWorkspaceOwner(workspace.id);
 
-      // Instant Referral Lead Alert: fire immediately on submission so Sales/Dispatch never waits for reward approval
+      // Instant Referral Lead Alert: fire immediately on submission so Sales/CSM never waits for reward approval
       if (syntheticBounty.bountyType === 'referral') {
         const refInfo = distilledSummary || {};
         if (emailService) {
@@ -755,7 +1172,7 @@ export function createPortalRouter({
                 to: recipients.length === 1 ? recipients[0] : recipients,
                 workspaceName: workspace.name,
                 referrerCompany: customer.companyName,
-                referrerName: customer.contactName,
+                referrerName: submitterDisplayName,
                 prospectName: refInfo.prospectName || 'Referred Contact',
                 prospectCompany: refInfo.prospectCompany || 'Warm Lead',
                 prospectEmail: refInfo.prospectEmail || '',
@@ -776,7 +1193,7 @@ export function createPortalRouter({
               targetLabel: 'Instant Referral Lead Alert',
               payloadObj: {
                 status: 'pending_verification',
-                text: `[VouchDrop Instant Lead] ${customer.contactName} referred ${refInfo.prospectName || 'a contact'} (${refInfo.prospectEmail || ''}${refInfo.prospectPhone ? ` | ${refInfo.prospectPhone}` : ''}).`,
+                text: `[EarnDown Instant Lead] ${submitterDisplayName} (${customer.companyName}) referred ${refInfo.prospectName || 'a contact'} (${refInfo.prospectEmail || ''}${refInfo.prospectPhone ? ` | ${refInfo.prospectPhone}` : ''}).`,
                 customerCompany: customer.companyName,
                 summary: refInfo
               }

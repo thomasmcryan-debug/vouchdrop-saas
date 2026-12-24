@@ -11,7 +11,7 @@ export function extractAuthToken(req) {
   if (cookie) {
     for (const part of cookie.split(';')) {
       const [k, ...rest] = part.trim().split('=');
-      if (k === 'vd_token') {
+      if (k === 'ed_token' || k === 'vd_token') {
         try {
           const val = decodeURIComponent(rest.join('='));
           return val ? { token: val, source: 'cookie' } : { token: null, source: null };
