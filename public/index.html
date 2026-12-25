@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,600;0,9..144,100,700;0,9..144,100,800;1,9..144,100,600;1,9..144,100,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=st4" />
+  <link rel="stylesheet" href="/styles.css?v=st5" />
 </head>
 <body>
   <div class="club-marquee">
@@ -35,7 +35,7 @@
         <button type="button" class="nav-tab" data-view="bounties" id="tab-bounties">Activities</button>
         <button type="button" class="nav-tab" data-view="customers" id="tab-customers">Accounts</button>
         <button type="button" class="nav-tab" data-view="portal" id="tab-portal">Client Portal</button>
-        <button type="button" class="nav-tab" data-view="voc" id="tab-voc">Voice of Customer</button>
+        <button type="button" class="nav-tab" data-view="voc" id="tab-voc">Voice of Customer <span class="nav-unread-pill is-risk hidden" id="nav-voc-risk-pill">0</span></button>
         <button type="button" class="nav-tab" data-view="verify" id="tab-verify">Renewals &amp; Ledger <span class="nav-unread-pill hidden" id="nav-alerts-pill">0</span></button>
         <button type="button" class="nav-tab" data-view="settings" id="tab-settings">White-Label</button>
       </nav>
@@ -62,7 +62,8 @@
             </p>
             <div class="hero-cta-row">
               <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Start Free Sandbox</button>
-              <button type="button" class="btn btn-outline btn-lg" id="hero-roi-btn">Calculate Margin Saved</button>
+              <button type="button" class="btn btn-outline btn-lg auth-trigger-demo" id="hero-demo-btn">1-Click Instant Demo</button>
+              <button type="button" class="btn btn-ghost btn-lg" id="hero-roi-btn">Calculate Margin Saved</button>
             </div>
             <div class="hero-proof-strip">
               <div class="proof-metric">
@@ -221,39 +222,40 @@
             <p>Preloaded with B2B SaaS, Agency, or Services activities, sample accounts, and instant magic-link portals.</p>
           </div>
           <div class="banner-actions">
-            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Start Free Sandbox</button>
-            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-demo">1-Click Instant Demo</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-signup">Create Account</button>
+            <button type="button" class="btn btn-ghost btn-sm auth-trigger-login">Sign In</button>
           </div>
         </div>
 
         <div id="bounties-authed-body">
-          <!-- Program Playbook Recommendation Engine -->
-          <div class="panel-card" style="margin-bottom:22px;">
-            <div class="card-head-row">
+          <!-- First-Run Workspace Quick-Start Checklist -->
+          <div class="quickstart-bar" id="ux-quickstart-bar">
+            <div class="card-head-row" style="margin-bottom:10px;">
               <div>
-                <span class="eyebrow">PROGRAM PLAYBOOK RECOMMENDATION ENGINE</span>
-                <h3>Scan Your Website or Pricing Page to Generate Your Custom Program Playbook</h3>
-                <p class="muted-text">Enter your website URL or paste contract pricing copy. SharedTerm calibrates ACV-safe credit values, peer referral caps, and renewal expiry defaults.</p>
+                <span class="eyebrow" style="margin-bottom:2px;">4-STEP LAUNCH CHECKLIST</span>
+                <strong style="font-size:15px;">Get your first B2B Renewal Offer live in 2 minutes</strong>
               </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-dismiss-quickstart" aria-label="Dismiss launch checklist">Dismiss</button>
             </div>
-            <form id="playbook-gen-form" class="auth-form" style="margin-top:14px;">
-              <div class="two-col-inputs">
-                <div>
-                  <label class="micro-label" for="pb-url">Your Website or Pricing URL</label>
-                  <input type="url" id="pb-url" class="text-input" placeholder="https://yourcompany.com/pricing" />
-                </div>
-                <div>
-                  <label class="micro-label" for="pb-aov">Optional Average ACV / Retainer ($ USD)</label>
-                  <input type="number" id="pb-aov" class="text-input" min="0" step="100" placeholder="Auto-detect from site" />
-                </div>
-              </div>
-              <label class="micro-label" for="pb-copy">Or Paste Your Pricing / Packaging Copy Directly</label>
-              <textarea id="pb-copy" rows="2" class="text-input" placeholder="e.g., B2B SaaS platform. Team plan $12,000/yr, Growth $36,000/yr, Enterprise $84,000/yr..."></textarea>
-              <div class="panel-actions">
-                <button type="submit" class="btn btn-ink">Generate Custom Playbook</button>
-              </div>
-            </form>
-            <div id="playbook-results" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1.5px dashed var(--border);"></div>
+            <div class="quickstart-steps">
+              <button type="button" class="quickstart-step" data-qs-step="payouts">
+                <span class="qs-num">1</span>
+                <span><strong>Tune Payouts</strong><small>Step credits or scale to % ACV</small></span>
+              </button>
+              <button type="button" class="quickstart-step" data-qs-step="portal">
+                <span class="qs-num">2</span>
+                <span><strong>Preview Client Portal</strong><small>See multi-year terms &amp; upgrades</small></span>
+              </button>
+              <button type="button" class="quickstart-step" data-qs-step="offer">
+                <span class="qs-num">3</span>
+                <span><strong>Send Renewal Offer</strong><small>1-click offer link for an account</small></span>
+              </button>
+              <button type="button" class="quickstart-step" data-qs-step="brand">
+                <span class="qs-num">4</span>
+                <span><strong>Add Logo &amp; Upgrades</strong><small>White-label portal &amp; seat packs</small></span>
+              </button>
+            </div>
           </div>
 
           <div class="section-header section-header-split">
@@ -261,11 +263,44 @@
               <div class="eyebrow">CUSTOMIZABLE A LA CARTE ADVOCACY MENU</div>
               <h2>Customize Activities, Payouts &amp; Routing</h2>
             </div>
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-              <span class="status-badge is-amber" id="payout-total-pill">Menu Total: $0</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="status-badge is-amber" id="payout-total-pill">Active Menu Total: $0</span>
+              <span class="status-badge is-emerald" id="payout-acv-pct-pill">0% of $36k ACV</span>
               <span class="mono-val" id="bounty-quota-label">0 / 6 Activities</span>
             </div>
           </div>
+
+          <!-- Collapsible Program Playbook Recommendation Engine -->
+          <details class="panel-card ux-drawer" id="playbook-drawer" style="margin-bottom:18px;">
+            <summary class="ux-drawer-summary">
+              <div>
+                <span class="eyebrow" style="margin-bottom:2px;">PROGRAM PLAYBOOK RECOMMENDATION ENGINE</span>
+                <h3 style="margin:0;font-size:17px;">Scan Your Website or Pricing Page to Auto-Generate Activities</h3>
+              </div>
+              <span class="btn btn-outline btn-sm ux-drawer-pill">Open URL Scanner</span>
+            </summary>
+            <div class="ux-drawer-body">
+              <p class="muted-text" style="margin:0 0 12px;">Enter your website URL or paste contract pricing copy. SharedTerm calibrates ACV-safe credit values, peer referral caps, and renewal expiry defaults.</p>
+              <form id="playbook-gen-form" class="auth-form">
+                <div class="two-col-inputs">
+                  <div>
+                    <label class="micro-label" for="pb-url">Your Website or Pricing URL</label>
+                    <input type="url" id="pb-url" class="text-input" placeholder="https://yourcompany.com/pricing" />
+                  </div>
+                  <div>
+                    <label class="micro-label" for="pb-aov">Optional Average ACV / Retainer ($ USD)</label>
+                    <input type="number" id="pb-aov" class="text-input" min="0" step="100" placeholder="Auto-detect from site" />
+                  </div>
+                </div>
+                <label class="micro-label" for="pb-copy">Or Paste Your Pricing / Packaging Copy Directly</label>
+                <textarea id="pb-copy" rows="2" class="text-input" placeholder="e.g., B2B SaaS platform. Team plan $12,000/yr, Growth $36,000/yr, Enterprise $84,000/yr..."></textarea>
+                <div class="panel-actions">
+                  <button type="submit" class="btn btn-ink">Generate Custom Playbook</button>
+                </div>
+              </form>
+              <div id="playbook-results" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1.5px dashed var(--border);"></div>
+            </div>
+          </details>
 
           <!-- Global Payout Calibration & Quick Scale Bar -->
           <div class="panel-card payout-calibration-bar" id="payout-calibration-card" style="margin-bottom:20px;">
@@ -371,8 +406,9 @@
             <p>Launch a free sandbox in 20 seconds to test zero-password executive portals.</p>
           </div>
           <div class="banner-actions">
-            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Start Free Sandbox</button>
-            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-demo">1-Click Instant Demo</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-signup">Create Account</button>
+            <button type="button" class="btn btn-ghost btn-sm auth-trigger-login">Sign In</button>
           </div>
         </div>
 
@@ -388,46 +424,49 @@
             </div>
           </div>
 
-          <!-- Branded Portal Distribution Links & Bulk Actions -->
-          <div class="panel-card" style="margin-bottom:20px;">
-            <div class="card-head-row">
+          <!-- Collapsible Branded Portal Distribution Links & Bulk Actions -->
+          <details class="panel-card ux-drawer" id="portal-dist-drawer" style="margin-bottom:18px;">
+            <summary class="ux-drawer-summary">
               <div>
-                <h3>Client Portal Links &amp; Bulk Distribution</h3>
-                <p class="muted-text">Share your white-label portal URL in QBR decks, renewal emails, or email signatures. Zero passwords required for champions or finance contacts.</p>
+                <h3 style="margin:0;font-size:17px;">Client Portal Links, QBR QR Code &amp; CSV Bulk Distribution</h3>
+                <p class="muted-text" style="margin:2px 0 0;font-size:12.5px;">Copy white-label portal URLs, download QBR slide QR, import accounts via CSV, or email your roster.</p>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <span class="btn btn-outline btn-sm ux-drawer-pill">Share &amp; Import Tools</span>
+            </summary>
+            <div class="ux-drawer-body">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
                 <button type="button" class="btn btn-outline btn-sm" id="btn-copy-brand-url">Copy Portal Link</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-download-qr">Download QBR QR SVG</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-print-standee">QBR Slide Card</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-open-csv-import">Import Accounts CSV</button>
                 <button type="button" class="btn btn-emerald btn-sm" id="btn-bulk-invite">Email Portal to Roster</button>
               </div>
-            </div>
-            <div class="qr-distribution-grid">
-              <div class="qr-plate">
-                <div id="dist-qr-svg" aria-label="QBR slide QR code"></div>
-                <span class="micro-label">QBR / DECK QR</span>
+              <div class="qr-distribution-grid">
+                <div class="qr-plate">
+                  <div id="dist-qr-svg" aria-label="QBR slide QR code"></div>
+                  <span class="micro-label">QBR / DECK QR</span>
+                </div>
+                <div class="roi-breakdown-grid">
+                  <div class="roi-stat">
+                    <span class="roi-stat-label">Hosted Client Portal URL</span>
+                    <strong class="mono-num" id="dist-hosted-url">sharedterm.com/your-brand</strong>
+                  </div>
+                  <div class="roi-stat">
+                    <span class="roi-stat-label">Custom Brand Domain (Any Paid Plan)</span>
+                    <strong class="mono-num" id="dist-custom-domain">Configure in White-Label</strong>
+                  </div>
+                  <div class="roi-stat">
+                    <span class="roi-stat-label">Self-Serve Enrollment Link</span>
+                    <strong class="mono-num" id="dist-qr-url">/#join/your-brand</strong>
+                  </div>
+                  <div class="roi-stat">
+                    <span class="roi-stat-label">Zero-Password Stakeholder Access</span>
+                    <strong class="mono-num" id="dist-email-access">Multi-contact magic links</strong>
+                  </div>
+                </div>
               </div>
-              <div class="roi-breakdown-grid">
-                <div class="roi-stat">
-                  <span class="roi-stat-label">Hosted Client Portal URL</span>
-                  <strong class="mono-num" id="dist-hosted-url">sharedterm.com/your-brand</strong>
-                </div>
-                <div class="roi-stat">
-                  <span class="roi-stat-label">Custom Brand Domain (Any Paid Plan)</span>
-                  <strong class="mono-num" id="dist-custom-domain">Configure in White-Label</strong>
-                </div>
-                <div class="roi-stat">
-                  <span class="roi-stat-label">Self-Serve Enrollment Link</span>
-                  <strong class="mono-num" id="dist-qr-url">/#join/your-brand</strong>
-                </div>
-                <div class="roi-stat">
-                  <span class="roi-stat-label">Zero-Password Stakeholder Access</span>
-                  <strong class="mono-num" id="dist-email-access">Multi-contact magic links</strong>
-                </div>
-              </div>
             </div>
-          </div>
+          </details>
 
           <form class="panel-card customer-add-form" id="customer-create-form">
             <div class="customer-form-grid">
@@ -537,8 +576,9 @@
             <p>Capture NPS scores, flag renewal risks, prioritize product themes by ARR at stake, and close the loop when features ship.</p>
           </div>
           <div class="banner-actions">
-            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Start Free Sandbox</button>
-            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-demo">1-Click Instant Demo</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-signup">Create Account</button>
+            <button type="button" class="btn btn-ghost btn-sm auth-trigger-login">Sign In</button>
           </div>
         </div>
 
@@ -636,8 +676,9 @@
             <p>Every renewal offer, upgrade claim, credit memo, and customer asset tracked cleanly in one workspace.</p>
           </div>
           <div class="banner-actions">
-            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Start Free Sandbox</button>
-            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-demo">1-Click Instant Demo</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-signup">Create Account</button>
+            <button type="button" class="btn btn-ghost btn-sm auth-trigger-login">Sign In</button>
           </div>
         </div>
 
@@ -656,8 +697,19 @@
             </div>
           </div>
 
+          <div class="kpi-strip" id="roi-kpi-strip"></div>
+
+          <!-- Focused Sub-View Switcher (Eliminates Endless Vertical Scroll) -->
+          <div class="subview-bar" id="verify-subtabs" role="tablist" aria-label="Renewals and ledger sections">
+            <button type="button" class="subview-tab is-active" data-verify-tab="attention" role="tab" aria-selected="true">Needs Attention</button>
+            <button type="button" class="subview-tab" data-verify-tab="offers" role="tab" aria-selected="false">Renewal Offers &amp; Upgrades</button>
+            <button type="button" class="subview-tab" data-verify-tab="ledger" role="tab" aria-selected="false">AP/AR Credit Ledger</button>
+            <button type="button" class="subview-tab" data-verify-tab="proof" role="tab" aria-selected="false">Assets &amp; Proof Wall</button>
+            <button type="button" class="subview-tab" data-verify-tab="all" role="tab" aria-selected="false">Show All</button>
+          </div>
+
           <!-- Top Credit Note Lookup & Invoice Apply Strip -->
-          <div class="counter-redeem-strip" id="counter-redeem-strip">
+          <div class="counter-redeem-strip" id="counter-redeem-strip" data-verify-group="ledger">
             <div class="card-head-row">
               <div>
                 <span class="eyebrow">AP/AR CREDIT NOTE LOOKUP &amp; INVOICE APPLY</span>
@@ -676,10 +728,8 @@
             </div>
           </div>
 
-          <div class="kpi-strip" id="roi-kpi-strip"></div>
-
           <!-- Active Renewal Offers & Non-Tangible Upgrade Provisioning Queue -->
-          <div class="verify-split" style="margin-bottom:20px;">
+          <div class="verify-split" style="margin-bottom:20px;" data-verify-group="attention offers">
             <div class="panel-card">
               <div class="card-head-row">
                 <div>
@@ -703,8 +753,38 @@
             </div>
           </div>
 
+          <div class="verify-split" style="margin-bottom:20px;" data-verify-group="attention">
+            <div class="panel-card">
+              <div class="card-head-row">
+                <h3>Client Submissions Queue</h3>
+                <span class="micro-label">TRIAGE &amp; BULK APPROVE</span>
+              </div>
+              <div class="mode-pills-bar" id="submissions-status-tabs" style="margin-top:10px;">
+                <button type="button" class="mode-pill-btn is-active" data-sub-tab="pending">Pending (<span id="sub-count-pending">0</span>)</button>
+                <button type="button" class="mode-pill-btn" data-sub-tab="approved">Approved (<span id="sub-count-approved">0</span>)</button>
+                <button type="button" class="mode-pill-btn" data-sub-tab="rejected">Declined (<span id="sub-count-rejected">0</span>)</button>
+              </div>
+              <div class="bulk-approve-bar hidden" id="bulk-approve-bar">
+                <label class="checkbox-row" style="font-size:12.5px;">
+                  <input type="checkbox" id="sub-select-all" />
+                  <span>Select All Pending</span>
+                </label>
+                <button type="button" class="btn btn-emerald btn-sm" id="btn-bulk-approve">Approve Selected (0)</button>
+              </div>
+              <div id="submissions-queue-list" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-head-row">
+                <h3>Routing, CRM &amp; AP/AR Audit Log</h3>
+                <span class="micro-label">STRIPE / CRM / AP-AR / SLACK / RESEND</span>
+              </div>
+              <div id="routing-log-list" style="margin-top:10px;"></div>
+            </div>
+          </div>
+
           <!-- Collapsible Alerts Center -->
-          <details class="panel-card alerts-collapsible" id="alerts-collapsible" style="margin-bottom:20px;" open>
+          <details class="panel-card alerts-collapsible" id="alerts-collapsible" style="margin-bottom:20px;" data-verify-group="attention" open>
             <summary class="card-head-row">
               <div>
                 <h3>Renewal, VoC &amp; Advocacy Alerts Feed</h3>
@@ -732,7 +812,7 @@
           </details>
 
           <!-- Credit Notes Issuing + Full Searchable Ledger -->
-          <div class="verify-split" style="margin-bottom:20px;">
+          <div class="verify-split" style="margin-bottom:20px;" data-verify-group="ledger">
             <form class="panel-card" id="instrument-issue-form">
               <h3>Issue Tracked AP/AR Credit Note</h3>
               <label class="micro-label" for="inst-customer">Company Account</label>
@@ -787,38 +867,8 @@
             </div>
           </div>
 
-          <div class="verify-split">
-            <div class="panel-card">
-              <div class="card-head-row">
-                <h3>Client Submissions Queue</h3>
-                <span class="micro-label">TRIAGE &amp; BULK APPROVE</span>
-              </div>
-              <div class="mode-pills-bar" id="submissions-status-tabs" style="margin-top:10px;">
-                <button type="button" class="mode-pill-btn is-active" data-sub-tab="pending">Pending (<span id="sub-count-pending">0</span>)</button>
-                <button type="button" class="mode-pill-btn" data-sub-tab="approved">Approved (<span id="sub-count-approved">0</span>)</button>
-                <button type="button" class="mode-pill-btn" data-sub-tab="rejected">Declined (<span id="sub-count-rejected">0</span>)</button>
-              </div>
-              <div class="bulk-approve-bar hidden" id="bulk-approve-bar">
-                <label class="checkbox-row" style="font-size:12.5px;">
-                  <input type="checkbox" id="sub-select-all" />
-                  <span>Select All Pending</span>
-                </label>
-                <button type="button" class="btn btn-emerald btn-sm" id="btn-bulk-approve">Approve Selected (0)</button>
-              </div>
-              <div id="submissions-queue-list" style="margin-top:10px;"></div>
-            </div>
-
-            <div class="panel-card">
-              <div class="card-head-row">
-                <h3>Routing, CRM &amp; AP/AR Audit Log</h3>
-                <span class="micro-label">STRIPE / CRM / AP-AR / SLACK / RESEND</span>
-              </div>
-              <div id="routing-log-list" style="margin-top:10px;"></div>
-            </div>
-          </div>
-
           <!-- Customer Uploaded Assets Vault & Rights-Safe Export -->
-          <div class="panel-card" style="margin-top:20px;">
+          <div class="panel-card" style="margin-top:20px;" data-verify-group="proof">
             <div class="card-head-row">
               <div>
                 <h3>Client Outcome &amp; Case Study Asset Vault</h3>
@@ -854,7 +904,7 @@
             <div class="proof-wall-grid" id="customer-assets-grid" style="margin-top:14px;"></div>
           </div>
 
-          <div class="panel-card" style="margin-top:20px;">
+          <div class="panel-card" style="margin-top:20px;" data-verify-group="proof">
             <div class="card-head-row">
               <div>
                 <h3>Sales-Ready B2B Outcome Proof Wall (Auto-Published)</h3>
@@ -878,8 +928,9 @@
             <p>Company Logo, full White-Label, and Custom Brand URLs are included on every paid plan starting at $79/mo annual.</p>
           </div>
           <div class="banner-actions">
-            <button type="button" class="btn btn-emerald btn-sm auth-trigger-signup">Start Free Sandbox</button>
-            <button type="button" class="btn btn-outline btn-sm auth-trigger-login">Sign In</button>
+            <button type="button" class="btn btn-emerald btn-sm auth-trigger-demo">1-Click Instant Demo</button>
+            <button type="button" class="btn btn-outline btn-sm auth-trigger-signup">Create Account</button>
+            <button type="button" class="btn btn-ghost btn-sm auth-trigger-login">Sign In</button>
           </div>
         </div>
 
@@ -1144,8 +1195,9 @@
                 </fieldset>
 
                 <div class="settings-save-bar" id="settings-save-bar">
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button type="submit" class="btn btn-ink">Save Settings</button>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <button type="submit" class="btn btn-ink" id="btn-save-settings">Save Settings</button>
+                    <span class="status-badge is-amber hidden" id="settings-dirty-pill">Unsaved changes</span>
                     <button type="button" class="btn btn-outline" id="btn-clear-logo">Clear Logo</button>
                   </div>
                   <button type="button" class="btn btn-ghost" id="btn-logout-all">Log Out All Devices</button>
@@ -1258,6 +1310,7 @@
         <label class="micro-label" for="auth-password">Password (min 8 chars)</label>
         <input type="password" id="auth-password" class="text-input" minlength="8" placeholder="At least 8 characters" required />
         <button type="submit" class="btn btn-emerald btn-full" id="auth-submit-btn">Start Free Sandbox</button>
+        <button type="button" class="btn btn-outline btn-full auth-trigger-demo" style="margin-top:8px;">Or Launch 1-Click Instant Demo (No Typing)</button>
         <div id="auth-forgot-row" class="hidden" style="text-align:center;margin-top:8px;">
           <button type="button" class="btn btn-ghost btn-sm" id="btn-forgot-password">Forgot your password? Email a reset link</button>
         </div>
@@ -1626,7 +1679,7 @@
     </div>
   </footer>
 
-  <script src="/qrcode.js?v=st4"></script>
-  <script src="/app.js?v=st4" type="module"></script>
+  <script src="/qrcode.js?v=st5"></script>
+  <script src="/app.js?v=st5" type="module"></script>
 </body>
 </html>

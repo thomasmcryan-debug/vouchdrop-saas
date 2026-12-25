@@ -658,6 +658,32 @@ async function handleAuthSubmit(evt) {
   });
 }
 
+async function launchInstantDemoSandbox(btn) {
+  const shortId = Math.random().toString(36).slice(2, 7);
+  const body = {
+    name: 'Alex Rivera',
+    workspaceName: 'Acme Cloud B2B',
+    businessType: 'saas',
+    email: `demo-${shortId}@sharedterm.sandbox`,
+    password: `DemoSandbox!${shortId}9`
+  };
+  const run = async () => {
+    try {
+      const data = await apiFetch('/api/auth/signup', { method: 'POST', body: JSON.stringify(body), noAuth: true });
+      state.token = data.token;
+      localStorage.setItem('vd_auth_token', data.token);
+      await hydrateSession();
+      closeModal('auth-modal');
+      showToast(`Instant sandbox "${data.workspace.name}" is ready with preloaded B2B accounts, payouts & portal.`);
+      setActiveView('bounties');
+    } catch (err) {
+      showToast(err.message || 'Could not launch instant demo.', true);
+    }
+  };
+  if (btn) await withButtonBusy(btn, 'Launching Demo...', run);
+  else await run();
+}
+
 async function handleLogout() {
   try {
     await apiFetch('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) });
@@ -1019,37 +1045,49 @@ async function loadBounties() {
   }
 }
 
-function renderBountiesList() {
-  const listEl = document.getElementById('bounties-list');
+function updatePayoutBudgetPills() {
   const totalPill = document.getElementById('payout-total-pill');
-  const ptsLbl = state.workspace?.pointsLabel || 'Credits';
+  const pctPill = document.getElementById('payout-acv-pct-pill');
   const totalActiveCents = state.bounties
     .filter((b) => b.active !== false)
     .reduce((sum, b) => sum + Number(b.rewardAmountCents || 0), 0);
   if (totalPill) {
     totalPill.textContent = `Active Menu Total: ${fmtCents(totalActiveCents)}`;
   }
+  if (pctPill) {
+    const targetAcv = Math.max(1000, Number(document.getElementById('cal-acv')?.value || 36000));
+    const pct = ((totalActiveCents / 100) / targetAcv) * 100;
+    const acvLabel = targetAcv >= 1000 ? `$${Math.round(targetAcv / 1000)}k` : `$${targetAcv}`;
+    pctPill.textContent = `${pct.toFixed(1)}% of ${acvLabel} ACV`;
+  }
+}
+
+function renderBountiesList() {
+  const listEl = document.getElementById('bounties-list');
+  const ptsLbl = state.workspace?.pointsLabel || 'Credits';
+  updatePayoutBudgetPills();
 
   if (!state.bounties.length) {
-    listEl.innerHTML = '<div class="panel-card"><p class="muted-text">No activities yet. Create your first a la carte activity on the left or run the Playbook Generator above.</p></div>';
+    listEl.innerHTML = '<div class="panel-card"><p class="muted-text">No activities yet. Create your first a la carte activity on the left or open the URL Scanner above.</p></div>';
     return;
   }
   listEl.innerHTML = state.bounties
     .map(
       (b) => {
         const dollars = Math.round((b.rewardAmountCents || 0) / 100);
+        const disc = b.discountPct || 0;
         return `
       <article class="bounty-row-card${b.active ? '' : ' is-paused'}">
         <div class="card-head-row">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <span class="status-badge is-emerald">${esc(b.rewardLabel)}</span>
-            <span class="micro-label">${esc(labelOf(b.rewardRail))}${b.discountPct > 0 ? ` &middot; ${b.discountPct}% Off` : ''} &middot; ${b.pointsValue || 0} ${esc(ptsLbl)}</span>
+            <span class="micro-label">${esc(labelOf(b.rewardRail))}${disc > 0 ? ` &middot; ${disc}% Off` : ''} &middot; ${b.pointsValue || 0} ${esc(ptsLbl)}</span>
           </div>
           <span class="micro-label">${esc(labelOf(b.routingTarget))} | ${b.cooldownDays}d cap${b.maxCompletionsPerCustomer > 0 ? ` | max ${b.maxCompletionsPerCustomer}x` : ''}${b.autoApprove ? ' | Auto' : ''}</span>
         </div>
         <h4>${esc(b.title)}</h4>
         <p class="muted-text">${esc(b.description)}</p>
-        <div class="payout-editor-strip" data-bounty-id="${b.id}">
+        <div class="payout-editor-strip" data-bounty-id="${b.id}" data-orig-dollars="${dollars}" data-orig-disc="${disc}">
           <span class="micro-label" style="margin:0;">ADJUST PAYOUT</span>
           <div class="payout-stepper">
             <button type="button" class="btn btn-outline btn-sm bnt-step-btn" data-id="${b.id}" data-delta="-50" aria-label="Decrease payout by $50">-$50</button>
@@ -1060,7 +1098,7 @@ function renderBountiesList() {
             <button type="button" class="btn btn-outline btn-sm bnt-step-btn" data-id="${b.id}" data-delta="50" aria-label="Increase payout by $50">+$50</button>
           </div>
           <label class="payout-input-wrap" aria-label="Optional discount percentage" style="max-width:92px;">
-            <input type="number" class="payout-inline-input mono-val bnt-inline-disc" data-id="${b.id}" min="0" max="80" step="1" value="${b.discountPct || 0}" />
+            <input type="number" class="payout-inline-input mono-val bnt-inline-disc" data-id="${b.id}" min="0" max="80" step="1" value="${disc}" />
             <span>%</span>
           </label>
           <button type="button" class="btn btn-emerald btn-sm bnt-quick-save-btn" data-id="${b.id}">Save Payout</button>
@@ -1075,6 +1113,22 @@ function renderBountiesList() {
     )
     .join('');
 
+  const syncStripDirty = (id) => {
+    const strip = listEl.querySelector(`.payout-editor-strip[data-bounty-id="${CSS.escape(id)}"]`);
+    const dollarsInput = listEl.querySelector(`.bnt-inline-dollars[data-id="${CSS.escape(id)}"]`);
+    const discInput = listEl.querySelector(`.bnt-inline-disc[data-id="${CSS.escape(id)}"]`);
+    const saveBtn = listEl.querySelector(`.bnt-quick-save-btn[data-id="${CSS.escape(id)}"]`);
+    if (!strip || !dollarsInput || !discInput || !saveBtn) return;
+    const origD = Number(strip.dataset.origDollars || 0);
+    const origP = Number(strip.dataset.origDisc || 0);
+    const curD = Math.max(0, Number(dollarsInput.value || 0));
+    const curP = Math.max(0, Number(discInput.value || 0));
+    const dirty = curD !== origD || curP !== origP;
+    strip.classList.toggle('is-dirty', dirty);
+    saveBtn.classList.toggle('is-dirty', dirty);
+    saveBtn.textContent = dirty ? `Save $${curD.toLocaleString()}${curP > 0 ? ` / ${curP}%` : ''} *` : 'Save Payout';
+  };
+
   listEl.querySelectorAll('.bnt-step-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.id;
@@ -1083,6 +1137,26 @@ function renderBountiesList() {
       if (!input) return;
       const next = Math.max(0, Math.round((Number(input.value || 0) + delta) * 100) / 100);
       input.value = String(next);
+      syncStripDirty(id);
+    });
+  });
+
+  listEl.querySelectorAll('.bnt-inline-dollars, .bnt-inline-disc').forEach((input) => {
+    input.addEventListener('input', () => syncStripDirty(input.dataset.id));
+    input.addEventListener('keydown', (evt) => {
+      const id = input.dataset.id;
+      if (evt.key === 'Enter') {
+        evt.preventDefault();
+        listEl.querySelector(`.bnt-quick-save-btn[data-id="${CSS.escape(id)}"]`)?.click();
+      } else if (evt.key === 'Escape') {
+        const strip = listEl.querySelector(`.payout-editor-strip[data-bounty-id="${CSS.escape(id)}"]`);
+        if (!strip) return;
+        const dIn = listEl.querySelector(`.bnt-inline-dollars[data-id="${CSS.escape(id)}"]`);
+        const pIn = listEl.querySelector(`.bnt-inline-disc[data-id="${CSS.escape(id)}"]`);
+        if (dIn) dIn.value = strip.dataset.origDollars || '0';
+        if (pIn) pIn.value = strip.dataset.origDisc || '0';
+        syncStripDirty(id);
+      }
     });
   });
 
@@ -3255,6 +3329,12 @@ async function loadVocView() {
 
 function renderVocHub() {
   const s = state.vocSummary || { totalCount: 0, npsScore: null, promoters: 0, passives: 0, detractors: 0, atRiskArrCents: 0, byTheme: [] };
+  const riskPill = document.getElementById('nav-voc-risk-pill');
+  if (riskPill) {
+    const openDetractors = (state.vocItems || []).filter((i) => i.sentiment === 'detractor' && i.status !== 'shipped' && i.status !== 'closed').length;
+    riskPill.textContent = String(openDetractors);
+    riskPill.classList.toggle('hidden', openDetractors <= 0);
+  }
   const kpiEl = document.getElementById('voc-kpi-strip');
   if (kpiEl) {
     kpiEl.innerHTML = `
@@ -4309,6 +4389,15 @@ async function loadTeamMembers() {
   }
 }
 
+function markSettingsDirty(isDirty) {
+  const bar = document.getElementById('settings-save-bar');
+  const pill = document.getElementById('settings-dirty-pill');
+  const btn = document.getElementById('btn-save-settings');
+  if (bar) bar.classList.toggle('is-dirty', Boolean(isDirty));
+  if (pill) pill.classList.toggle('hidden', !isDirty);
+  if (btn) btn.className = isDirty ? 'btn btn-emerald' : 'btn btn-ink';
+}
+
 function renderUpgradeCatalogEditor() {
   const el = document.getElementById('upgrade-catalog-list');
   if (!el) return;
@@ -4322,6 +4411,7 @@ function renderUpgradeCatalogEditor() {
       (item, idx) => {
         const costDollars = Math.round((item.creditCostCents || 0) / 100);
         const retailDollars = Math.round((item.retailValueCents || item.creditCostCents || 0) / 100);
+        const mult = costDollars > 0 ? (retailDollars / costDollars).toFixed(1) : '0.0';
         return `
       <div class="delivery-row" style="margin-bottom:0;">
         <div class="card-head-row">
@@ -4345,18 +4435,29 @@ function renderUpgradeCatalogEditor() {
             <span style="font-size:11px;">VALUE $</span>
             <input type="number" class="payout-inline-input mono-val upg-retail-input" data-idx="${idx}" min="0" step="25" value="${retailDollars}" />
           </label>
-          <span class="muted-text" style="font-size:11.5px;">Click Save Settings below to publish changes.</span>
+          <span class="status-badge is-amber upg-mult-badge" data-idx="${idx}">${mult}x cash value</span>
         </div>
       </div>`;
       }
     )
     .join('');
 
+  const syncUpgradeMult = (idx) => {
+    const item = state.upgradeCatalogDraft[idx];
+    const badge = el.querySelector(`.upg-mult-badge[data-idx="${idx}"]`);
+    if (!item || !badge) return;
+    const cost = Math.max(0, Number(item.creditCostCents || 0));
+    const retail = Math.max(0, Number(item.retailValueCents || 0));
+    badge.textContent = `${cost > 0 ? (retail / cost).toFixed(1) : '0.0'}x cash value`;
+    markSettingsDirty(true);
+  };
+
   el.querySelectorAll('.upg-cost-input').forEach((input) => {
     input.addEventListener('input', () => {
       const idx = Number(input.dataset.idx);
       if (state.upgradeCatalogDraft[idx]) {
         state.upgradeCatalogDraft[idx].creditCostCents = Math.max(0, Math.round(Number(input.value || 0) * 100));
+        syncUpgradeMult(idx);
       }
     });
   });
@@ -4366,6 +4467,7 @@ function renderUpgradeCatalogEditor() {
       const idx = Number(input.dataset.idx);
       if (state.upgradeCatalogDraft[idx]) {
         state.upgradeCatalogDraft[idx].retailValueCents = Math.max(0, Math.round(Number(input.value || 0) * 100));
+        syncUpgradeMult(idx);
       }
     });
   });
@@ -4373,7 +4475,10 @@ function renderUpgradeCatalogEditor() {
   el.querySelectorAll('.upg-toggle-cb').forEach((cb) => {
     cb.addEventListener('change', () => {
       const idx = Number(cb.dataset.idx);
-      if (state.upgradeCatalogDraft[idx]) state.upgradeCatalogDraft[idx].active = cb.checked;
+      if (state.upgradeCatalogDraft[idx]) {
+        state.upgradeCatalogDraft[idx].active = cb.checked;
+        markSettingsDirty(true);
+      }
     });
   });
 
@@ -4381,6 +4486,7 @@ function renderUpgradeCatalogEditor() {
     btn.addEventListener('click', () => {
       state.upgradeCatalogDraft.splice(Number(btn.dataset.idx), 1);
       renderUpgradeCatalogEditor();
+      markSettingsDirty(true);
     });
   });
 }
@@ -4511,6 +4617,7 @@ async function handleSettingsSave(evt) {
       renderUpgradeCatalogEditor();
       renderDnsStatusBox();
       renderSettingsWhiteLabelPreview();
+      markSettingsDirty(false);
       showToast('White-label branding, upgrade catalog & integration settings saved.');
     } catch (err) {
       showToast(err.message, true);
@@ -4599,9 +4706,61 @@ async function init() {
 
   document.querySelectorAll('.auth-trigger-signup').forEach((b) => b.addEventListener('click', () => openAuthModal('signup')));
   document.querySelectorAll('.auth-trigger-login').forEach((b) => b.addEventListener('click', () => openAuthModal('login')));
+  document.querySelectorAll('.auth-trigger-demo').forEach((b) =>
+    b.addEventListener('click', () => launchInstantDemoSandbox(b))
+  );
   document.getElementById('auth-tab-signup').addEventListener('click', () => openAuthModal('signup'));
   document.getElementById('auth-tab-login').addEventListener('click', () => openAuthModal('login'));
   document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
+
+  // First-Run Quick-Start Checklist
+  const qsBar = document.getElementById('ux-quickstart-bar');
+  if (qsBar && localStorage.getItem('st_qs_dismissed') === '1') {
+    qsBar.classList.add('hidden');
+  }
+  document.getElementById('btn-dismiss-quickstart')?.addEventListener('click', () => {
+    localStorage.setItem('st_qs_dismissed', '1');
+    qsBar?.classList.add('hidden');
+  });
+  document.querySelectorAll('[data-qs-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = btn.dataset.qsStep;
+      if (step === 'payouts') {
+        document.getElementById('payout-calibration-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (step === 'portal') {
+        setActiveView('portal');
+      } else if (step === 'offer') {
+        setActiveView('verify');
+        setTimeout(() => document.getElementById('btn-open-offer-modal')?.click(), 180);
+      } else if (step === 'brand') {
+        setActiveView('settings');
+      }
+    });
+  });
+
+  // Live % of ACV pill recalculation as Target ACV changes
+  document.getElementById('cal-acv')?.addEventListener('input', updatePayoutBudgetPills);
+
+  // Settings form dirty watcher
+  document.getElementById('settings-form')?.addEventListener('input', () => markSettingsDirty(true));
+  document.getElementById('settings-form')?.addEventListener('change', () => markSettingsDirty(true));
+
+  // Renewals & Ledger focused sub-tab switcher
+  const applyVerifySubtab = (tabKey) => {
+    document.querySelectorAll('#verify-subtabs [data-verify-tab]').forEach((b) => {
+      const active = b.dataset.verifyTab === tabKey;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('#view-verify [data-verify-group]').forEach((el) => {
+      const groups = (el.dataset.verifyGroup || '').split(/\s+/);
+      el.classList.toggle('hidden', tabKey !== 'all' && !groups.includes(tabKey));
+    });
+  };
+  document.querySelectorAll('#verify-subtabs [data-verify-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => applyVerifySubtab(btn.dataset.verifyTab));
+  });
+  applyVerifySubtab('attention');
 
   document.getElementById('playbook-gen-form').addEventListener('submit', handlePlaybookGenerate);
   document.getElementById('bounty-create-form').addEventListener('submit', handleBountyCreate);
