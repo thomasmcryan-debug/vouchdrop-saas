@@ -1021,14 +1021,24 @@ async function loadBounties() {
 
 function renderBountiesList() {
   const listEl = document.getElementById('bounties-list');
-  const ptsLbl = state.workspace?.pointsLabel || 'pts';
+  const totalPill = document.getElementById('payout-total-pill');
+  const ptsLbl = state.workspace?.pointsLabel || 'Credits';
+  const totalActiveCents = state.bounties
+    .filter((b) => b.active !== false)
+    .reduce((sum, b) => sum + Number(b.rewardAmountCents || 0), 0);
+  if (totalPill) {
+    totalPill.textContent = `Active Menu Total: ${fmtCents(totalActiveCents)}`;
+  }
+
   if (!state.bounties.length) {
-    listEl.innerHTML = '<div class="panel-card"><p class="muted-text">No tasks yet. Create your first a la carte task on the left or run the Playbook Generator above.</p></div>';
+    listEl.innerHTML = '<div class="panel-card"><p class="muted-text">No activities yet. Create your first a la carte activity on the left or run the Playbook Generator above.</p></div>';
     return;
   }
   listEl.innerHTML = state.bounties
     .map(
-      (b) => `
+      (b) => {
+        const dollars = Math.round((b.rewardAmountCents || 0) / 100);
+        return `
       <article class="bounty-row-card${b.active ? '' : ' is-paused'}">
         <div class="card-head-row">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -1039,14 +1049,64 @@ function renderBountiesList() {
         </div>
         <h4>${esc(b.title)}</h4>
         <p class="muted-text">${esc(b.description)}</p>
+        <div class="payout-editor-strip" data-bounty-id="${b.id}">
+          <span class="micro-label" style="margin:0;">ADJUST PAYOUT</span>
+          <div class="payout-stepper">
+            <button type="button" class="btn btn-outline btn-sm bnt-step-btn" data-id="${b.id}" data-delta="-50" aria-label="Decrease payout by $50">-$50</button>
+            <label class="payout-input-wrap" aria-label="Credit payout dollars">
+              <span>$</span>
+              <input type="number" class="payout-inline-input mono-val bnt-inline-dollars" data-id="${b.id}" min="0" max="50000" step="25" value="${dollars}" />
+            </label>
+            <button type="button" class="btn btn-outline btn-sm bnt-step-btn" data-id="${b.id}" data-delta="50" aria-label="Increase payout by $50">+$50</button>
+          </div>
+          <label class="payout-input-wrap" aria-label="Optional discount percentage" style="max-width:92px;">
+            <input type="number" class="payout-inline-input mono-val bnt-inline-disc" data-id="${b.id}" min="0" max="80" step="1" value="${b.discountPct || 0}" />
+            <span>%</span>
+          </label>
+          <button type="button" class="btn btn-emerald btn-sm bnt-quick-save-btn" data-id="${b.id}">Save Payout</button>
+        </div>
         <div class="panel-actions">
-          <button type="button" class="btn btn-outline btn-sm bnt-edit-btn" data-id="${b.id}">Edit Task</button>
+          <button type="button" class="btn btn-outline btn-sm bnt-edit-btn" data-id="${b.id}">Edit All Details</button>
           <button type="button" class="btn btn-outline btn-sm bnt-toggle-btn" data-id="${b.id}" data-active="${b.active}">${b.active ? 'Pause' : 'Activate'}</button>
           <button type="button" class="btn btn-ghost btn-sm bnt-del-btn" data-id="${b.id}" data-title="${esc(b.title)}">Delete</button>
         </div>
-      </article>`
+      </article>`;
+      }
     )
     .join('');
+
+  listEl.querySelectorAll('.bnt-step-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id;
+      const delta = Number(btn.dataset.delta || 0);
+      const input = listEl.querySelector(`.bnt-inline-dollars[data-id="${CSS.escape(id)}"]`);
+      if (!input) return;
+      const next = Math.max(0, Math.round((Number(input.value || 0) + delta) * 100) / 100);
+      input.value = String(next);
+    });
+  });
+
+  listEl.querySelectorAll('.bnt-quick-save-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      const dollarsInput = listEl.querySelector(`.bnt-inline-dollars[data-id="${CSS.escape(id)}"]`);
+      const discInput = listEl.querySelector(`.bnt-inline-disc[data-id="${CSS.escape(id)}"]`);
+      const rewardDollars = Math.max(0, Number(dollarsInput?.value || 0));
+      const discountPct = Math.max(0, Math.min(80, Number(discInput?.value || 0)));
+      await withButtonBusy(btn, 'Saving...', async () => {
+        try {
+          await apiFetch(`/api/bounties/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ rewardDollars, discountPct, autoSyncLabel: true })
+          });
+          showToast('Activity payout & display label updated.');
+          loadBounties();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+  });
 
   listEl.querySelectorAll('.bnt-edit-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1074,7 +1134,7 @@ function renderBountiesList() {
       const nextActive = btn.dataset.active !== 'true';
       try {
         await apiFetch(`/api/bounties/${btn.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ active: nextActive }) });
-        showToast(nextActive ? 'Task activated.' : 'Task paused.');
+        showToast(nextActive ? 'Activity activated.' : 'Activity paused.');
         loadBounties();
       } catch (err) {
         showToast(err.message, true);
@@ -1085,14 +1145,14 @@ function renderBountiesList() {
   listEl.querySelectorAll('.bnt-del-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       openConfirmModal({
-        title: 'Delete A La Carte Task',
-        message: `Remove "${btn.dataset.title}" from your club menu? Past submissions and issued codes stay intact in your ledger.`,
-        confirmLabel: 'Delete Task',
+        title: 'Delete Partner Activity',
+        message: `Remove "${btn.dataset.title}" from your menu? Past submissions and issued credit notes stay intact in your ledger.`,
+        confirmLabel: 'Delete Activity',
         triggerEl: btn,
         onConfirm: async () => {
           try {
             await apiFetch(`/api/bounties/${btn.dataset.id}`, { method: 'DELETE' });
-            showToast('Task removed from a la carte menu.');
+            showToast('Activity removed from menu.');
             loadBounties();
           } catch (err) {
             showToast(err.message, true);
@@ -4259,12 +4319,15 @@ function renderUpgradeCatalogEditor() {
   }
   el.innerHTML = list
     .map(
-      (item, idx) => `
+      (item, idx) => {
+        const costDollars = Math.round((item.creditCostCents || 0) / 100);
+        const retailDollars = Math.round((item.retailValueCents || item.creditCostCents || 0) / 100);
+        return `
       <div class="delivery-row" style="margin-bottom:0;">
         <div class="card-head-row">
           <div>
             <strong>${esc(item.title)}</strong>
-            <span class="muted-text" style="margin-left:8px;font-size:12px;">${esc(labelOf(item.category))} | ${fmtCents(item.creditCostCents)} credit${item.quantityLabel ? ` | ${esc(item.quantityLabel)}` : ''}</span>
+            <span class="muted-text" style="margin-left:8px;font-size:12px;">${esc(labelOf(item.category))}${item.quantityLabel ? ` | ${esc(item.quantityLabel)}` : ''}</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
             <label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
@@ -4273,9 +4336,39 @@ function renderUpgradeCatalogEditor() {
             <button type="button" class="btn btn-ghost btn-sm upg-remove-btn" data-idx="${idx}" aria-label="Remove upgrade">&times;</button>
           </div>
         </div>
-      </div>`
+        <div class="upgrade-inline-pricing">
+          <label class="payout-input-wrap" title="Credit cost required to claim">
+            <span style="font-size:11px;">COST $</span>
+            <input type="number" class="payout-inline-input mono-val upg-cost-input" data-idx="${idx}" min="0" step="25" value="${costDollars}" />
+          </label>
+          <label class="payout-input-wrap" title="Retail / list value shown to client">
+            <span style="font-size:11px;">VALUE $</span>
+            <input type="number" class="payout-inline-input mono-val upg-retail-input" data-idx="${idx}" min="0" step="25" value="${retailDollars}" />
+          </label>
+          <span class="muted-text" style="font-size:11.5px;">Click Save Settings below to publish changes.</span>
+        </div>
+      </div>`;
+      }
     )
     .join('');
+
+  el.querySelectorAll('.upg-cost-input').forEach((input) => {
+    input.addEventListener('input', () => {
+      const idx = Number(input.dataset.idx);
+      if (state.upgradeCatalogDraft[idx]) {
+        state.upgradeCatalogDraft[idx].creditCostCents = Math.max(0, Math.round(Number(input.value || 0) * 100));
+      }
+    });
+  });
+
+  el.querySelectorAll('.upg-retail-input').forEach((input) => {
+    input.addEventListener('input', () => {
+      const idx = Number(input.dataset.idx);
+      if (state.upgradeCatalogDraft[idx]) {
+        state.upgradeCatalogDraft[idx].retailValueCents = Math.max(0, Math.round(Number(input.value || 0) * 100));
+      }
+    });
+  });
 
   el.querySelectorAll('.upg-toggle-cb').forEach((cb) => {
     cb.addEventListener('change', () => {
@@ -4951,6 +5044,44 @@ async function init() {
     } catch (err) {
       showToast(err.message, true);
     }
+  });
+
+  // SharedTerm B2B: Global Payout Calibration presets & Target ACV % auto-scaler
+  document.querySelectorAll('.payout-scale-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const multiplier = Number(btn.dataset.scale || 1);
+      await withButtonBusy(btn, 'Scaling...', async () => {
+        try {
+          const data = await apiFetch('/api/bounties/calibrate-payouts', {
+            method: 'POST',
+            body: JSON.stringify({ multiplier })
+          });
+          showToast(`Scaled ${data.updatedCount} activity payouts (${multiplier}x). New total: ${fmtCents(data.totalPayoutCents)}.`);
+          loadBounties();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+  });
+
+  document.getElementById('payout-acv-form')?.addEventListener('submit', async (evt) => {
+    evt.preventDefault();
+    const btn = document.getElementById('btn-calibrate-acv');
+    const targetAcvDollars = Number(document.getElementById('cal-acv')?.value || 36000);
+    const maxBudgetPct = Number(document.getElementById('cal-pct')?.value || 10);
+    await withButtonBusy(btn, 'Calibrating...', async () => {
+      try {
+        const data = await apiFetch('/api/bounties/calibrate-payouts', {
+          method: 'POST',
+          body: JSON.stringify({ targetAcvDollars, maxBudgetPct })
+        });
+        showToast(`Calibrated ${data.updatedCount} payouts to ${maxBudgetPct}% of $${targetAcvDollars.toLocaleString()} ACV (${fmtCents(data.totalPayoutCents)} total).`);
+        loadBounties();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
   });
 
   // SharedTerm B2B: Non-Tangible Upgrade Catalog add button

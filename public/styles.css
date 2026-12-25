@@ -1633,7 +1633,91 @@ body.is-member-portal .site-footer {
   gap: 10px;
 }
 
-/* ==================== SHAREDTERM B2B RENEWALS, UPGRADES & VOC ==================== */
+/* ==================== SHAREDTERM B2B RENEWALS, UPGRADES, PAYOUTS & VOC ==================== */
+.payout-calibration-bar {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FBF7EE 100%);
+}
+
+.payout-calibration-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--emerald) 0% 52%, var(--amber) 52% 82%, var(--cereal-coral) 82% 100%);
+}
+
+.payout-acv-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.payout-editor-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 4px 0;
+}
+
+.payout-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.payout-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--white);
+  border: 1.5px solid var(--border-ink);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.payout-input-wrap:focus-within {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 3px rgba(13, 122, 82, 0.16);
+}
+
+.payout-inline-input {
+  width: 74px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  outline: none;
+  padding: 2px 0;
+}
+
+.upgrade-inline-pricing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
 .three-col-inputs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1651,24 +1735,25 @@ body.is-member-portal .site-footer {
   border: 1.5px solid var(--border-ink);
   border-radius: var(--radius-md);
   background: var(--white);
-  padding: 16px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   cursor: pointer;
-  transition: transform 0.14s var(--ease-spring), box-shadow 0.14s var(--ease-spring);
+  box-shadow: 0 2px 0 var(--border-ink), 0 8px 18px -10px rgba(17, 33, 27, 0.12);
+  transition: transform 0.16s var(--ease-spring), box-shadow 0.16s var(--ease-spring), border-color 0.14s ease;
   text-align: left;
 }
 
 .term-card:hover {
   transform: translateY(-2px);
-  box-shadow: 4px 4px 0 var(--ink);
+  box-shadow: 0 4px 0 var(--ink), 0 14px 26px -10px rgba(17, 33, 27, 0.16);
 }
 
 .term-card.is-selected {
   border-color: var(--emerald);
   background: var(--emerald-soft);
-  box-shadow: 4px 4px 0 var(--emerald);
+  box-shadow: 0 4px 0 var(--emerald), 0 14px 26px -10px rgba(13, 122, 82, 0.22);
 }
 
 .upgrade-grid {
@@ -1682,11 +1767,43 @@ body.is-member-portal .site-footer {
   border-radius: var(--radius-md);
   background: var(--white);
   padding: 18px;
-  box-shadow: 3px 3px 0 var(--ink);
+  box-shadow: 0 2px 0 var(--border-ink), 0 8px 20px -10px rgba(17, 33, 27, 0.12);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
+  transition: transform 0.16s var(--ease-spring), box-shadow 0.16s var(--ease-spring);
+}
+
+.upgrade-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--ink), 0 14px 26px -10px rgba(17, 33, 27, 0.16);
+}
+
+.kpi-box,
+.kpi-tile,
+.proof-card,
+.points-shop-card {
+  box-shadow: 0 2px 0 var(--border-ink), 0 8px 20px -10px rgba(17, 33, 27, 0.11);
+}
+
+.bounty-row-card,
+.customer-card,
+.feature-card {
+  box-shadow: 0 2px 0 rgba(26, 46, 38, 0.85), 0 6px 18px -10px rgba(17, 33, 27, 0.1);
+}
+
+.bounty-row-card:hover,
+.customer-card:hover,
+.feature-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--border-ink), 0 14px 26px -10px rgba(17, 33, 27, 0.15);
+}
+
+@media (max-width: 680px) {
+  .payout-acv-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .nps-scale-row {

@@ -2333,5 +2333,74 @@ test('SharedTerm B2B 20: Embedded Voice of the Customer (VoC) Hub, Auto-Capture,
   }
 });
 
+test('SharedTerm B2B 21: Inline Activity Payout Auto-Sync, Multiplier Scaling & ACV Budget Calibration', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Morgan RevOps',
+          email: 'morgan@payoutops.test',
+          password: 'StrongPassword2026!',
+          workspaceName: 'PayoutOps Cloud',
+          businessType: 'saas'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+
+    const listBefore = await (await fetch(`${srv.baseUrl}/api/bounties`, { headers: auth })).json();
+    const dollarBounty = listBefore.bounties.find((b) => b.active && Number(b.rewardAmountCents || 0) > 0);
+    assert.ok(dollarBounty, 'Workspace should seed at least one active dollar-valued activity');
+
+    // 1. Inline payout update with autoSyncLabel syncs rewardAmountCents, pointsValue, and rewardLabel
+    const patchRes = await fetch(`${srv.baseUrl}/api/bounties/${dollarBounty.id}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ rewardDollars: 750, autoSyncLabel: true })
+    });
+    assert.equal(patchRes.status, 200);
+    const patched = await patchRes.json();
+    assert.equal(patched.bounty.rewardAmountCents, 75000);
+    assert.equal(patched.bounty.pointsValue, 750);
+    assert.match(patched.bounty.rewardLabel, /\$750/);
+
+    const baselineTotalCents = (await (await fetch(`${srv.baseUrl}/api/bounties`, { headers: auth })).json()).bounties
+      .filter((b) => b.active && Number(b.rewardAmountCents || 0) > 0)
+      .reduce((sum, b) => sum + Number(b.rewardAmountCents || 0), 0);
+
+    // 2. Multiplier scaling (1.5x) lifts all active dollar payouts proportionally
+    const scaleRes = await fetch(`${srv.baseUrl}/api/bounties/calibrate-payouts`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ multiplier: 1.5 })
+    });
+    assert.equal(scaleRes.status, 200);
+    const scaled = await scaleRes.json();
+    assert.equal(scaled.ok, true);
+    assert.ok(scaled.updatedCount >= 1);
+    assert.ok(scaled.totalPayoutCents > baselineTotalCents, '1.5x multiplier must increase total payout pool');
+
+    // 3. Target ACV + Max Menu Budget % calibration targets ~$5,000 combined pool (10% of $50k ACV)
+    const acvRes = await fetch(`${srv.baseUrl}/api/bounties/calibrate-payouts`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ targetAcvDollars: 50000, maxBudgetPct: 10 })
+    });
+    assert.equal(acvRes.status, 200);
+    const calibrated = await acvRes.json();
+    assert.equal(calibrated.ok, true);
+    assert.ok(
+      calibrated.totalPayoutCents >= 450000 && calibrated.totalPayoutCents <= 550000,
+      `Expected calibrated total near $5,000, got $${(calibrated.totalPayoutCents / 100).toFixed(2)}`
+    );
+  } finally {
+    await srv.close();
+  }
+});
+
+
 
 

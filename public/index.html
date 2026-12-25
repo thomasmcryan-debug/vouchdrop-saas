@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,600;0,9..144,100,700;0,9..144,100,800;1,9..144,100,600;1,9..144,100,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=st3" />
+  <link rel="stylesheet" href="/styles.css?v=st4" />
 </head>
 <body>
   <div class="club-marquee">
@@ -259,9 +259,40 @@
           <div class="section-header section-header-split">
             <div>
               <div class="eyebrow">CUSTOMIZABLE A LA CARTE ADVOCACY MENU</div>
-              <h2>Customize Activities, Renewal Credit Values &amp; Routing</h2>
+              <h2>Customize Activities, Payouts &amp; Routing</h2>
             </div>
-            <span class="mono-val" id="bounty-quota-label">0 / 6 Activities</span>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <span class="status-badge is-amber" id="payout-total-pill">Menu Total: $0</span>
+              <span class="mono-val" id="bounty-quota-label">0 / 6 Activities</span>
+            </div>
+          </div>
+
+          <!-- Global Payout Calibration & Quick Scale Bar -->
+          <div class="panel-card payout-calibration-bar" id="payout-calibration-card" style="margin-bottom:20px;">
+            <div class="card-head-row">
+              <div>
+                <span class="eyebrow">LIVE PAYOUT CALIBRATION</span>
+                <h3 style="font-size:18px;">Tune All Activity Payouts at Once or Step Individual Amounts Below</h3>
+                <p class="muted-text">Scale your whole menu by a preset multiplier or fit combined payouts cleanly inside a target % of your average ACV.</p>
+              </div>
+              <div class="filter-pills-row" role="group" aria-label="Quick payout multipliers">
+                <button type="button" class="filter-pill payout-scale-btn" data-scale="0.75">Conservative (0.75x)</button>
+                <button type="button" class="filter-pill payout-scale-btn" data-scale="1.25">Growth (+25%)</button>
+                <button type="button" class="filter-pill payout-scale-btn" data-scale="1.5">High-Touch (1.5x)</button>
+                <button type="button" class="filter-pill payout-scale-btn" data-scale="2">Enterprise (2x)</button>
+              </div>
+            </div>
+            <form id="payout-acv-form" class="payout-acv-row">
+              <div>
+                <label class="micro-label" for="cal-acv">Target Average ACV ($ USD)</label>
+                <input type="number" id="cal-acv" class="text-input mono-val" value="36000" min="1000" step="1000" />
+              </div>
+              <div>
+                <label class="micro-label" for="cal-pct">Max Total Menu Budget (% ACV)</label>
+                <input type="number" id="cal-pct" class="text-input mono-val" value="10" min="1" max="50" step="1" />
+              </div>
+              <button type="submit" class="btn btn-ink" id="btn-calibrate-acv">Auto-Scale to ACV Budget</button>
+            </form>
           </div>
 
           <div class="studio-split">
@@ -1595,7 +1626,7 @@
     </div>
   </footer>
 
-  <script src="/qrcode.js?v=st2"></script>
-  <script src="/app.js?v=st2" type="module"></script>
+  <script src="/qrcode.js?v=st4"></script>
+  <script src="/app.js?v=st4" type="module"></script>
 </body>
 </html>
