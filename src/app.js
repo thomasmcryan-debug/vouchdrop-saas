@@ -216,12 +216,29 @@ export function createApp(options = {}) {
     }
   });
 
-  app.get('/j/:slug', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
-  app.get('/p/:token', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
-  app.get('/o/:offerToken', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+  const sendIndexHtml = (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    return res.sendFile(path.join(publicDir, 'index.html'));
+  };
 
-  app.use(express.static(publicDir, { maxAge: config.isProduction ? '1h' : 0 }));
-  app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+  app.get('/j/:slug', sendIndexHtml);
+  app.get('/p/:token', sendIndexHtml);
+  app.get('/o/:offerToken', sendIndexHtml);
+
+  app.use(
+    express.static(publicDir, {
+      maxAge: 0,
+      etag: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        } else {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      }
+    })
+  );
+  app.get('*', sendIndexHtml);
 
   app.use((err, _req, res, _next) => {
     const status = err.status || (err.type === 'entity.too.large' ? 413 : 500);
