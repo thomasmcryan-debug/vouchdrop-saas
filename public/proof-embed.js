@@ -31,7 +31,7 @@
       if (!data) return;
       const assets = data.assets || [];
       if (!assets.length) return;
-      const accent = /^#[0-9a-fA-F]{6}$/.test(String(data.workspace?.brandColor || '')) ? data.workspace.brandColor : '#0EA571';
+      const accent = /^#[0-9a-fA-F]{6}$/.test(String(data.workspace?.brandColor || '')) ? data.workspace.brandColor : '#0D7A52';
       const voice = data.workspace?.voice || {};
       const badgeLabel = voice.proofBadge || 'Verified Client Outcome';
       const ctaLabel = voice.proofCta || 'Open our partner credit portal ->';
@@ -41,30 +41,30 @@
         .map((a) => {
           const imgSrc = resolveImgUrl(a.imageUrl);
           return `
-        <article style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 4px 18px rgba(15,23,42,0.06);padding:20px;border-radius:14px;display:flex;flex-direction:column;justify-content:space-between;">
+        <article style="background:#FFFDF8;border:1.5px solid #1A2E26;box-shadow:3px 3px 0 #11211B;padding:20px;border-radius:14px;display:flex;flex-direction:column;justify-content:space-between;">
           <div>
-            ${imgSrc ? `<img src="${esc(imgSrc)}" alt="${esc(a.headline)}" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid #E2E8F0;margin-bottom:12px;display:block;" />` : ''}
+            ${imgSrc ? `<img src="${esc(imgSrc)}" alt="${esc(a.headline)}" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid #DDD5C4;margin-bottom:12px;display:block;" />` : ''}
             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
               <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${accent};">
                 ${esc(badgeLabel)}${a.ftcDisclosed ? ' | Disclosed Review' : ''}
               </span>
-              ${a.metricsHighlight ? `<span style="font-size:11px;font-weight:700;background:#ECFDF5;color:#065F46;padding:3px 9px;border-radius:999px;">${esc(a.metricsHighlight)}</span>` : ''}
+              ${a.metricsHighlight ? `<span style="font-size:11px;font-weight:700;background:#E6F5EE;color:#095C3D;padding:3px 9px;border-radius:999px;">${esc(a.metricsHighlight)}</span>` : ''}
             </div>
-            <h4 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#0F172A;line-height:1.3;">${esc(a.headline)}</h4>
-            <p style="margin:0 0 14px;font-size:14px;color:#475569;line-height:1.55;">"${esc(a.quote)}"</p>
+            <h4 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#11211B;line-height:1.3;">${esc(a.headline)}</h4>
+            <p style="margin:0 0 14px;font-size:14px;color:#4A5D54;line-height:1.55;">"${esc(a.quote)}"</p>
           </div>
-          <div style="border-top:1px solid #F1F5F9;padding-top:10px;font-size:12px;color:#0F172A;">
+          <div style="border-top:1px solid #DDD5C4;padding-top:10px;font-size:12px;color:#11211B;">
             <strong>${esc(a.authorName)}</strong>${a.authorTitle ? `, ${esc(a.authorTitle)}` : ''}${a.customerCompany && a.customerCompany !== a.authorName ? ` at <strong>${esc(a.customerCompany)}</strong>` : ''}
           </div>
         </article>`;
         })
         .join('');
       const footerHtml = `
-        <div style="grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;background:#FAF8F4;border:1px solid #E2E8F0;border-radius:12px;font-size:12.5px;">
-          <a href="${esc(clubUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0F172A;font-weight:600;text-decoration:none;">
+        <div style="grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;background:#F7F3EA;border:1.5px solid #1A2E26;border-radius:12px;font-size:12.5px;">
+          <a href="${esc(clubUrl)}" target="_blank" rel="noopener noreferrer" style="color:#11211B;font-weight:700;text-decoration:underline;">
             ${esc(ctaLabel)}
           </a>
-          ${data.whiteLabelEnabled ? '' : `<a href="${esc(origin)}" target="_blank" rel="noopener noreferrer" style="color:#64748B;font-size:11px;text-decoration:none;">Powered by SharedTerm</a>`}
+          ${data.whiteLabelEnabled ? '' : `<a href="${esc(origin)}" target="_blank" rel="noopener noreferrer" style="color:#4A5D54;font-size:11px;text-decoration:none;">Powered by SharedTerm</a>`}
         </div>`;
       container.innerHTML = cardsHtml + footerHtml;
     })
