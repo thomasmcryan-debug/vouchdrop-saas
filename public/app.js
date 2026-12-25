@@ -2573,7 +2573,7 @@ function renderCustomerPortal(data) {
     </div>
 
     <!-- Embedded Voice of the Customer (VoC) Pulse Widget -->
-    <div class="panel-card" style="margin-top:20px;border-left:5px solid ${accent};">
+    <div class="panel-card" style="margin-top:20px;">
       <span class="micro-label" style="color:${accentText};">VOICE OF THE CUSTOMER &middot; DIRECT ROADMAP FEEDBACK</span>
       <h3>How are we doing? Share a Pulse Score or Product Request</h3>
       <p class="muted-text" style="font-size:13px;">Your feedback goes straight to our executive and product team and closes the loop when your request ships.</p>
@@ -4136,7 +4136,7 @@ function renderSettingsWhiteLabelPreview() {
   const wl = Boolean(document.getElementById('set-white-label')?.checked);
   const pts = document.getElementById('set-points-label')?.value.trim() || 'Renewal Credits';
   const logoSrc = safeImgSrc(state.pendingLogoDataUrl || (!state.clearLogoRequested && (document.getElementById('set-logo-url')?.value.trim() || state.workspace.logoUrl)));
-  const fg = isLightHex(color) ? '#11211B' : '#FFFDF8';
+  const fg = isLightHex(color) ? '#0F172A' : '#FFFFFF';
   const isFree = state.workspace.plan === 'free';
   const wlNote = wl
     ? isFree
@@ -4145,7 +4145,7 @@ function renderSettingsWhiteLabelPreview() {
     : 'Free Sandbox displays a subtle Powered by SharedTerm badge.';
 
   el.innerHTML = `
-    <div style="border:2px solid var(--ink);border-top:6px solid ${color};background:var(--paper);padding:16px;margin-top:8px;">
+    <div style="border:1px solid var(--border);border-top:4px solid ${color};border-radius:14px;background:var(--paper);padding:16px;margin-top:8px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
           ${logoSrc ? `<img src="${esc(logoSrc)}" alt="${esc(name)}" style="height:36px;max-width:120px;object-fit:contain;flex-shrink:0;" />` : `<span class="portal-brand-seal" style="width:36px;height:36px;font-size:14px;background:${color};color:${fg};">${esc(brandInitials(name))}</span>`}
@@ -4154,7 +4154,7 @@ function renderSettingsWhiteLabelPreview() {
             <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(wl && domain ? domain : `sharedterm.com/${slug}`)}</div>
           </div>
         </div>
-        <span class="status-badge" style="background:${color};color:${fg};border-color:var(--ink);">1,500 ${esc(pts)}</span>
+        <span class="status-badge" style="background:${color};color:${fg};">1,500 ${esc(pts)}</span>
       </div>
       <div class="muted-text" style="font-size:11.5px;margin-top:10px;">${wlNote}</div>
     </div>
