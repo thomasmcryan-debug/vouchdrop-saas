@@ -2134,7 +2134,207 @@ body.is-member-portal .site-footer {
   padding: 10px 14px;
 }
 
+/* ==================== MARKETING: WHY, HOW IT WORKS & LIFECYCLE TRIGGER MAP ==================== */
+.why-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.why-card {
+  background: var(--white, #FFFDF8);
+  border: 1.5px solid var(--border-ink, #1A2E26);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 2px 0 var(--border-ink, #1C3129), 0 10px 24px -12px rgba(17, 33, 27, 0.14);
+}
+
+.why-card.is-old {
+  background: #FBF7F2;
+  border-style: dashed;
+}
+
+.why-card.is-new {
+  box-shadow: 5px 5px 0 var(--ink, #11211B);
+  border-color: var(--emerald, #0D7A52);
+}
+
+.why-card h3 {
+  font-size: 21px;
+  margin-bottom: 12px;
+}
+
+.why-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-muted, #4A5D54);
+}
+
+.why-list strong {
+  color: var(--ink, #11211B);
+}
+
+.status-badge.is-danger {
+  background: #FCECEB;
+  color: #B42318;
+  border: 1px solid #F0B4AE;
+}
+
+.how-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.how-step-card {
+  background: var(--white, #FFFDF8);
+  border: 1.5px solid var(--border-ink, #1A2E26);
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 2px 0 var(--border-ink, #1C3129), 0 8px 20px -10px rgba(17, 33, 27, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.how-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--emerald, #0D7A52);
+  color: #FFFDF8;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  border: 1.5px solid var(--ink, #11211B);
+  box-shadow: 2px 2px 0 var(--ink, #11211B);
+}
+
+.how-step-card h3 {
+  font-size: 20px;
+}
+
+.how-step-meta {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed #DDD5C4;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--emerald, #0D7A52);
+  font-weight: 600;
+}
+
+.lifecycle-track-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.lifecycle-stage-card {
+  background: var(--white, #FFFDF8);
+  border: 1.5px solid var(--border-ink, #1A2E26);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 2px 0 var(--border-ink, #1C3129), 0 8px 18px -10px rgba(17, 33, 27, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lc-stage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lc-stage-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted, #4A5D54);
+}
+
+.lifecycle-stage-card h4 {
+  font-size: 16px;
+  margin-top: 2px;
+}
+
+.lc-signal,
+.lc-offer,
+.lc-reward {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-muted, #4A5D54);
+}
+
+.lc-signal strong,
+.lc-offer strong {
+  color: var(--ink, #11211B);
+}
+
+.lc-reward {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed #DDD5C4;
+  color: var(--emerald, #0D7A52);
+}
+
+.lc-fire-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--paper, #F7F3EA);
+  border: 1.5px dashed #C7BFA9;
+}
+
+.lifecycle-triggers-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.lifecycle-trigger-card {
+  background: var(--paper, #F7F3EA);
+  border: 1.5px solid #D5CCB8;
+  border-radius: 13px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lifecycle-trigger-card.is-paused {
+  opacity: 0.62;
+}
+
+@media (max-width: 1140px) {
+  .lifecycle-track-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
+  .why-compare-grid,
+  .how-steps-grid,
+  .lifecycle-triggers-grid {
+    grid-template-columns: 1fr;
+  }
+
   .quickstart-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

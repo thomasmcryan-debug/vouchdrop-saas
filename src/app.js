@@ -10,6 +10,7 @@ import { createSlidingWindowRateLimiter } from './middleware/rateLimit.js';
 import { securityHeaders } from './middleware/securityHeaders.js';
 import { createEmailService } from './services/email.js';
 import { runGlobalExpirySweep } from './services/expirySweep.js';
+import { runGlobalLifecycleSweep } from './services/lifecycleEngine.js';
 import { createFulfillmentService } from './services/fulfillment.js';
 import { createShopifyAndInstrumentService } from './services/shopifyService.js';
 import { createStripeService } from './services/stripeService.js';
@@ -21,6 +22,7 @@ import { createBountiesRouter } from './routes/bounties.js';
 import { createCatalogRouter } from './routes/catalog.js';
 import { createCustomersRouter } from './routes/customers.js';
 import { createInstrumentsRouter } from './routes/instruments.js';
+import { createLifecycleRouter } from './routes/lifecycle.js';
 import { createOffersRouter } from './routes/offers.js';
 import { createPlaybookRouter } from './routes/playbook.js';
 import { createPortalRouter } from './routes/portal.js';
@@ -152,6 +154,29 @@ export function createApp(options = {}) {
     }
   });
 
+  // Secret-guarded cron endpoint for automated 90-day Pre-Renewal Lifecycle Hooks & Multi-Year Offer triggers
+  app.post('/api/cron/lifecycle-sweep', async (req, res, next) => {
+    try {
+      if (!config.cronSecret) {
+        return res.status(503).json({
+          error: 'CRON_SECRET is not configured on this server.',
+          code: 'CRON_NOT_CONFIGURED'
+        });
+      }
+      const authHeader = String(req.headers.authorization || '');
+      const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const provided = bearer || String(req.headers['x-cron-secret'] || '').trim();
+      if (!timingSafeSecretEqual(provided, config.cronSecret)) {
+        return res.status(401).json({ error: 'Invalid cron secret.', code: 'INVALID_CRON_SECRET' });
+      }
+      const withinDays = req.body?.withinDays !== undefined ? Number(req.body.withinDays) : null;
+      const summary = await runGlobalLifecycleSweep({ config, store, emailService, withinDays });
+      return res.json(summary);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   app.use('/api', createCatalogRouter({ config, store }));
   app.use('/api/auth', createAuthRouter({ config, store, emailService, requireAuth, authRateLimiter }));
   app.use('/api/team', createTeamRouter({ config, store, emailService, requireAuth }));
@@ -175,6 +200,7 @@ export function createApp(options = {}) {
   app.use('/api/playbook', createPlaybookRouter({ store, requireAuth, fetchImpl: options.fetchImpl, lookupFn: options.lookupFn }));
   app.use('/api/instruments', createInstrumentsRouter({ config, store, requireAuth, shopifyService, fulfillmentService, emailService }));
   app.use('/api/offers', createOffersRouter({ config, store, requireAuth, emailService }));
+  app.use('/api/lifecycle', createLifecycleRouter({ config, store, emailService, requireAuth }));
   app.use('/api/voc', createVocRouter({ config, store, requireAuth, emailService }));
   app.use('/api/alerts', createAlertsRouter({ store, requireAuth, shopifyService, fulfillmentService }));
   app.use('/api/assets', createAssetsRouter({ store, requireAuth }));

@@ -8,6 +8,7 @@ import {
 } from '../data/templates.js';
 import { signQuickApproveToken } from '../services/authCrypto.js';
 import { distillSubmission, getReferenceCooldownStatus } from '../services/compliance.js';
+import { fireLifecycleHook } from '../services/lifecycleEngine.js';
 import { buildOfferUrl, buildPortalUrl, hasVerifiedCustomDomain } from '../services/urlHelper.js';
 
 const SAFE_ASSET_DATA_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]{16,700000}$/i;
@@ -812,7 +813,20 @@ export function createPortalRouter({
         }
       }
 
-      return res.status(201).json({ ok: true, item });
+      let lifecycleHook = null;
+      if (sentiment === 'promoter' && npsScore !== null && npsScore >= 9) {
+        lifecycleHook = await fireLifecycleHook({
+          config,
+          store,
+          emailService,
+          workspace,
+          customer,
+          eventType: 'nps_promoter',
+          context: { vocId: item.id, npsScore, source: 'portal_voc' }
+        }).catch(() => null);
+      }
+
+      return res.status(201).json({ ok: true, item, lifecycleHook });
     } catch (err) {
       return next(err);
     }

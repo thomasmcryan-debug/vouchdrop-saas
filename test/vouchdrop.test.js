@@ -2401,6 +2401,108 @@ test('SharedTerm B2B 21: Inline Activity Payout Auto-Sync, Multiplier Scaling & 
   }
 });
 
+test('SharedTerm B2B 22: Automated Customer Lifecycle Triggers, Promoter NPS & Shipped VoC Hooks, Cooldown Guard & 90-Day Renewal Sweep', async () => {
+  const srv = await startServer();
+  try {
+    const signup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Taylor CS',
+          email: 'taylor@lifecycleb2b.test',
+          password: 'StrongPassword2026!',
+          workspaceName: 'LifecycleCloud B2B',
+          businessType: 'saas'
+        })
+      })
+    ).json();
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
+
+    // 1. GET /api/lifecycle seeds all 5 B2B lifecycle stages
+    const lcRes = await (await fetch(`${srv.baseUrl}/api/lifecycle`, { headers: auth })).json();
+    assert.equal(lcRes.triggers.length, 5);
+    assert.ok(lcRes.triggers.some((t) => t.eventType === 'renewal_window' && t.autoCreateOffer === true));
+
+    // Create an account renewing in 45 days so it falls inside the 90-day pre-renewal window
+    const in45Days = new Date(Date.now() + 45 * 86400 * 1000).toISOString().slice(0, 10);
+    const createdCust = await (
+      await fetch(`${srv.baseUrl}/api/customers`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          companyName: 'Summit Freight Systems',
+          contactName: 'Dana Cho',
+          contactEmail: 'dana@summitfreight.test',
+          acvDollars: 48000,
+          targetEarnableDollars: 4800,
+          renewalDate: in45Days
+        })
+      })
+    ).json();
+    const cust = createdCust.customer;
+
+    // 2. Promoter NPS 10/10 in portal automatically fires nps_promoter lifecycle hook email!
+    const portalVocRes = await fetch(`${srv.baseUrl}/api/portal/${cust.magicToken}/voc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        npsScore: 10,
+        theme: 'praise',
+        title: 'Onboarding cut our weekly reconciliation by 70%',
+        body: 'Whole finance ops team loves it.'
+      })
+    });
+    assert.equal(portalVocRes.status, 201);
+    const portalVoc = await portalVocRes.json();
+    assert.equal(portalVoc.lifecycleHook?.fired, true);
+    assert.equal(portalVoc.lifecycleHook?.eventType, 'nps_promoter');
+    assert.ok(srv.emailService.outbox.some((m) => m.tags.includes('lifecycle_nps_promoter')));
+
+    // 3. Cooldown prevents duplicate nps_promoter email when force: false
+    const dupeRes = await (
+      await fetch(`${srv.baseUrl}/api/lifecycle/fire`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ customerId: cust.id, eventType: 'nps_promoter', force: false })
+      })
+    ).json();
+    assert.equal(dupeRes.result.fired, false);
+    assert.equal(dupeRes.result.reason, 'cooldown_active');
+
+    // 4. 90-Day Pre-Renewal Sweep detects Summit Freight (45d out), auto-creates Multi-Year Offer & sends email
+    const sweep = await (
+      await fetch(`${srv.baseUrl}/api/lifecycle/sweep`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ withinDays: 90 })
+      })
+    ).json();
+    assert.equal(sweep.ok, true);
+    assert.ok(sweep.triggered >= 1);
+    const firedSummit = sweep.firedAccounts.find((a) => a.customerId === cust.id);
+    assert.ok(firedSummit?.offerId, 'Pre-renewal sweep must auto-create a 1-click Multi-Year Renewal Offer');
+    assert.ok(srv.emailService.outbox.some((m) => m.tags.includes('lifecycle_renewal_window')));
+
+    // 5. PATCH /api/lifecycle persists toggling a trigger off cleanly
+    const updatedTriggers = lcRes.triggers.map((t) =>
+      t.eventType === 'onboarding_completed' ? { ...t, enabled: false } : t
+    );
+    const patchLc = await (
+      await fetch(`${srv.baseUrl}/api/lifecycle`, {
+        method: 'PATCH',
+        headers: auth,
+        body: JSON.stringify({ triggers: updatedTriggers })
+      })
+    ).json();
+    assert.equal(patchLc.ok, true);
+    assert.equal(patchLc.triggers.find((t) => t.eventType === 'onboarding_completed').enabled, false);
+  } finally {
+    await srv.close();
+  }
+});
+
+
 
 
 

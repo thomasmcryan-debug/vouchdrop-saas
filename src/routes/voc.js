@@ -2,6 +2,7 @@ import express from 'express';
 import { isPaidPlan } from '../data/plans.js';
 import { VOC_THEMES } from '../data/templates.js';
 import { requireRole } from '../middleware/auth.js';
+import { fireLifecycleHook } from '../services/lifecycleEngine.js';
 import { buildPortalUrl } from '../services/urlHelper.js';
 
 const VALID_THEMES = new Set(VOC_THEMES.map((t) => t.id));
@@ -169,7 +170,23 @@ export function createVocRouter({ config, store, requireAuth, emailService }) {
         });
       }
 
-      return res.status(201).json({ item: { ...created, customerCompany: customer.companyName, customerAcvCents: customer.acvCents } });
+      let lifecycleHook = null;
+      if (sentiment === 'promoter' && npsScore !== null && npsScore >= 9) {
+        lifecycleHook = await fireLifecycleHook({
+          config,
+          store,
+          emailService,
+          workspace,
+          customer,
+          eventType: 'nps_promoter',
+          context: { vocId: created.id, npsScore }
+        }).catch(() => null);
+      }
+
+      return res.status(201).json({
+        item: { ...created, customerCompany: customer.companyName, customerAcvCents: customer.acvCents },
+        lifecycleHook
+      });
     } catch (err) {
       return next(err);
     }
@@ -193,33 +210,47 @@ export function createVocRouter({ config, store, requireAuth, emailService }) {
       const updated = await store.updateVocFeedback(workspace.id, existing.id, patch);
 
       let notifiedCustomer = false;
-      if (req.body?.notifyCustomerShipped && updated.status === 'shipped' && emailService) {
+      let lifecycleHook = null;
+      if (updated.status === 'shipped') {
         const cust = await store.getCustomer(workspace.id, updated.customerId);
-        const targetEmail = updated.contactEmail || cust?.contactEmail || '';
-        if (targetEmail && cust) {
-          const paid = isPaidPlan(workspace.plan);
-          await emailService
-            .sendVocShippedEmail({
-              to: targetEmail,
-              contactName: updated.contactName || cust.contactName,
-              workspaceName: workspace.name,
-              feedbackTitle: updated.title,
-              releaseNote: updated.internalOwnerNote || 'This improvement is now live in your account.',
-              portalUrl: buildPortalUrl(config, workspace, cust.magicToken),
-              brand: {
-                whiteLabel: Boolean(paid && workspace.whiteLabelEnabled),
-                logoUrl: paid ? workspace.logoUrl : '',
-                brandColor: workspace.brandColor
-              }
-            })
-            .then(() => {
-              notifiedCustomer = true;
-            })
-            .catch(() => {});
+        if (req.body?.notifyCustomerShipped && emailService) {
+          const targetEmail = updated.contactEmail || cust?.contactEmail || '';
+          if (targetEmail && cust) {
+            const paid = isPaidPlan(workspace.plan);
+            await emailService
+              .sendVocShippedEmail({
+                to: targetEmail,
+                contactName: updated.contactName || cust.contactName,
+                workspaceName: workspace.name,
+                feedbackTitle: updated.title,
+                releaseNote: updated.internalOwnerNote || 'This improvement is now live in your account.',
+                portalUrl: buildPortalUrl(config, workspace, cust.magicToken),
+                brand: {
+                  whiteLabel: Boolean(paid && workspace.whiteLabelEnabled),
+                  logoUrl: paid ? workspace.logoUrl : '',
+                  brandColor: workspace.brandColor
+                }
+              })
+              .then(() => {
+                notifiedCustomer = true;
+              })
+              .catch(() => {});
+          }
+        }
+        if (cust && existing.status !== 'shipped') {
+          lifecycleHook = await fireLifecycleHook({
+            config,
+            store,
+            emailService,
+            workspace,
+            customer: cust,
+            eventType: 'voc_shipped',
+            context: { vocId: updated.id, feedbackTitle: updated.title }
+          }).catch(() => null);
         }
       }
 
-      return res.json({ ok: true, item: updated, notifiedCustomer });
+      return res.json({ ok: true, item: updated, notifiedCustomer, lifecycleHook });
     } catch (err) {
       return next(err);
     }

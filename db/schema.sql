@@ -389,6 +389,7 @@ CREATE TABLE IF NOT EXISTS renewal_offers (
 );
 
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS upgrade_catalog JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS lifecycle_triggers JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE renewal_offers ADD COLUMN IF NOT EXISTS multi_year_terms JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE renewal_offers ADD COLUMN IF NOT EXISTS selected_term_years INTEGER NOT NULL DEFAULT 1;
 

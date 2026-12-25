@@ -242,6 +242,49 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
     });
   }
 
+  async function sendLifecycleHookEmail({
+    to,
+    contactName,
+    companyName = '',
+    workspaceName,
+    stageLabel = 'Partner Milestone',
+    subject = '',
+    hookCopy = '',
+    recommendedTasks = [],
+    actionUrl = '',
+    ctaLabel = 'Open Portal & Claim Task',
+    eventType = 'lifecycle',
+    brand = {}
+  }) {
+    const accent = brand.brandColor && /^#[0-9a-fA-F]{6}$/.test(brand.brandColor) ? brand.brandColor : '#0D7A52';
+    const taskItemsHtml = recommendedTasks.length
+      ? `<ul style="margin:0 0 16px;padding-left:18px;font-size:14px;line-height:1.65;color:#11211B;">
+          ${recommendedTasks
+            .map(
+              (t) =>
+                `<li><strong>${escapeHtml(t.title)}</strong> (${escapeHtml(t.rewardLabel || 'Renewal Credit')})</li>`
+            )
+            .join('')}
+        </ul>`
+      : '';
+    const taskItemsText = recommendedTasks.map((t) => `- ${t.title} (${t.rewardLabel || 'Renewal Credit'})`).join('\n');
+    const finalSubject = subject || `${workspaceName}: Unlock renewal credits & upgrades (${stageLabel})`;
+    return sendEmail({
+      to,
+      subject: finalSubject,
+      html: wrapEmail(
+        `${stageLabel}${companyName ? ` | ${companyName}` : ''}`,
+        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(contactName)},</p>
+         <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">${escapeHtml(hookCopy)}</p>
+         ${taskItemsHtml}
+         ${actionUrl ? `<a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:11px 18px;background:${accent};color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;border-radius:8px;">${escapeHtml(ctaLabel)}</a>` : ''}`,
+        { ...brand, workspaceName }
+      ),
+      text: `Hi ${contactName},\n\n${hookCopy}\n\n${taskItemsText}\n\n${ctaLabel}: ${actionUrl}`,
+      tags: ['lifecycle_hook', `lifecycle_${eventType}`]
+    });
+  }
+
   async function sendSubmissionRejectedEmail({ to, contactName, workspaceName, bountyTitle, reason, portalUrl = '', brand = {} }) {
     const cleanReason = reason || 'We need a little more detail before issuing this credit.';
     const cta = portalUrl
@@ -342,6 +385,7 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
     sendRewardApprovedEmail,
     sendUpgradeFulfilledEmail,
     sendVocShippedEmail,
+    sendLifecycleHookEmail,
     sendSubmissionRejectedEmail,
     sendExpiryReminderEmail,
     sendTeamInviteEmail,

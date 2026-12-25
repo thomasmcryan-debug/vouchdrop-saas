@@ -1040,9 +1040,94 @@ async function loadBounties() {
     const limit = state.plan?.bountyLimit || 6;
     document.getElementById('bounty-quota-label').textContent = `${state.bounties.length} / ${limit} Tasks`;
     renderBountiesList();
+    loadLifecycleTriggers();
   } catch (err) {
     showToast(err.message, true);
   }
+}
+
+async function loadLifecycleTriggers() {
+  if (!state.user) return;
+  try {
+    const [lcData, custData] = await Promise.all([
+      apiFetch('/api/lifecycle'),
+      state.customers?.length ? Promise.resolve({ customers: state.customers }) : apiFetch('/api/customers')
+    ]);
+    state.lifecycleTriggers = lcData.triggers || [];
+    state.lifecycleUpcoming = lcData.upcomingRenewals || [];
+    if (Array.isArray(custData?.customers)) state.customers = custData.customers;
+    renderLifecycleTriggers();
+  } catch {
+    // non-fatal
+  }
+}
+
+function renderLifecycleTriggers() {
+  const listEl = document.getElementById('lifecycle-triggers-list');
+  const badgeEl = document.getElementById('lc-upcoming-badge');
+  const selEl = document.getElementById('lc-fire-account');
+  if (badgeEl) {
+    const cnt = (state.lifecycleUpcoming || []).length;
+    badgeEl.textContent = `${cnt} renewal${cnt === 1 ? '' : 's'} in 90d`;
+  }
+  if (selEl) {
+    const prev = selEl.value;
+    const custs = state.customers || [];
+    selEl.innerHTML = custs.length
+      ? custs
+          .map(
+            (c) =>
+              `<option value="${c.id}">${esc(c.companyName || c.contactName)} (${fmtCents(c.acvCents || 0)} ACV)</option>`
+          )
+          .join('')
+      : '<option value="">Add a company account first</option>';
+    if (prev && custs.some((c) => c.id === prev)) selEl.value = prev;
+  }
+  if (!listEl) return;
+  const triggers = state.lifecycleTriggers || [];
+  if (!triggers.length) {
+    listEl.innerHTML = '<p class="muted-text">Loading lifecycle trigger playbooks...</p>';
+    return;
+  }
+  listEl.innerHTML = triggers
+    .map(
+      (t) => `
+      <div class="lifecycle-trigger-card${t.enabled ? '' : ' is-paused'}">
+        <div class="card-head-row">
+          <span class="status-badge ${t.enabled ? 'is-emerald' : 'is-amber'}">STAGE ${t.stageOrder} &middot; ${esc(t.stageLabel)}</span>
+          <label style="font-size:12px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
+            <input type="checkbox" class="lc-toggle-cb" data-event="${esc(t.eventType)}" ${t.enabled ? 'checked' : ''} />
+            <span>${t.enabled ? 'Active' : 'Paused'}</span>
+          </label>
+        </div>
+        <strong style="font-size:14px;">${esc(t.name)}</strong>
+        <p class="muted-text" style="font-size:12px;">${esc(t.signalDescription)}</p>
+        <div class="micro-label" style="margin-top:4px;">
+          Offers: ${esc((t.recommendedBountyTypes || []).map((b) => labelOf(b)).join(', '))}${t.autoCreateOffer ? ' + Auto Multi-Year Offer' : ''} | ${t.cooldownDays}d cooldown
+        </div>
+      </div>`
+    )
+    .join('');
+
+  listEl.querySelectorAll('.lc-toggle-cb').forEach((cb) => {
+    cb.addEventListener('change', async () => {
+      const ev = cb.dataset.event;
+      const updated = (state.lifecycleTriggers || []).map((t) =>
+        t.eventType === ev ? { ...t, enabled: cb.checked } : t
+      );
+      try {
+        const res = await apiFetch('/api/lifecycle', {
+          method: 'PATCH',
+          body: JSON.stringify({ triggers: updated })
+        });
+        state.lifecycleTriggers = res.triggers || updated;
+        renderLifecycleTriggers();
+        showToast(cb.checked ? 'Lifecycle trigger activated.' : 'Lifecycle trigger paused.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
 }
 
 function updatePayoutBudgetPills() {
@@ -4740,6 +4825,52 @@ async function init() {
 
   // Live % of ACV pill recalculation as Target ACV changes
   document.getElementById('cal-acv')?.addEventListener('input', updatePayoutBudgetPills);
+
+  // Automated Lifecycle Triggers & 90-Day Renewal Sweep actions
+  document.getElementById('btn-fire-lifecycle-hook')?.addEventListener('click', async (evt) => {
+    const btn = evt.currentTarget;
+    const customerId = document.getElementById('lc-fire-account')?.value;
+    const eventType = document.getElementById('lc-fire-event')?.value;
+    if (!customerId) {
+      showToast('Select a company account first.', true);
+      return;
+    }
+    await withButtonBusy(btn, 'Sending Hook...', async () => {
+      try {
+        const res = await apiFetch('/api/lifecycle/fire', {
+          method: 'POST',
+          body: JSON.stringify({ customerId, eventType, force: true })
+        });
+        const r = res.result;
+        showToast(
+          r?.fired
+            ? `Sent "${r.triggerName}" hook to ${r.companyName || r.recipientEmail}${r.offerId ? ' (+ 1-click Multi-Year Offer created)' : ''}.`
+            : `Hook skipped (${r?.reason || 'disabled'}).`
+        );
+        loadLifecycleTriggers();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+
+  document.getElementById('btn-run-lifecycle-sweep')?.addEventListener('click', async (evt) => {
+    const btn = evt.currentTarget;
+    await withButtonBusy(btn, 'Running Sweep...', async () => {
+      try {
+        const res = await apiFetch('/api/lifecycle/sweep', {
+          method: 'POST',
+          body: JSON.stringify({})
+        });
+        showToast(
+          `90-day renewal sweep scanned ${res.scanned} account(s): triggered ${res.triggered} Multi-Year Offer hook(s).`
+        );
+        loadLifecycleTriggers();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
 
   // Settings form dirty watcher
   document.getElementById('settings-form')?.addEventListener('input', () => markSettingsDirty(true));

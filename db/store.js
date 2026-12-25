@@ -40,7 +40,8 @@ function decryptWorkspace(ws, secretBox) {
   const out = {
     ...ws,
     tierThresholds: normalizeTierThresholds(ws.tierThresholds),
-    upgradeCatalog: normalizeUpgradeCatalog(ws.upgradeCatalog, ws.businessType)
+    upgradeCatalog: normalizeUpgradeCatalog(ws.upgradeCatalog, ws.businessType),
+    lifecycleTriggers: Array.isArray(ws.lifecycleTriggers) ? ws.lifecycleTriggers : []
   };
   if (secretBox) {
     for (const f of WORKSPACE_SECRET_FIELDS) {
@@ -147,6 +148,7 @@ function mapWorkspace(row, secretBox = null) {
     referralAutoReward: row.referral_auto_reward !== undefined ? Boolean(row.referral_auto_reward) : true,
     tierThresholds: normalizeTierThresholds(row.tier_thresholds),
     upgradeCatalog: normalizeUpgradeCatalog(row.upgrade_catalog, businessType),
+    lifecycleTriggers: Array.isArray(row.lifecycle_triggers) ? row.lifecycle_triggers : [],
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString()
   };
@@ -2162,6 +2164,10 @@ class PostgresStore {
     if (patch.upgradeCatalog !== undefined) {
       fields.push(`upgrade_catalog = $${i++}::jsonb`);
       values.push(JSON.stringify(Array.isArray(patch.upgradeCatalog) ? patch.upgradeCatalog : []));
+    }
+    if (patch.lifecycleTriggers !== undefined) {
+      fields.push(`lifecycle_triggers = $${i++}::jsonb`);
+      values.push(JSON.stringify(Array.isArray(patch.lifecycleTriggers) ? patch.lifecycleTriggers : []));
     }
     if (!fields.length) return this.getWorkspace(workspaceId);
     values.push(workspaceId);
