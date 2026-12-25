@@ -8,19 +8,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,600;0,9..144,100,700;0,9..144,100,800;1,9..144,100,600;1,9..144,100,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=st7" />
+  <link rel="stylesheet" href="/styles.css?v=st8" />
 </head>
 <body>
   <div class="club-marquee">
     <div class="container club-marquee-inner">
-      <span>SHAREDTERM FOR B2B SAAS, AGENCIES &amp; SERVICES &middot; WHITE-LABEL ON ANY PAID PLAN &middot; MULTI-YEAR RENEWALS + VOC BUILT IN</span>
-      <span class="marquee-gold">1 SAVED RENEWAL OR REFERRAL = PAID FOR THE YEAR</span>
+      <span class="marquee-desktop">SHAREDTERM FOR B2B SAAS, AGENCIES &amp; SERVICES &middot; WHITE-LABEL ON ANY PAID PLAN &middot; MULTI-YEAR RENEWALS + VOC BUILT IN</span>
+      <span class="marquee-mobile">SHAREDTERM &middot; B2B RENEWALS, CREDITS &amp; VOC</span>
+      <span class="marquee-gold">1 SAVED RENEWAL = PAID FOR THE YEAR</span>
     </div>
   </div>
   <header class="site-header" id="site-header">
     <div class="container header-inner">
       <a href="#overview" class="brand-logo" id="brand-logo" aria-label="SharedTerm Home">
-        <svg class="brand-mark" width="38" height="38" viewBox="0 0 36 36" shape-rendering="geometricPrecision" aria-hidden="true">
+        <svg class="brand-mark" width="34" height="34" viewBox="0 0 36 36" shape-rendering="geometricPrecision" aria-hidden="true">
           <rect x="2" y="2" width="32" height="32" rx="10" fill="#0D7A52" stroke="#11211B" stroke-width="1.75" />
           <path d="M10.5 16.5 A8 8 0 0 1 25 13.5" fill="none" stroke="#F5C451" stroke-width="2.6" stroke-linecap="round" />
           <path d="M22.1 10.6 L25.6 13.8 L21.4 15.2" fill="none" stroke="#F5C451" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
@@ -30,19 +31,30 @@
         <span class="brand-wordmark">Shared<span>Term</span></span>
       </a>
 
-      <nav class="mode-switcher" aria-label="Primary navigation" id="mode-switcher">
-        <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview" aria-current="page">Overview</button>
-        <button type="button" class="nav-tab" data-view="bounties" id="tab-bounties">Activities</button>
-        <button type="button" class="nav-tab" data-view="customers" id="tab-customers">Accounts</button>
-        <button type="button" class="nav-tab" data-view="portal" id="tab-portal">Client Portal</button>
-        <button type="button" class="nav-tab" data-view="voc" id="tab-voc">Voice of Customer <span class="nav-unread-pill is-risk hidden" id="nav-voc-risk-pill">0</span></button>
-        <button type="button" class="nav-tab" data-view="verify" id="tab-verify">Renewals &amp; Ledger <span class="nav-unread-pill hidden" id="nav-alerts-pill">0</span></button>
-        <button type="button" class="nav-tab" data-view="settings" id="tab-settings">White-Label</button>
-      </nav>
+      <button type="button" class="mobile-menu-toggle" id="btn-mobile-menu" aria-expanded="false" aria-controls="header-nav-drawer" aria-label="Toggle navigation menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <span id="mobile-menu-label">Menu</span>
+      </button>
 
-      <div class="header-actions" id="header-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
-        <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Start Free Sandbox</button>
+      <div class="header-nav-drawer" id="header-nav-drawer">
+        <nav class="mode-switcher" aria-label="Primary navigation" id="mode-switcher">
+          <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview" aria-current="page">Overview</button>
+          <button type="button" class="nav-tab" data-view="bounties" id="tab-bounties">Activities</button>
+          <button type="button" class="nav-tab" data-view="customers" id="tab-customers">Accounts</button>
+          <button type="button" class="nav-tab" data-view="portal" id="tab-portal">Portal</button>
+          <button type="button" class="nav-tab" data-view="voc" id="tab-voc">VoC <span class="nav-unread-pill is-risk hidden" id="nav-voc-risk-pill">0</span></button>
+          <button type="button" class="nav-tab" data-view="verify" id="tab-verify">Renewals <span class="nav-unread-pill hidden" id="nav-alerts-pill">0</span></button>
+          <button type="button" class="nav-tab" data-view="settings" id="tab-settings">Settings</button>
+        </nav>
+
+        <div class="header-actions" id="header-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
+          <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Start Free</button>
+        </div>
       </div>
     </div>
   </header>
@@ -1851,7 +1863,7 @@
     </div>
   </footer>
 
-  <script src="/qrcode.js?v=st7"></script>
-  <script src="/app.js?v=st7" type="module"></script>
+  <script src="/qrcode.js?v=st8"></script>
+  <script src="/app.js?v=st8" type="module"></script>
 </body>
 </html>

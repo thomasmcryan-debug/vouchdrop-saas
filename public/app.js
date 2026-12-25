@@ -567,7 +567,7 @@ function renderHeaderAuth() {
   if (!state.user || !state.workspace) {
     box.innerHTML = `
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
-      <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Start Free Sandbox</button>
+      <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Start Free</button>
     `;
     document.getElementById('btn-open-login').addEventListener('click', () => openAuthModal('login'));
     document.getElementById('btn-open-signup').addEventListener('click', () => openAuthModal('signup'));
@@ -4733,9 +4733,30 @@ async function init() {
     if (typeof fn === 'function') await fn();
   });
 
-  document.querySelectorAll('.nav-tab').forEach((btn) => {
-    btn.addEventListener('click', () => setActiveView(btn.dataset.view));
+  const siteHeader = document.getElementById('site-header');
+  const mobileMenuBtn = document.getElementById('btn-mobile-menu');
+  const mobileMenuLabel = document.getElementById('mobile-menu-label');
+  const setMobileMenuOpen = (open) => {
+    if (!siteHeader || !mobileMenuBtn) return;
+    siteHeader.classList.toggle('is-menu-open', open);
+    mobileMenuBtn.setAttribute('aria-expanded', String(open));
+    if (mobileMenuLabel) mobileMenuLabel.textContent = open ? 'Close' : 'Menu';
+  };
+  mobileMenuBtn?.addEventListener('click', () => {
+    setMobileMenuOpen(!siteHeader?.classList.contains('is-menu-open'));
   });
+  document.addEventListener('keydown', (evt) => {
+    if (evt.key === 'Escape') setMobileMenuOpen(false);
+  });
+
+  document.querySelectorAll('.nav-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setMobileMenuOpen(false);
+      setActiveView(btn.dataset.view);
+    });
+  });
+  document.getElementById('brand-logo')?.addEventListener('click', () => setMobileMenuOpen(false));
+  document.getElementById('header-actions')?.addEventListener('click', () => setMobileMenuOpen(false));
   document.getElementById('brand-logo').addEventListener('click', (e) => {
     e.preventDefault();
     setActiveView('overview');
