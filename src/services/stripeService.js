@@ -47,7 +47,7 @@ export function createStripeService(config, store) {
         : {
             price_data: {
               currency: 'usd',
-              product_data: { name: `EarnDown ${plan.name} (${cycle})`, description: plan.tagline },
+              product_data: { name: `SharedTerm ${plan.name} (${cycle})`, description: plan.tagline },
               unit_amount: getPlanPriceCents(normalizedPlan, cycle),
               recurring: { interval: cycle === 'annual' ? 'year' : 'month' }
             },

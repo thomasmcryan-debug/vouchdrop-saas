@@ -40,7 +40,7 @@ export const VERTICAL_VOICE = {
     defaultPointsLabel: 'Advocacy Credits',
     defaultExpiryDays: 365,
     proofBadge: 'Verified SaaS Customer',
-    proofCta: 'Already a customer? Open your EarnDown Renewal Credit Portal ->',
+    proofCta: 'Already a customer? Open your SharedTerm Partner Credit Portal ->',
     tone: 'formal'
   },
   agencies: {
@@ -120,7 +120,7 @@ export const BOUNTY_TYPES = [
     id: 'freeform',
     name: 'Open Client Assist / Asset Upload',
     category: 'Proactive Contribution',
-    summary: 'Let customer champions proactively drop a warm intro, executive quote, screenshot, or testimonial anytime to earn down their next invoice.',
+    summary: 'Let customer champions proactively share a warm intro, executive quote, screenshot, or testimonial anytime to build partner credits toward their next renewal or upgrade.',
     defaultRouting: 'proof_wall'
   }
 ];

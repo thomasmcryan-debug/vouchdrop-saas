@@ -113,7 +113,7 @@ export function createApp(options = {}) {
       const dbHealth = await store.healthCheck();
       return res.json({
         status: 'ok',
-        service: 'earndown-saas',
+        service: 'sharedterm-saas',
         store: dbHealth.mode,
         uptimeSeconds: Math.round(process.uptime())
       });
@@ -225,7 +225,7 @@ export function createApp(options = {}) {
 
   app.use((err, _req, res, _next) => {
     const status = err.status || (err.type === 'entity.too.large' ? 413 : 500);
-    if (status >= 500) console.error('[earndown] Unhandled error:', err);
+    if (status >= 500) console.error('[sharedterm] Unhandled error:', err);
     res.status(status).json({
       error: status >= 500 && config.isProduction ? 'Internal server error.' : err.message || 'Request failed.',
       ...(status < 500 && err.code ? { code: err.code } : {})

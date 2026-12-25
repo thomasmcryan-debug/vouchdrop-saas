@@ -1992,7 +1992,7 @@ test('Enhancements 7, 8 & 9: Shopify Anti-Stacking & Revenue Attribution, Phone-
   }
 });
 
-test('EarnDown B2B 17: Multi-Contact Company Accounts, Secondary Stakeholder Rollup, Finance AP Auto-CC & Printable Credit Memo', async () => {
+test('SharedTerm B2B 17: Multi-Contact Company Accounts, Secondary Stakeholder Rollup, Finance AP Auto-CC & Printable Credit Memo', async () => {
   const srv = await startServer();
   try {
     const signup = await (
@@ -2089,7 +2089,7 @@ test('EarnDown B2B 17: Multi-Contact Company Accounts, Secondary Stakeholder Rol
   }
 });
 
-test('EarnDown B2B 18: 1-Click Renewal Offer Creation, Public Offer View Tracking & Multi-Year Term Lock-In', async () => {
+test('SharedTerm B2B 18: 1-Click Renewal Offer Creation, Public Offer View Tracking & Multi-Year Term Lock-In', async () => {
   const srv = await startServer();
   try {
     const signup = await (
@@ -2119,7 +2119,7 @@ test('EarnDown B2B 18: 1-Click Renewal Offer Creation, Public Offer View Trackin
         contractValueDollars: 48000,
         maxDiscountDollars: 3600,
         requiredActivities: 2,
-        personalNote: 'Choose a multi-year term or complete 2 advocacy activities to earn down your renewal.',
+        personalNote: 'Choose a multi-year term or complete 2 partner activities to unlock renewal credits and upgrades.',
         sendEmail: true
       })
     });
@@ -2157,7 +2157,7 @@ test('EarnDown B2B 18: 1-Click Renewal Offer Creation, Public Offer View Trackin
   }
 });
 
-test('EarnDown B2B 19: Customizable Non-Tangible Upgrade Catalog, Customer Credit Trade, Balance Guard & Provisioning Queue', async () => {
+test('SharedTerm B2B 19: Customizable Non-Tangible Upgrade Catalog, Customer Credit Trade, Balance Guard & Provisioning Queue', async () => {
   const srv = await startServer();
   try {
     const signup = await (
@@ -2248,7 +2248,7 @@ test('EarnDown B2B 19: Customizable Non-Tangible Upgrade Catalog, Customer Credi
   }
 });
 
-test('EarnDown B2B 20: Embedded Voice of the Customer (VoC) Hub, Auto-Capture, Detractor Risk Alert, ARR Ranking & Closed-Loop Shipped Email', async () => {
+test('SharedTerm B2B 20: Embedded Voice of the Customer (VoC) Hub, Auto-Capture, Detractor Risk Alert, ARR Ranking & Closed-Loop Shipped Email', async () => {
   const srv = await startServer();
   try {
     const signup = await (

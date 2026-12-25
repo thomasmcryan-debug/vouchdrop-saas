@@ -141,8 +141,8 @@ function isLightHex(hex) {
 }
 
 function brandInitials(name) {
-  const parts = String(name || 'EarnDown').trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return 'ED';
+  const parts = String(name || 'SharedTerm').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'ST';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
@@ -603,7 +603,7 @@ function syncAuthGates() {
 function openAuthModal(mode = 'signup') {
   state.authMode = mode;
   const isSignup = mode === 'signup';
-  document.getElementById('auth-modal-title').textContent = isSignup ? 'Start Your Free EarnDown Sandbox' : 'Sign In to EarnDown';
+  document.getElementById('auth-modal-title').textContent = isSignup ? 'Start Your Free SharedTerm Sandbox' : 'Sign In to SharedTerm';
   document.getElementById('auth-submit-btn').textContent = isSignup ? 'Start Free Sandbox' : 'Sign In';
   document.getElementById('signup-fields').classList.toggle('hidden', !isSignup);
   document.getElementById('auth-name').required = isSignup;
@@ -805,8 +805,8 @@ function updateRoiCalculator() {
 
   const participating = Math.max(1, Math.round(customers * (discRate / 100)));
   const blanketGiven = participating * acv * (blanketPct / 100);
-  const earndownCreditAvg = participating * acv * Math.min(0.06, (blanketPct / 100) * 0.38);
-  const marginSaved = Math.max(0, Math.round(blanketGiven - earndownCreditAvg));
+  const sharedtermCreditAvg = participating * acv * Math.min(0.06, (blanketPct / 100) * 0.38);
+  const marginSaved = Math.max(0, Math.round(blanketGiven - sharedtermCreditAvg));
   const proofAssets = Math.round(participating * 1.5);
   const referrals = Math.max(2, Math.round(participating * 0.55));
 
@@ -1252,7 +1252,7 @@ async function openStandeeModal(triggerEl) {
              </div>`
           : ''
       }
-      ${ws.plan !== 'free' && ws.whiteLabelEnabled ? '' : '<div class="micro-label" style="margin-top:12px;">Powered by EarnDown</div>'}
+      ${ws.plan !== 'free' && ws.whiteLabelEnabled ? '' : '<div class="micro-label" style="margin-top:12px;">Powered by SharedTerm</div>'}
     </div>
   `;
   openModal('standee-modal', triggerEl);
@@ -1268,7 +1268,7 @@ function downloadSampleCsv() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'earndown-accounts-sample.csv';
+  a.download = 'sharedterm-accounts-sample.csv';
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -2063,7 +2063,7 @@ async function loadBrandJoinPortal(slug) {
               </div>`
             : ''
         }
-        ${ws.whiteLabelEnabled ? '' : '<p class="muted-text" style="font-size:11px;margin-top:8px;">Powered by EarnDown</p>'}
+        ${ws.whiteLabelEnabled ? '' : '<p class="muted-text" style="font-size:11px;margin-top:8px;">Powered by SharedTerm</p>'}
       </div>
     `;
 
@@ -2288,9 +2288,9 @@ function renderRenewalOfferPage(data) {
       <div class="panel-card" style="margin-bottom:20px;">
         <div class="card-head-row">
           <div>
-            <span class="eyebrow" style="color:${accentText};">STEP 2 &middot; EARN DOWN YOUR RENEWAL OR TRADE FOR UPGRADES</span>
-            <h3>Complete ${offer.requiredActivities} Activities to Earn Up to ${fmtCents(boostedMaxCreditCents)}</h3>
-            <p class="muted-text">Apply earned credits directly to your renewal invoice OR trade them for extra seats, usage packs, and premium add-ons in your private portal.</p>
+            <span class="eyebrow" style="color:${accentText};">STEP 2 &middot; UNLOCK PARTNER CREDITS OR WORKSPACE UPGRADES</span>
+            <h3>Complete ${offer.requiredActivities} Activities to Unlock Up to ${fmtCents(boostedMaxCreditCents)}</h3>
+            <p class="muted-text">Apply partner credits directly to your renewal invoice OR trade them for extra seats, usage packs, and premium add-ons in your private portal.</p>
           </div>
           <button type="button" class="btn btn-ink" id="btn-open-portal-from-offer">Open Full Client Portal -></button>
         </div>
@@ -2308,8 +2308,8 @@ function renderRenewalOfferPage(data) {
             )
             .join('')}
         </div>
-        ${upgradeClaims.length ? `<p class="muted-text" style="margin-top:12px;font-size:12.5px;">Active non-tangible upgrades claimed: ${upgradeClaims.map((u) => esc(u.upgradeTitle)).join(', ')}</p>` : ''}
-        ${workspace.whiteLabelEnabled ? '' : '<p class="muted-text" style="margin-top:14px;font-size:11px;">Powered by EarnDown</p>'}
+        ${upgradeClaims.length ? `<p class="muted-text" style="margin-top:12px;font-size:12.5px;">Active non-tangible upgrades claimed: ${upgradeClaims.map((u) => esc(u.title || u.upgradeTitle || 'Upgrade')).join(', ')}</p>` : ''}
+        ${workspace.whiteLabelEnabled ? '' : '<p class="muted-text" style="margin-top:14px;font-size:11px;">Powered by SharedTerm</p>'}
       </div>
     `;
 
@@ -2645,9 +2645,9 @@ function renderCustomerPortal(data) {
               </div>`
               )
               .join('')
-          : '<p class="muted-text" style="margin-top:8px;">No submissions yet. Pick an activity above to start earning down your renewal.</p>'
+          : '<p class="muted-text" style="margin-top:8px;">No submissions yet. Pick a partner activity above to start unlocking renewal credits or workspace upgrades.</p>'
       }
-      ${workspace.whiteLabelEnabled ? '' : '<p class="muted-text" style="margin-top:12px;font-size:11px;">Powered by EarnDown</p>'}
+      ${workspace.whiteLabelEnabled ? '' : '<p class="muted-text" style="margin-top:12px;font-size:11px;">Powered by SharedTerm</p>'}
     </div>
   `;
 
@@ -3504,7 +3504,7 @@ async function openCreditMemoModal(code, triggerEl = document.activeElement) {
           : ''
       }
       <p class="muted-text" style="font-size:11.5px;margin-top:16px;border-top:1px dashed #D3CBC0;padding-top:10px;">
-        Reference <strong>${esc(m.memoNumber)}</strong> on your renewal remittance or AP ledger. Non-transferable earned credit issued under ${esc(issuerName)} customer advocacy terms.${m.issuer?.whiteLabelEnabled ? '' : ' Generated via EarnDown.'}
+        Reference <strong>${esc(m.memoNumber)}</strong> on your renewal remittance or AP ledger. Non-transferable earned credit issued under ${esc(issuerName)} customer advocacy terms.${m.issuer?.whiteLabelEnabled ? '' : ' Generated via SharedTerm.'}
       </p>
     `;
   } catch (err) {
@@ -3991,7 +3991,7 @@ async function handleExportAssets(format) {
   }
   await downloadAuthFile(
     `/api/assets/export?format=${encodeURIComponent(format)}&clearedOnly=${clearedOnly}`,
-    `earndown-assets.${format === 'presskit' ? 'html' : format}`
+    `sharedterm-assets.${format === 'presskit' ? 'html' : format}`
   );
   showToast(`Exported ${clearedOnly === '1' ? 'rights-cleared ' : ''}brand assets (${format.toUpperCase()}).`);
 }
@@ -4002,7 +4002,7 @@ function renderProofWall() {
     ws && ws.plan !== 'free' && ws.whiteLabelEnabled && ws.customDomain && ws.customDomainVerified
       ? `https://${ws.customDomain}`
       : window.location.origin;
-  const snippet = `<script src="${embedOrigin}/proof-embed.js" data-earndown-slug="${esc(ws?.slug || 'your-slug')}" async></script>`;
+  const snippet = `<script src="${embedOrigin}/proof-embed.js" data-sharedterm-slug="${esc(ws?.slug || 'your-slug')}" async></script>`;
   document.getElementById('proof-embed-snippet').textContent = snippet;
 
   const grid = document.getElementById('proof-wall-grid');
@@ -4110,7 +4110,7 @@ function renderDnsStatusBox() {
   if (!dns || !dns.customDomain) {
     badge.textContent = 'NOT CONFIGURED';
     badge.className = 'status-badge';
-    txt.innerHTML = 'Save a custom domain above (e.g., <code>renewals.yourcompany.com</code>) on any paid plan, then point a CNAME to <code>portal.earndown.com</code> and click Verify DNS.';
+    txt.innerHTML = 'Save a custom domain above (e.g., <code>renewals.yourcompany.com</code>) on any paid plan, then point a CNAME to <code>portal.sharedterm.com</code> and click Verify DNS.';
     if (btn) btn.disabled = true;
     return;
   }
@@ -4141,8 +4141,8 @@ function renderSettingsWhiteLabelPreview() {
   const wlNote = wl
     ? isFree
       ? 'Preview mode on Free Sandbox: upgrade to Agency & Services ($79/mo annual) to publish White-Label & Company Logo live.'
-      : '100% White-Label: zero EarnDown branding on Client Portal, Renewal Offers & emails.'
-    : 'Free Sandbox displays a subtle Powered by EarnDown badge.';
+      : '100% White-Label: zero SharedTerm branding on Client Portal, Renewal Offers & emails.'
+    : 'Free Sandbox displays a subtle Powered by SharedTerm badge.';
 
   el.innerHTML = `
     <div style="border:2px solid var(--ink);border-top:6px solid ${color};background:var(--paper);padding:16px;margin-top:8px;">
@@ -4151,7 +4151,7 @@ function renderSettingsWhiteLabelPreview() {
           ${logoSrc ? `<img src="${esc(logoSrc)}" alt="${esc(name)}" style="height:36px;max-width:120px;object-fit:contain;flex-shrink:0;" />` : `<span class="portal-brand-seal" style="width:36px;height:36px;font-size:14px;background:${color};color:${fg};">${esc(brandInitials(name))}</span>`}
           <div style="min-width:0;overflow-wrap:anywhere;">
             <strong>${esc(name)}</strong>
-            <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(wl && domain ? domain : `earndown.com/${slug}`)}</div>
+            <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(wl && domain ? domain : `sharedterm.com/${slug}`)}</div>
           </div>
         </div>
         <span class="status-badge" style="background:${color};color:${fg};border-color:var(--ink);">1,500 ${esc(pts)}</span>
@@ -4604,7 +4604,7 @@ async function init() {
     handleUndoRedemption(state.lastRedeemedCode, e.currentTarget);
   });
   document.getElementById('btn-export-ledger-csv').addEventListener('click', () => {
-    downloadAuthFile('/api/instruments/export?format=csv', `${state.workspace?.slug || 'earndown'}-ledger.csv`);
+    downloadAuthFile('/api/instruments/export?format=csv', `${state.workspace?.slug || 'sharedterm'}-ledger.csv`);
     showToast('Exported ledger CSV.');
   });
   document.getElementById('btn-send-expiry-reminders').addEventListener('click', (e) =>
@@ -4953,7 +4953,7 @@ async function init() {
     }
   });
 
-  // EarnDown B2B: Non-Tangible Upgrade Catalog add button
+  // SharedTerm B2B: Non-Tangible Upgrade Catalog add button
   document.getElementById('btn-add-upgrade-item')?.addEventListener('click', () => {
     const title = document.getElementById('upg-new-title')?.value.trim();
     const category = document.getElementById('upg-new-cat')?.value || 'addon';
@@ -4981,7 +4981,7 @@ async function init() {
     showToast('Added upgrade option to draft. Click Save Settings to publish.');
   });
 
-  // EarnDown B2B: 1-Click Renewal Offer modal triggers & submission
+  // SharedTerm B2B: 1-Click Renewal Offer modal triggers & submission
   ['btn-open-offer-modal', 'btn-open-offer-modal-2', 'btn-open-offer-from-accounts'].forEach((id) => {
     document.getElementById(id)?.addEventListener('click', async (e) => {
       if (!state.customers.length && state.user) {
@@ -5049,7 +5049,7 @@ async function init() {
     });
   });
 
-  // EarnDown B2B: Printable AP/AR Credit Memo modal actions
+  // SharedTerm B2B: Printable AP/AR Credit Memo modal actions
   document.getElementById('btn-print-credit-memo')?.addEventListener('click', () => {
     document.body.classList.add('printing-memo');
     window.print();
@@ -5059,11 +5059,11 @@ async function init() {
   document.getElementById('btn-copy-memo-summary')?.addEventListener('click', () => {
     const m = state.activeMemoData;
     if (!m) return;
-    const summary = `CREDIT MEMO ${m.memoNumber}\nIssuer: ${m.issuer?.workspaceName || state.workspace?.name || 'EarnDown'}\nBill To: ${m.account?.companyName || m.account?.contactName || 'Client Account'} (${m.account?.contactName || ''} <${m.account?.contactEmail || ''}>)\nInvoice Ref: ${m.invoiceRef || 'Next Renewal Invoice'}\nOriginal Credit: ${fmtCents(m.amountCents || 0, { exact: true })} | Applied: ${fmtCents(m.redeemedCents || 0, { exact: true })} | Open Balance: ${fmtCents(m.remainingCents || 0, { exact: true })}\nReason: ${m.notes || m.activity?.bountyTitle || 'Earned Renewal Credit'}`;
+    const summary = `CREDIT MEMO ${m.memoNumber}\nIssuer: ${m.issuer?.workspaceName || state.workspace?.name || 'SharedTerm'}\nBill To: ${m.account?.companyName || m.account?.contactName || 'Client Account'} (${m.account?.contactName || ''} <${m.account?.contactEmail || ''}>)\nInvoice Ref: ${m.invoiceRef || 'Next Renewal Invoice'}\nOriginal Credit: ${fmtCents(m.amountCents || 0, { exact: true })} | Applied: ${fmtCents(m.redeemedCents || 0, { exact: true })} | Open Balance: ${fmtCents(m.remainingCents || 0, { exact: true })}\nReason: ${m.notes || m.activity?.bountyTitle || 'Earned Renewal Credit'}`;
     copyText(summary, 'Copied AP/AR Credit Memo summary to clipboard.');
   });
 
-  // EarnDown B2B: Embedded VoC Hub listeners
+  // SharedTerm B2B: Embedded VoC Hub listeners
   document.getElementById('btn-refresh-voc')?.addEventListener('click', loadVocView);
   document.getElementById('voc-filter-sentiment')?.addEventListener('change', renderVocHub);
   document.getElementById('voc-filter-status')?.addEventListener('change', renderVocHub);
@@ -5177,8 +5177,8 @@ async function init() {
     host &&
     host !== 'localhost' &&
     host !== '127.0.0.1' &&
-    !host.endsWith('.earndown.com') &&
-    host !== 'earndown.com' &&
+    !host.endsWith('.sharedterm.com') &&
+    host !== 'sharedterm.com' &&
     !host.endsWith('.vouchdrop.com') &&
     host !== 'vouchdrop.com'
   ) {

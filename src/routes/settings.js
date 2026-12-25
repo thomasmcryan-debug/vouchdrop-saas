@@ -42,7 +42,7 @@ export function createSettingsRouter({
   const router = express.Router();
   const resolveCname = dnsResolvers?.resolveCname || ((host) => dns.resolveCname(host));
   const resolveTxt = dnsResolvers?.resolveTxt || ((host) => dns.resolveTxt(host));
-  const expectedCnameTarget = (config?.customDomainCnameTarget || 'portal.earndown.com').toLowerCase();
+  const expectedCnameTarget = (config?.customDomainCnameTarget || 'portal.sharedterm.com').toLowerCase();
 
   router.get('/', requireAuth, async (req, res, next) => {
     try {
@@ -55,8 +55,8 @@ export function createSettingsRouter({
               customDomain: workspace.customDomain,
               verified: Boolean(workspace.customDomainVerified),
               expectedCname: expectedCnameTarget,
-              expectedTxtHost: `_earndown.${workspace.customDomain}`,
-              expectedTxtValue: `earndown-verify=${workspace.customDomainVerifyToken || ''}`,
+              expectedTxtHost: `_sharedterm.${workspace.customDomain}`,
+              expectedTxtValue: `sharedterm-verify=${workspace.customDomainVerifyToken || ''}`,
               legacyTxtHost: `_vouchdrop.${workspace.customDomain}`,
               legacyTxtValue: `vouchdrop-verify=${workspace.customDomainVerifyToken || ''}`
             }
@@ -184,6 +184,8 @@ export function createSettingsRouter({
         } else {
           if (
             !DOMAIN_RE.test(incomingDomain) ||
+            incomingDomain === 'sharedterm.com' ||
+            incomingDomain.endsWith('.sharedterm.com') ||
             incomingDomain === 'earndown.com' ||
             incomingDomain.endsWith('.earndown.com') ||
             incomingDomain === 'vouchdrop.com' ||
@@ -358,9 +360,9 @@ export function createSettingsRouter({
       if (!ws.customDomainVerifyToken) {
         await store.updateWorkspace(ws.id, { customDomainVerifyToken: verifyToken });
       }
-      const expectedTxtHost = `_earndown.${domain}`;
+      const expectedTxtHost = `_sharedterm.${domain}`;
       const legacyTxtHost = `_vouchdrop.${domain}`;
-      const expectedTxtValue = `earndown-verify=${verifyToken}`;
+      const expectedTxtValue = `sharedterm-verify=${verifyToken}`;
       const legacyTxtValue = `vouchdrop-verify=${verifyToken}`;
 
       let cnameRecords = [];
@@ -385,7 +387,7 @@ export function createSettingsRouter({
         }
       }
 
-      const validCnames = new Set([expectedCnameTarget, 'portal.earndown.com', 'clubs.vouchdrop.com']);
+      const validCnames = new Set([expectedCnameTarget, 'portal.sharedterm.com', 'portal.earndown.com', 'clubs.vouchdrop.com']);
       const cnameOk = cnameRecords.some((rec) => validCnames.has(String(rec || '').toLowerCase().replace(/\.$/, '')));
       const txtOk = txtRecords.some((rec) => {
         const trimmed = String(rec || '').trim();

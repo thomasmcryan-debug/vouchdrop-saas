@@ -9,7 +9,7 @@ async function start() {
   let sweepTimer = null;
 
   const server = app.listen(config.port, '0.0.0.0', () => {
-    console.log(`[vouchdrop] Server listening on 0.0.0.0:${config.port} (store: ${info.mode}, env: ${config.nodeEnv})`);
+    console.log(`[sharedterm] Server listening on 0.0.0.0:${config.port} (store: ${info.mode}, env: ${config.nodeEnv})`);
   });
 
   if (config.enableExpirySweepInterval) {
@@ -18,17 +18,17 @@ async function start() {
         .then((res) => {
           if (res.totalExpired > 0 || res.totalRemindersSent > 0) {
             console.log(
-              `[vouchdrop] Expiry sweep: expired=${res.totalExpired}, remindersSent=${res.totalRemindersSent} across ${res.workspacesScanned} workspace(s)`
+              `[sharedterm] Expiry sweep: expired=${res.totalExpired}, remindersSent=${res.totalRemindersSent} across ${res.workspacesScanned} workspace(s)`
             );
           }
         })
-        .catch((err) => console.error('[vouchdrop] Expiry sweep error:', err.message));
+        .catch((err) => console.error('[sharedterm] Expiry sweep error:', err.message));
     }, SWEEP_INTERVAL_MS);
     if (typeof sweepTimer.unref === 'function') sweepTimer.unref();
   }
 
   const shutdown = (signal) => {
-    console.log(`[vouchdrop] Received ${signal}; shutting down...`);
+    console.log(`[sharedterm] Received ${signal}; shutting down...`);
     if (sweepTimer) clearInterval(sweepTimer);
     server.close(async () => {
       await store.close();
@@ -40,6 +40,6 @@ async function start() {
 }
 
 start().catch((err) => {
-  console.error('[vouchdrop] Fatal boot error:', err);
+  console.error('[sharedterm] Fatal boot error:', err);
   process.exit(1);
 });

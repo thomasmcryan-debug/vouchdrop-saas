@@ -32,7 +32,7 @@ export function loadConfig(overrides = {}) {
     isProduction,
     port: Number(env.PORT || 3000),
     appUrl: resolvedAppUrl,
-    customDomainCnameTarget: String(env.CUSTOM_DOMAIN_CNAME_TARGET || 'portal.earndown.com').trim().toLowerCase(),
+    customDomainCnameTarget: String(env.CUSTOM_DOMAIN_CNAME_TARGET || 'portal.sharedterm.com').trim().toLowerCase(),
     databaseUrl: env.DATABASE_URL || '',
     jwtSecret: rawJwtSecret || fallbackSecret,
     jwtTtlSeconds: Number(env.JWT_TTL_SECONDS || 60 * 60 * 24 * 7),
@@ -65,7 +65,7 @@ export function loadConfig(overrides = {}) {
         ? env.ALLOW_BILLING_SIMULATION === 'true'
         : nodeEnv !== 'production',
     resendApiKey: env.RESEND_API_KEY || '',
-    resendFromEmail: env.RESEND_FROM_EMAIL || 'EarnDown <noreply@earndown.com>',
+    resendFromEmail: env.RESEND_FROM_EMAIL || 'SharedTerm <noreply@sharedterm.com>',
     openaiApiKey: env.OPENAI_API_KEY || '',
     openaiModel: env.OPENAI_MODEL || 'gpt-4o-mini'
   };

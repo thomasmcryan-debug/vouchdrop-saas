@@ -1760,7 +1760,7 @@ body.is-member-portal .site-footer {
   }
 }
 
-/* ==================== EARNDOWN B2B RENEWALS, UPGRADES & VOC ==================== */
+/* ==================== SHAREDTERM B2B RENEWALS, UPGRADES & VOC ==================== */
 .three-col-inputs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

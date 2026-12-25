@@ -50,11 +50,11 @@ export function createFulfillmentService({ config, store, emailService, shopifyS
     try {
       await assertSafeOutboundUrl(url.trim(), lookupFn);
       const bodyStr = JSON.stringify(payloadObj);
-      const headers = { 'Content-Type': 'application/json', 'User-Agent': 'EarnDown-Router/1.0' };
+      const headers = { 'Content-Type': 'application/json', 'User-Agent': 'SharedTerm-Router/1.0' };
       if (signWithSecret) {
         const ts = Math.floor(Date.now() / 1000);
         const signed = signOutboundWebhook(signWithSecret, ts, bodyStr);
-        headers['X-EarnDown-Signature'] = signed;
+        headers['X-SharedTerm-Signature'] = signed;
         headers['X-VouchDrop-Signature'] = signed;
       }
 
@@ -499,8 +499,8 @@ export function createFulfillmentService({ config, store, emailService, shopifyS
             payloadObj: {
               text:
                 submission.bountyType === 'referral'
-                  ? `[EarnDown Referral] ${customer.contactName} (${customer.companyName}) referred ${refInfo.prospectName || 'a peer'} (${refInfo.prospectCompany || ''}).`
-                  : `[EarnDown Advocate] ${customer.contactName} stepped up for ${effectiveBounty.title}.`,
+                  ? `[SharedTerm Referral] ${customer.contactName} (${customer.companyName}) referred ${refInfo.prospectName || 'a peer'} (${refInfo.prospectCompany || ''}).`
+                  : `[SharedTerm Advocate] ${customer.contactName} stepped up for ${effectiveBounty.title}.`,
               customerCompany: customer.companyName,
               bountyType: submission.bountyType,
               summary: refInfo
@@ -521,7 +521,7 @@ export function createFulfillmentService({ config, store, emailService, shopifyS
           channel: 'product_feedback',
           targetLabel: 'Product / Operations Feedback Router',
           payloadObj: {
-            text: `[EarnDown VoC Feedback] ${brief.ticketTitle || effectiveBounty.title}: ${brief.summary || ''}`,
+            text: `[SharedTerm VoC Feedback] ${brief.ticketTitle || effectiveBounty.title}: ${brief.summary || ''}`,
             priority: brief.priority || 'Medium',
             customerName: customer.contactName,
             customerCompany: customer.companyName

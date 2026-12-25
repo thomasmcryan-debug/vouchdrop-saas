@@ -20,7 +20,7 @@ export const PLANS = {
       '6 customizable a la carte advocacy activities',
       '1-Click Earned-Discount Renewal Offer links',
       'Tracked AP/AR Credit Notes (CN-YYYY-XXXX) & PDF Memos',
-      'Embeddable B2B Outcome Proof Wall (includes EarnDown badge)'
+      'Embeddable B2B Outcome Proof Wall (includes SharedTerm badge)'
     ]
   },
   agency: {
@@ -40,7 +40,7 @@ export const PLANS = {
     assetExportEnabled: true,
     badge: 'Best for Agencies | White-Label',
     highlights: [
-      'Your Company Logo, 100% White-Label & Custom Domain (zero EarnDown branding)',
+      'Your Company Logo, 100% White-Label & Custom Domain (zero SharedTerm branding)',
       'Up to 100 company accounts, 30 custom activities & 5 team seats (RBAC)',
       'Multi-contact company accounts (champions + AP/Finance stakeholders)',
       'Printable AP/AR Credit Memos, CRM/Finance Webhooks & CSV ledger export',
@@ -64,7 +64,7 @@ export const PLANS = {
     assetExportEnabled: true,
     badge: 'Most Popular',
     highlights: [
-      'Your Company Logo, 100% White-Label & Custom Domain (zero EarnDown branding)',
+      'Your Company Logo, 100% White-Label & Custom Domain (zero SharedTerm branding)',
       'Up to 1,000 company accounts, 100 activities & 15 team seats',
       'Automated Stripe Invoice Balance Credits & Tracked Credit Notes',
       '90-day Peer Reference Burnout Caps + Renewal Exposure Alerts',
@@ -88,7 +88,7 @@ export const PLANS = {
     assetExportEnabled: true,
     badge: 'Enterprise Scale',
     highlights: [
-      'Your Company Logo, 100% White-Label & Custom Domain (zero EarnDown branding)',
+      'Your Company Logo, 100% White-Label & Custom Domain (zero SharedTerm branding)',
       'Up to 25,000 company accounts, 50 team seats & multi-contact rollups',
       'Full Stripe, Credit Note, Renewal Offer & AP/AR ledger sync',
       'Bulk account CSV import, targeted invites & executive asset exports',

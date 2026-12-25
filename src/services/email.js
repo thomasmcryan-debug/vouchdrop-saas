@@ -8,7 +8,7 @@ function escapeHtml(str) {
 }
 
 function wrapEmail(title, bodyHtml, brand = {}) {
-  const brandName = brand.whiteLabel && brand.workspaceName ? brand.workspaceName : 'EarnDown';
+  const brandName = brand.whiteLabel && brand.workspaceName ? brand.workspaceName : 'SharedTerm';
   const accent = brand.brandColor && /^#[0-9a-fA-F]{6}$/.test(brand.brandColor) ? brand.brandColor : '#0D7A52';
   const logoImg =
     brand.whiteLabel && brand.logoUrl
@@ -16,7 +16,7 @@ function wrapEmail(title, bodyHtml, brand = {}) {
       : `<span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${accent};margin-right:8px;vertical-align:middle;"></span>`;
   const footerLine = brand.whiteLabel
     ? `${escapeHtml(brandName)} Customer Advisory &amp; Credit Portal`
-    : 'EarnDown: Turn renewal discounts into earned advocacy, upgrades, and customer voice.';
+    : 'SharedTerm: Renew on shared terms through reciprocal advocacy, upgrades, and customer voice.';
 
   return `<!doctype html>
 <html>
@@ -58,7 +58,7 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
 
     if (!config.resendApiKey) {
       const record = {
-        id: `ed_mail_${Date.now()}_${outbox.length + 1}`,
+        id: `st_mail_${Date.now()}_${outbox.length + 1}`,
         deliveredVia: 'memory-outbox',
         tags,
         ...payload,
@@ -85,13 +85,13 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
     const url = `${config.appUrl}/#bounties`;
     return sendEmail({
       to,
-      subject: `Welcome to EarnDown, ${name}`,
+      subject: `Welcome to SharedTerm, ${name}`,
       html: wrapEmail(
-        'Your B2B Renewal & Advocacy Portal is live',
-        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(name)}, <strong>${escapeHtml(workspaceName)}</strong> is loaded with customizable advocacy activities, non-tangible upgrade credits, multi-year renewal offers, and a Voice of Customer hub.</p>
-         <a href="${escapeHtml(url)}" style="display:inline-block;padding:11px 18px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Open EarnDown Studio</a>`
+        'Your B2B Renewal & Partner Credit Portal is live',
+        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(name)}, <strong>${escapeHtml(workspaceName)}</strong> is loaded with customizable partner activities, non-tangible upgrade credits, multi-year renewal offers, and a Voice of Customer hub.</p>
+         <a href="${escapeHtml(url)}" style="display:inline-block;padding:11px 18px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Open SharedTerm Studio</a>`
       ),
-      text: `Welcome to EarnDown, ${name}. Manage ${workspaceName} at ${url}`,
+      text: `Welcome to SharedTerm, ${name}. Manage ${workspaceName} at ${url}`,
       tags: ['welcome']
     });
   }
@@ -109,9 +109,9 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
       b2b_services: `${workspaceName} VIP Commercial Client Portal`
     };
     const intros = {
-      saas: `Hi ${escapeHtml(contactName)}, your passwordless Customer Advisory Portal for <strong>${escapeHtml(workspaceName)}</strong> is open. Earn down up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in renewal invoice credits or trade credits for extra seats, usage packs, and premium add-ons through warm peer intros, case studies, and roadmap feedback.`,
-      agencies: `Hi ${escapeHtml(contactName)}, your Client Partner Portal for <strong>${escapeHtml(workspaceName)}</strong> is open with no password required. Earn up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in retainer credit notes or bonus strategy hours through peer introductions, ROI case studies, and candid feedback.`,
-      b2b_services: `Hi ${escapeHtml(contactName)}, your VIP Commercial Client Portal for <strong>${escapeHtml(workspaceName)}</strong> is ready. Earn up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in tracked invoice credit notes or SLA upgrades through commercial referrals, outcome spotlights, and service feedback.`
+      saas: `Hi ${escapeHtml(contactName)}, your passwordless Customer Advisory Portal for <strong>${escapeHtml(workspaceName)}</strong> is open. Unlock up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in renewal invoice credits or trade credits for extra seats, usage packs, and premium add-ons through warm peer intros, case studies, and roadmap feedback.`,
+      agencies: `Hi ${escapeHtml(contactName)}, your Client Partner Portal for <strong>${escapeHtml(workspaceName)}</strong> is open with no password required. Unlock up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in retainer credit notes or bonus strategy hours through peer introductions, ROI case studies, and candid feedback.`,
+      b2b_services: `Hi ${escapeHtml(contactName)}, your VIP Commercial Client Portal for <strong>${escapeHtml(workspaceName)}</strong> is ready. Unlock up to <strong>$${escapeHtml(renewalTargetDollars)}</strong> in tracked invoice credit notes or SLA upgrades through commercial referrals, outcome spotlights, and service feedback.`
     };
     const key = subjects[businessType] ? businessType : 'saas';
     return sendEmail({
@@ -148,15 +148,15 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
       : '';
     return sendEmail({
       to,
-      subject: `${workspaceName}: Earn down up to $${maxDiscountDollars} on ${companyName}'s renewal`,
+      subject: `${workspaceName}: Unlock up to $${maxDiscountDollars} in renewal credits & upgrades for ${companyName}`,
       html: wrapEmail(
-        title || `Earn Down Your ${workspaceName} Renewal`,
-        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(contactName)}, ahead of <strong>${escapeHtml(companyName)}</strong>'s upcoming renewal${renewalDate ? ` (${escapeHtml(renewalDate)})` : ''} ($${escapeHtml(contractDollars)}), we opened a custom earned-credit menu so your team can earn up to <strong>$${escapeHtml(maxDiscountDollars)}</strong> in invoice credit notes, multi-year rate locks, or seat/add-on upgrades by completing ${escapeHtml(requiredActivities)} quick activities.</p>
+        title || `${companyName} & ${workspaceName} Shared Renewal Offer`,
+        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(contactName)}, ahead of <strong>${escapeHtml(companyName)}</strong>'s upcoming renewal${renewalDate ? ` (${escapeHtml(renewalDate)})` : ''} ($${escapeHtml(contractDollars)}), we opened a shared renewal menu so your team can unlock up to <strong>$${escapeHtml(maxDiscountDollars)}</strong> in invoice credit notes, multi-year rate locks, or seat/add-on upgrades by completing ${escapeHtml(requiredActivities)} partner activities.</p>
          ${noteHtml}
          <a href="${escapeHtml(offerUrl)}" style="display:inline-block;padding:12px 20px;background:${accent};color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Review Your Renewal Offer &amp; Multi-Year Options</a>`,
         { ...brand, workspaceName }
       ),
-      text: `Hi ${contactName}, review ${companyName}'s earned renewal credit offer from ${workspaceName} (earn up to $${maxDiscountDollars} off $${contractDollars}): ${offerUrl}`,
+      text: `Hi ${contactName}, review ${companyName}'s shared renewal offer from ${workspaceName} (unlock up to $${maxDiscountDollars} on $${contractDollars}): ${offerUrl}`,
       tags: ['renewal_offer']
     });
   }
@@ -284,20 +284,20 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
 
   async function sendTeamInviteEmail({ to, name, workspaceName, workspaceRole, inviterName, loginUrl, inviteUrl = '' }) {
     const ctaUrl = inviteUrl || loginUrl;
-    const ctaLabel = inviteUrl ? 'Set Password & Join Team' : 'Sign In to EarnDown';
+    const ctaLabel = inviteUrl ? 'Set Password & Join Team' : 'Sign In to SharedTerm';
     const note = inviteUrl
       ? 'This secure setup link expires in 72 hours and can only be used once.'
       : 'Sign in with the email and password provided by your workspace owner.';
     return sendEmail({
       to,
-      subject: `${inviterName} invited you to ${workspaceName} on EarnDown`,
+      subject: `${inviterName} invited you to ${workspaceName} on SharedTerm`,
       html: wrapEmail(
         `You have been invited to ${workspaceName}`,
         `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(name)}, <strong>${escapeHtml(inviterName)}</strong> added you to the <strong>${escapeHtml(workspaceName)}</strong> team as <strong>${escapeHtml(workspaceRole)}</strong>.</p>
          <p style="margin:0 0 16px;font-size:14px;color:#485A52;">${escapeHtml(note)}</p>
          <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:11px 18px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">${escapeHtml(ctaLabel)}</a>`
       ),
-      text: `Hi ${name}, ${inviterName} added you to ${workspaceName} (${workspaceRole}) on EarnDown. ${ctaLabel}: ${ctaUrl}`,
+      text: `Hi ${name}, ${inviterName} added you to ${workspaceName} (${workspaceRole}) on SharedTerm. ${ctaLabel}: ${ctaUrl}`,
       tags: ['team_invite']
     });
   }
@@ -305,14 +305,14 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
   async function sendPasswordResetEmail({ to, name, workspaceName, resetUrl }) {
     return sendEmail({
       to,
-      subject: `Reset your EarnDown password`,
+      subject: `Reset your SharedTerm password`,
       html: wrapEmail(
         'Reset your password',
-        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(name || 'there')}, we received a request to reset the password for your <strong>${escapeHtml(workspaceName || 'EarnDown')}</strong> account.</p>
+        `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(name || 'there')}, we received a request to reset the password for your <strong>${escapeHtml(workspaceName || 'SharedTerm')}</strong> account.</p>
          <p style="margin:0 0 16px;font-size:14px;color:#485A52;">This single-use link expires in 60 minutes. If you did not request a reset, you can safely ignore this email.</p>
          <a href="${escapeHtml(resetUrl)}" style="display:inline-block;padding:11px 18px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;">Choose a New Password</a>`
       ),
-      text: `Hi ${name || 'there'}, reset your EarnDown password (valid 60 minutes): ${resetUrl}`,
+      text: `Hi ${name || 'there'}, reset your SharedTerm password (valid 60 minutes): ${resetUrl}`,
       tags: ['password_reset']
     });
   }
@@ -324,7 +324,7 @@ export function createEmailService(config, fetchImpl = globalThis.fetch) {
       html: wrapEmail(
         title,
         `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">${escapeHtml(message)}</p>
-         <p style="margin:0;font-size:13px;color:#485A52;">Manage renewal and exposure alerts in your EarnDown Alerts Center.</p>`
+         <p style="margin:0;font-size:13px;color:#485A52;">Manage renewal and exposure alerts in your SharedTerm Alerts Center.</p>`
       ),
       text: `[${severity}] ${workspaceName} Alert: ${title} - ${message}`,
       tags: ['merchant_alert']

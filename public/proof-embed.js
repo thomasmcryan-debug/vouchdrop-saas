@@ -1,12 +1,15 @@
 (function () {
   const script = document.currentScript;
   if (!script) return;
-  const slug = script.getAttribute('data-earndown-slug') || script.getAttribute('data-vouchdrop-slug');
+  const slug =
+    script.getAttribute('data-sharedterm-slug') ||
+    script.getAttribute('data-earndown-slug') ||
+    script.getAttribute('data-vouchdrop-slug');
   const origin = new URL(script.src).origin;
   if (!slug) return;
 
   const container = document.createElement('div');
-  container.className = 'earndown-proof-wall';
+  container.className = 'sharedterm-proof-wall';
   container.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;font-family:Inter,system-ui,sans-serif;';
   script.parentNode.insertBefore(container, script.nextSibling);
 
@@ -31,7 +34,7 @@
       const accent = /^#[0-9a-fA-F]{6}$/.test(String(data.workspace?.brandColor || '')) ? data.workspace.brandColor : '#0D7A52';
       const voice = data.workspace?.voice || {};
       const badgeLabel = voice.proofBadge || 'Verified Client Outcome';
-      const ctaLabel = voice.proofCta || 'Earn renewal credits in our customer portal ->';
+      const ctaLabel = voice.proofCta || 'Open our partner credit portal ->';
       const clubUrl = data.workspace?.clubUrl || `${origin}/j/${encodeURIComponent(slug)}`;
 
       const cardsHtml = assets
@@ -61,7 +64,7 @@
           <a href="${esc(clubUrl)}" target="_blank" rel="noopener noreferrer" style="color:#11211B;font-weight:700;text-decoration:underline;">
             ${esc(ctaLabel)}
           </a>
-          ${data.whiteLabelEnabled ? '' : `<a href="${esc(origin)}" target="_blank" rel="noopener noreferrer" style="color:#485A52;font-size:11px;text-decoration:none;">Powered by EarnDown</a>`}
+          ${data.whiteLabelEnabled ? '' : `<a href="${esc(origin)}" target="_blank" rel="noopener noreferrer" style="color:#485A52;font-size:11px;text-decoration:none;">Powered by SharedTerm</a>`}
         </div>`;
       container.innerHTML = cardsHtml + footerHtml;
     })

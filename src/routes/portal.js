@@ -712,7 +712,7 @@ export function createPortalRouter({
             targetLabel: 'Non-Tangible Upgrade Provisioning Webhook',
             signWithSecret: workspace.usageWebhookSecret,
             payloadObj: {
-              event: 'earndown.upgrade.claimed',
+              event: 'sharedterm.upgrade.claimed',
               claimId: claim.id,
               customerCompany: customer.companyName,
               customerEmail: customer.contactEmail,
@@ -1193,7 +1193,7 @@ export function createPortalRouter({
               targetLabel: 'Instant Referral Lead Alert',
               payloadObj: {
                 status: 'pending_verification',
-                text: `[EarnDown Instant Lead] ${submitterDisplayName} (${customer.companyName}) referred ${refInfo.prospectName || 'a contact'} (${refInfo.prospectEmail || ''}${refInfo.prospectPhone ? ` | ${refInfo.prospectPhone}` : ''}).`,
+                text: `[SharedTerm Instant Lead] ${submitterDisplayName} (${customer.companyName}) referred ${refInfo.prospectName || 'a contact'} (${refInfo.prospectEmail || ''}${refInfo.prospectPhone ? ` | ${refInfo.prospectPhone}` : ''}).`,
                 customerCompany: customer.companyName,
                 summary: refInfo
               }
