@@ -3,7 +3,8 @@ const HERO_BIZ_MODES = {
     kicker: 'NORTHSTAR LOGISTICS | $48,000 ACV RENEWAL',
     title: 'Priya Nair, VP RevOps (2-Year Term Active | 1.5x Boost)',
     goal: 3600,
-    footLeft: 'Instead of a 15% blanket discount ($7,200): <strong class="mono-num">Save $4,950</strong>',
+    blanketPct: 15,
+    blanketDiscountAmount: 7200,
     footRight: 'Earned Credit:',
     items: [
       { title: '15-Min Executive Reference Call', detail: 'Tracked Credit Note CN-2026-773104 | 90-day burnout cap', amount: 750, earned: true },
@@ -16,7 +17,8 @@ const HERO_BIZ_MODES = {
     kicker: 'APEX MANUFACTURING | $72,000 ANNUAL RETAINER',
     title: 'Marcus Vance, CMO (Client Partner Portal)',
     goal: 4000,
-    footLeft: 'Retainer discount avoided + 1 warm client intro: <strong class="mono-num">$60k Pipeline</strong>',
+    blanketPct: 15,
+    blanketDiscountAmount: 10800,
     footRight: 'Retainer Credits:',
     items: [
       { title: 'Introduce a Peer CMO or Founder', detail: 'Tracked Credit Note CN-2026-410290', amount: 1500, earned: true },
@@ -29,7 +31,8 @@ const HERO_BIZ_MODES = {
     kicker: 'MERIDIAN COMMERCIAL GROUP | $30,000 ANNUAL MSA',
     title: 'Elena Torres, Director of Operations',
     goal: 2000,
-    footLeft: 'Blanket 12% concession avoided ($3,600): <strong class="mono-num">Save $2,350</strong>',
+    blanketPct: 12,
+    blanketDiscountAmount: 3600,
     footRight: 'Earned Credits:',
     items: [
       { title: 'Refer a Commercial Peer Account', detail: 'Tracked Credit Note CN-2026-884102 | Auto-CC Finance AP', amount: 750, earned: true },
@@ -784,16 +787,18 @@ async function hydrateSession() {
 // ==================== OVERVIEW: HERO DEMO, ROI CALC, MENU GRID, PRICING ====================
 function renderHeroDemo() {
   const mode = HERO_BIZ_MODES[state.heroBiz] || HERO_BIZ_MODES.saas;
-  const total = mode.items.reduce((s, item) => s + (item.earned ? item.amount : 0), 0);
-  const pct = Math.min(100, Math.round((total / mode.goal) * 100));
+  const earnedTotal = mode.items.reduce((s, item) => s + (item.earned ? item.amount : 0), 0);
+  const pct = Math.min(100, Math.round((earnedTotal / mode.goal) * 100));
+  const netMarginSaved = Math.max(0, mode.blanketDiscountAmount - earnedTotal);
 
   document.getElementById('hero-demo-kicker').textContent = mode.kicker;
   document.getElementById('hero-demo-title').textContent = mode.title;
-  document.getElementById('hero-demo-badge').textContent = `$${total.toLocaleString()} / $${mode.goal.toLocaleString()} EARNED`;
+  document.getElementById('hero-demo-badge').textContent = `$${earnedTotal.toLocaleString()} / $${mode.goal.toLocaleString()} EARNED`;
   document.getElementById('hero-demo-bar').style.width = `${pct}%`;
-  document.getElementById('hero-demo-foot-left').innerHTML = mode.footLeft;
+  document.getElementById('hero-demo-foot-left').innerHTML =
+    `vs ${mode.blanketPct}% flat cut (${fmtMoney(mode.blanketDiscountAmount)}): <span class="hero-margin-pill mono-num">Save ${fmtMoney(netMarginSaved)}</span>`;
   document.getElementById('hero-demo-foot-right').textContent = mode.footRight;
-  document.getElementById('hero-demo-saved').textContent = `$${total.toLocaleString()}`;
+  document.getElementById('hero-demo-saved').textContent = `$${earnedTotal.toLocaleString()}`;
 
   const list = document.getElementById('hero-demo-items');
   list.innerHTML = mode.items
@@ -898,7 +903,7 @@ function renderPricingInto(containerId, cycle) {
             ${p.monthlyPrice > 0 && cycle === 'monthly' ? `<div class="muted-text" style="font-size:12px;">or $${p.annualMonthlyPrice}/mo billed yearly (save 20%)</div>` : ''}
           </div>
           <ul class="plan-list">${p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
-          <button type="button" class="btn ${isFeatured ? 'btn-emerald' : 'btn-ink'} btn-full plan-select-btn" data-plan-id="${p.id}" data-cycle="${cycle}" ${isCurrent ? 'disabled' : ''}>${esc(label)}</button>
+          <button type="button" class="btn ${isFeatured ? 'btn-emerald' : 'btn-outline'} btn-full plan-select-btn" data-plan-id="${p.id}" data-cycle="${cycle}" ${isCurrent ? 'disabled' : ''}>${esc(label)}</button>
         </article>`;
     })
     .join('');
@@ -1019,7 +1024,7 @@ async function applyPlaybook(replaceExisting, triggerBtn) {
         })
       });
       state.workspace = data.workspace;
-      showToast(`Applied ${data.appliedCount} recommended tasks & reward settings to your club.`);
+      showToast(`Applied ${data.appliedCount} recommended tasks & reward settings to your workspace.`);
       loadBounties();
     } catch (err) {
       showToast(err.message, true);
@@ -4765,6 +4770,7 @@ async function init() {
   document.getElementById('hero-start-btn').addEventListener('click', () => (state.user ? setActiveView('bounties') : openAuthModal('signup')));
   document.getElementById('hero-roi-btn').addEventListener('click', () => document.getElementById('roi-section').scrollIntoView({ behavior: 'smooth' }));
   document.getElementById('roi-start-cta').addEventListener('click', () => (state.user ? setActiveView('bounties') : openAuthModal('signup')));
+  document.getElementById('final-cta-start-btn')?.addEventListener('click', () => (state.user ? setActiveView('bounties') : openAuthModal('signup')));
 
   document.querySelectorAll('[data-hero-biz]').forEach((btn) => {
     btn.addEventListener('click', () => {

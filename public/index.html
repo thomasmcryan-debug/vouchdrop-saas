@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,600;0,9..144,100,700;0,9..144,100,800;1,9..144,100,600;1,9..144,100,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=st8" />
+  <link rel="stylesheet" href="/styles.css?v=st9" />
 </head>
 <body>
   <div class="club-marquee">
@@ -67,28 +67,30 @@
       <div class="hero-band">
         <div class="container hero-grid">
           <div class="hero-copy">
-            <div class="stamp-tag">B2B RENEWALS, RECIPROCAL ADVOCACY &amp; VOICE OF THE CUSTOMER</div>
+            <div class="stamp-tag">B2B RENEWALS, PARTNER CREDITS &amp; VOC</div>
             <h1 class="hero-title">Stop giving one-way renewal discounts. Renew on <span class="accent-italic">shared terms.</span></h1>
             <p class="hero-subtitle">
-              Send a 1-click white-label Renewal Offer with multi-year incentives. Customers unlock invoice credit notes or high-margin non-tangible upgrades (extra seats, usage packs, add-ons) through warm peer intros, case studies, reference calls, and Voice of the Customer feedback.
+              Replace flat 15% renewal concessions with a white-label partner portal. Lock in 2-yr/3-yr terms and let accounts earn capped credits or zero-COGS upgrades through referrals, case studies, and VoC feedback.
             </p>
             <div class="hero-cta-row">
               <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Start Free Sandbox</button>
               <button type="button" class="btn btn-outline btn-lg auth-trigger-demo" id="hero-demo-btn">1-Click Instant Demo</button>
-              <button type="button" class="btn btn-ghost btn-lg" id="hero-roi-btn">Calculate Margin Saved</button>
+            </div>
+            <div class="hero-roi-row">
+              <button type="button" class="hero-roi-link" id="hero-roi-btn">Estimate your annual margin saved in 60s -&gt;</button>
             </div>
             <div class="hero-proof-strip">
               <div class="proof-metric">
-                <span class="mono-num">Multi-Year</span>
-                <span>1, 2 &amp; 3-yr renewal term selectors</span>
+                <span class="mono-num">Save 50%+ Margin</span>
+                <span>Capped credits vs flat 15% cuts</span>
               </div>
               <div class="proof-metric">
-                <span class="mono-num">Credit + Upgrades</span>
-                <span>AP/AR memos, seats, usage &amp; add-ons</span>
+                <span class="mono-num">3x-4x Upgrade Value</span>
+                <span>Zero-COGS seats, usage &amp; add-ons</span>
               </div>
               <div class="proof-metric">
-                <span class="mono-num">Embedded VoC</span>
-                <span>ARR-weighted NPS &amp; roadmap loop</span>
+                <span class="mono-num">2-Yr &amp; 3-Yr Lock-In</span>
+                <span>Higher multipliers on multi-year terms</span>
               </div>
             </div>
           </div>
@@ -110,9 +112,10 @@
               <div class="progress-track">
                 <div class="progress-fill" id="hero-demo-bar" style="width: 63%;"></div>
               </div>
+              <p class="hero-demo-cue">Interactive preview: click any task to simulate earned credit &amp; margin saved.</p>
               <div class="preview-ledger-list" id="hero-demo-items"></div>
               <div class="preview-ledger-foot">
-                <span id="hero-demo-foot-left">Instead of a 15% blanket discount ($7,200): <strong class="mono-num">Save $4,950</strong></span>
+                <span id="hero-demo-foot-left">vs 15% flat cut ($7,200): <span class="hero-margin-pill mono-num">Save $4,950</span></span>
                 <span class="accent-emerald"><strong><span id="hero-demo-foot-right">Earned Credit:</span> <span class="mono-num" id="hero-demo-saved">$2,250</span></strong></span>
               </div>
             </div>
@@ -137,6 +140,16 @@
                 <span class="mono-val muted-text">PURE MARGIN LOSS</span>
               </div>
               <h3>What happens when you give flat 15% concessions</h3>
+              <div class="why-outcome-strip is-old">
+                <div class="why-outcome-metric">
+                  <strong class="mono-num">$40.8k Net Renewal</strong>
+                  <span>(-15% ACV)</span>
+                </div>
+                <div class="why-outcome-metric">
+                  <strong class="mono-num">0 Proof or Referral Assets</strong>
+                  <span>Unrecovered margin</span>
+                </div>
+              </div>
               <ul class="why-list">
                 <li><strong>Silent NRR erosion:</strong> A $48k account drops to $40.8k overnight with no new expansion path.</li>
                 <li><strong>Zero marketing or sales return:</strong> You discount the invoice, and still have to beg later for a G2 review or reference call.</li>
@@ -150,6 +163,16 @@
                 <span class="mono-val accent-emerald">COMPOUNDING NRR</span>
               </div>
               <h3>What happens when accounts renew on shared terms</h3>
+              <div class="why-outcome-strip is-new">
+                <div class="why-outcome-metric">
+                  <strong class="mono-num">$45.75k Net Renewal</strong>
+                  <span>(+$4.95k Saved)</span>
+                </div>
+                <div class="why-outcome-metric">
+                  <strong class="mono-num">3x-4x Zero-COGS Value</strong>
+                  <span>+ 2-Yr Lock</span>
+                </div>
+              </div>
               <ul class="why-list">
                 <li><strong>Capped credits or zero-COGS upgrades:</strong> Offer 6%-10% earned credits OR trade credits for extra seats, usage packs, and add-ons worth 3x-4x more perceived value.</li>
                 <li><strong>Earned growth assets on autopilot:</strong> Every dollar credited unlocks a verified case study, warm peer VP intro, or prospect reference call.</li>
@@ -172,7 +195,7 @@
             <article class="how-step-card">
               <span class="how-step-num">01</span>
               <h3>Build Your Menu &amp; Margin Guardrails</h3>
-              <p class="muted-text">Scan your pricing URL or customize payouts inline (`-$50` / `+$50` or auto-scale to `% ACV`). Pair invoice credit notes with high-margin non-tangible upgrades like extra seats, API packs, or SSO.</p>
+              <p class="muted-text">Scan your pricing URL or customize payouts inline (<code class="mono-chip">-$50</code> / <code class="mono-chip">+$50</code> or auto-scale to <code class="mono-chip">% ACV</code>). Pair invoice credit notes with high-margin non-tangible upgrades like extra seats, API packs, or SSO.</p>
               <div class="how-step-meta">FTC-compliant &middot; 90-day reference burnout guard &middot; Annual ACV cap</div>
             </article>
             <article class="how-step-card">
@@ -207,8 +230,7 @@
           <div class="lifecycle-track-grid">
             <article class="lifecycle-stage-card">
               <div class="lc-stage-head">
-                <span class="lc-stage-num">STAGE 1</span>
-                <span class="status-badge is-emerald">DAY 30 WIN</span>
+                <span class="lc-timing-kicker">01 / DAY 30 WIN</span>
               </div>
               <h4>Onboarding Completed</h4>
               <p class="lc-signal"><strong>Trigger Hook:</strong> Implementation live or first workflow milestone hit.</p>
@@ -217,8 +239,7 @@
             </article>
             <article class="lifecycle-stage-card">
               <div class="lc-stage-head">
-                <span class="lc-stage-num">STAGE 2</span>
-                <span class="status-badge is-amber">NPS 9-10 PEAK</span>
+                <span class="lc-timing-kicker">02 / NPS 9-10</span>
               </div>
               <h4>Promoter &amp; QBR High</h4>
               <p class="lc-signal"><strong>Trigger Hook:</strong> Stakeholder submits 9-10 NPS in VoC or positive QBR.</p>
@@ -227,8 +248,7 @@
             </article>
             <article class="lifecycle-stage-card">
               <div class="lc-stage-head">
-                <span class="lc-stage-num">STAGE 3</span>
-                <span class="status-badge is-emerald">80%+ ADOPTION</span>
+                <span class="lc-timing-kicker">03 / 80% ADOPTION</span>
               </div>
               <h4>Power-User Expansion</h4>
               <p class="lc-signal"><strong>Trigger Hook:</strong> Account hits high seat/API usage or adds a second department.</p>
@@ -237,8 +257,7 @@
             </article>
             <article class="lifecycle-stage-card">
               <div class="lc-stage-head">
-                <span class="lc-stage-num">STAGE 4</span>
-                <span class="status-badge is-amber">90 DAYS OUT</span>
+                <span class="lc-timing-kicker">04 / 90 DAYS OUT</span>
               </div>
               <h4>Pre-Renewal Window</h4>
               <p class="lc-signal"><strong>Trigger Hook:</strong> Automated 90-day renewal sweep detects upcoming contract date.</p>
@@ -247,8 +266,7 @@
             </article>
             <article class="lifecycle-stage-card">
               <div class="lc-stage-head">
-                <span class="lc-stage-num">STAGE 5</span>
-                <span class="status-badge is-emerald">CLOSED LOOP</span>
+                <span class="lc-timing-kicker">05 / CLOSED LOOP</span>
               </div>
               <h4>VoC Save &amp; Shipped Loop</h4>
               <p class="lc-signal"><strong>Trigger Hook:</strong> Detractor risk alert resolved and requested feature marked Shipped.</p>
@@ -279,9 +297,9 @@
               <h2>See how fast 1 saved renewal or referral pays for SharedTerm all year.</h2>
             </div>
             <div class="mode-pills-bar" role="group" aria-label="ROI calculator presets">
-              <button type="button" class="mode-pill-btn is-active" data-roi-preset="saas">B2B SaaS ($24k ACV)</button>
-              <button type="button" class="mode-pill-btn" data-roi-preset="agencies">Agency ($60k Retainer)</button>
-              <button type="button" class="mode-pill-btn" data-roi-preset="b2b_services">B2B Services ($18k ACV)</button>
+              <button type="button" class="mode-pill-btn is-active" data-roi-preset="saas">SaaS ($24k)</button>
+              <button type="button" class="mode-pill-btn" data-roi-preset="agencies">Agency ($60k)</button>
+              <button type="button" class="mode-pill-btn" data-roi-preset="b2b_services">Services ($18k)</button>
             </div>
           </div>
           <div class="roi-layout">
@@ -319,7 +337,10 @@
             <div class="roi-results">
               <div>
                 <span class="eyebrow">ESTIMATED ANNUAL ARR MARGIN PROTECTED</span>
-                <div class="roi-big-number" id="roi-margin-saved">$45,360</div>
+                <div class="roi-number-row">
+                  <div class="roi-big-number" id="roi-margin-saved">$45,360</div>
+                  <span class="roi-payback-pill">Payback: 1 saved renewal</span>
+                </div>
                 <p class="muted-text" id="roi-summary-note">By converting flat 15% concessions into capped 6% earned credits and zero-COGS seat/usage upgrades.</p>
               </div>
               <div class="roi-breakdown-grid">
@@ -360,6 +381,24 @@
             </div>
           </div>
           <div class="pricing-grid" id="overview-pricing-grid"></div>
+          <p class="pricing-trust-strip">No credit card required for Sandbox &middot; Full white-label on every paid plan &middot; FTC-compliant guardrails built in</p>
+        </div>
+      </div>
+
+      <!-- Final Conversion Band -->
+      <div class="final-cta-band" id="final-cta-section">
+        <div class="container">
+          <div class="final-cta-inner">
+            <div class="final-cta-copy">
+              <div class="eyebrow final-cta-eyebrow">TURN RENEWALS INTO PIPELINE</div>
+              <h2>Ready to turn Q4 discount requests into multi-year pipeline?</h2>
+              <p class="final-cta-sub">Launch a free sandbox in 20 seconds or explore a preloaded workspace with multi-year renewal offers, credit memos, and Voice of the Customer built in.</p>
+            </div>
+            <div class="final-cta-actions">
+              <button type="button" class="btn btn-emerald btn-lg" id="final-cta-start-btn">Start Free Sandbox</button>
+              <button type="button" class="btn btn-lg final-cta-demo-btn auth-trigger-demo" id="final-cta-demo-btn">1-Click Instant Demo</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1863,7 +1902,7 @@
     </div>
   </footer>
 
-  <script src="/qrcode.js?v=st8"></script>
-  <script src="/app.js?v=st8" type="module"></script>
+  <script src="/qrcode.js?v=st9"></script>
+  <script src="/app.js?v=st9" type="module"></script>
 </body>
 </html>
