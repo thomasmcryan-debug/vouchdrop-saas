@@ -428,7 +428,7 @@ export function createPortalRouter({
       const approvedCount = submissions.filter((s) => s.status === 'approved').length;
       const earnedTowardsOfferCents = Math.min(Number(customer.creditsEarnedCents || 0), Number(offer.maxDiscountCents || 0));
       const claimedUpgradeCents = upgradeClaims
-        .filter((u) => u.status !== 'cancelled')
+        .filter((u) => u.status !== 'cancelled' && u.status !== 'declined')
         .reduce((sum, u) => sum + Number(u.creditCostCents || 0), 0);
       const availableUpgradeCreditCents = Math.max(0, Number(customer.creditsEarnedCents || 0) - claimedUpgradeCents);
 
@@ -567,7 +567,7 @@ export function createPortalRouter({
           : 0;
       const remainingCapCents = Math.max(0, customer.annualCapCents - customer.creditsEarnedCents);
       const claimedUpgradeCents = upgradeClaims
-        .filter((u) => u.status !== 'cancelled')
+        .filter((u) => u.status !== 'cancelled' && u.status !== 'declined')
         .reduce((sum, u) => sum + Number(u.creditCostCents || 0), 0);
       const availableUpgradeCreditCents = Math.max(0, Number(customer.creditsEarnedCents || 0) - claimedUpgradeCents);
 
@@ -667,7 +667,7 @@ export function createPortalRouter({
 
       const existingClaims = await store.listUpgradeClaims(workspace.id, { customerId: customer.id });
       const claimedCents = existingClaims
-        .filter((u) => u.status !== 'cancelled')
+        .filter((u) => u.status !== 'cancelled' && u.status !== 'declined')
         .reduce((sum, u) => sum + Number(u.creditCostCents || 0), 0);
       const availableCreditCents = Math.max(0, Number(customer.creditsEarnedCents || 0) - claimedCents);
       const costCents = Math.max(0, Math.round(Number(upgrade.creditCostCents || 0)));

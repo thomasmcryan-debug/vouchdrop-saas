@@ -1,5 +1,5 @@
 import express from 'express';
-import { isPaidPlan, PLANS, PLAN_ORDER } from '../data/plans.js';
+import { isPaidPlan, PLANS, PUBLIC_PLAN_ORDER } from '../data/plans.js';
 import {
   BOUNTY_TYPES,
   BUSINESS_TYPES,
@@ -24,7 +24,13 @@ export function createCatalogRouter({ config, store }) {
       upgradeCategories: UPGRADE_CATEGORIES,
       vocThemes: VOC_THEMES,
       defaultMultiYearTerms: getDefaultMultiYearTerms(),
-      plans: PLAN_ORDER.map((id) => PLANS[id])
+      plans: PUBLIC_PLAN_ORDER.map((id) => PLANS[id]),
+      capabilities: {
+        emailLive: Boolean(config.resendApiKey),
+        billingLive: Boolean(config.stripeSecretKey),
+        billingSimulation: Boolean(config.allowBillingSimulation),
+        persistenceMode: store.mode || (config.databaseUrl ? 'postgres' : 'memory')
+      }
     });
   });
 

@@ -68,7 +68,7 @@ export function createInstrumentsRouter({ config, store, requireAuth, shopifySer
           discountPct: Number(i.discountPct || 0),
           invoiceRef: i.invoiceRef || '',
           orderRef: i.orderRef || '',
-          provider: i.externalProvider || 'vouchdrop',
+          provider: i.externalProvider || 'sharedterm',
           issuedAt: i.issuedAt || '',
           redeemedAt: i.redeemedAt || '',
           expiresAt: i.expiresAt || '',

@@ -1,12 +1,13 @@
 export const PLANS = {
   free: {
     id: 'free',
-    name: 'Sandbox',
+    name: 'Setup Sandbox',
     tagline: 'Test earned renewal credits with up to 10 accounts free. No credit card required.',
     monthlyPrice: 0,
     annualMonthlyPrice: 0,
+    publicVisible: false,
     customerLimit: 10,
-    bountyLimit: 6,
+    bountyLimit: 8,
     seatLimit: 1,
     webhooksEnabled: false,
     storeLogoEnabled: false,
@@ -14,13 +15,38 @@ export const PLANS = {
     customDomainEnabled: false,
     shopifySyncEnabled: false,
     assetExportEnabled: true,
-    badge: 'Free Sandbox',
+    badge: 'Setup Mode',
     highlights: [
       'Up to 10 participating B2B company accounts',
-      '6 customizable a la carte advocacy activities',
+      '8 customizable a la carte advocacy activities',
       '1-Click Earned-Discount Renewal Offer links',
       'Tracked AP/AR Credit Notes (CN-YYYY-XXXX) & PDF Memos',
       'Embeddable B2B Outcome Proof Wall (includes SharedTerm badge)'
+    ]
+  },
+  pilot: {
+    id: 'pilot',
+    name: 'Starter Pilot',
+    tagline: 'Low-cost launch plan for live B2B renewals, white-label portals, and VoC. Includes 14-day free trial.',
+    monthlyPrice: 24,
+    annualMonthlyPrice: 19,
+    trialDays: 14,
+    customerLimit: 25,
+    bountyLimit: 12,
+    seatLimit: 2,
+    webhooksEnabled: true,
+    storeLogoEnabled: true,
+    whiteLabelEnabled: true,
+    customDomainEnabled: true,
+    shopifySyncEnabled: true,
+    assetExportEnabled: true,
+    badge: 'Low-Cost Entry | 14-Day Trial',
+    highlights: [
+      'Up to 25 B2B accounts, 12 customizable activities & 2 team seats',
+      'Your Company Logo, 100% White-Label & Custom Domain (zero SharedTerm branding)',
+      '1-Click Multi-Year Renewal Offers & Zero-COGS Upgrade Catalog',
+      'Tracked AP/AR Credit Notes (CN-YYYY-XXXX) & Printable PDF Memos',
+      'Embedded Voice of the Customer (VoC) Hub + CRM & Slack Webhooks'
     ]
   },
   agency: {
@@ -97,7 +123,8 @@ export const PLANS = {
   }
 };
 
-export const PLAN_ORDER = ['free', 'agency', 'growth', 'scale'];
+export const PLAN_ORDER = ['free', 'pilot', 'agency', 'growth', 'scale'];
+export const PUBLIC_PLAN_ORDER = ['pilot', 'agency', 'growth', 'scale'];
 
 export function normalizePlanId(planId) {
   if (planId === 'smb') return 'agency';
@@ -110,7 +137,7 @@ export function getPlan(planId) {
 
 export function isPaidPlan(planId) {
   const norm = normalizePlanId(planId);
-  return norm === 'agency' || norm === 'growth' || norm === 'scale';
+  return norm === 'pilot' || norm === 'agency' || norm === 'growth' || norm === 'scale';
 }
 
 export function sanitizeWorkspace(ws) {

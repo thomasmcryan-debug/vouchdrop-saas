@@ -27,10 +27,11 @@ export function createStripeService(config, store) {
         stripeSubscriptionId: null,
         whiteLabelEnabled: false
       });
-      return { mode: stripe ? 'stripe' : 'local', immediate: true, workspace: sanitizeWorkspace(updated), message: 'Moved to Free Plan.' };
+      return { mode: stripe ? 'stripe' : 'local', immediate: true, workspace: sanitizeWorkspace(updated), message: 'Moved to Setup Sandbox.' };
     }
 
     if (stripe) {
+      const isFirstTimeCheckout = !workspace.stripeCustomerId;
       let customerId = workspace.stripeCustomerId;
       if (!customerId) {
         const c = await stripe.customers.create({
@@ -54,13 +55,20 @@ export function createStripeService(config, store) {
             quantity: 1
           };
 
+      const subscriptionData = {
+        metadata: { workspaceId: workspace.id, targetPlan: normalizedPlan, billingCycle: cycle }
+      };
+      if (isFirstTimeCheckout && plan.trialDays > 0) {
+        subscriptionData.trial_period_days = plan.trialDays;
+      }
+
       const session = await stripe.checkout.sessions.create({
         mode: 'subscription',
         customer: customerId,
         line_items: [lineItem],
         client_reference_id: workspace.id,
         metadata: { workspaceId: workspace.id, targetPlan: normalizedPlan, billingCycle: cycle },
-        subscription_data: { metadata: { workspaceId: workspace.id, targetPlan: normalizedPlan, billingCycle: cycle } },
+        subscription_data: subscriptionData,
         success_url: `${config.appUrl}/#settings?billing=success&plan=${normalizedPlan}`,
         cancel_url: `${config.appUrl}/#settings?billing=cancelled`
       });
@@ -83,7 +91,7 @@ export function createStripeService(config, store) {
       mode: 'simulation',
       immediate: true,
       workspace: sanitizeWorkspace(updated),
-      message: `Updated workspace to ${plan.name} (${cycle}). Add STRIPE_SECRET_KEY for live Stripe Checkout.`
+      message: `Activated ${plan.name} in sandbox billing mode.`
     };
   }
 
@@ -103,7 +111,7 @@ export function createStripeService(config, store) {
     return {
       mode: 'simulation',
       portalUrl: `${config.appUrl}/#settings?portal=sandbox`,
-      message: 'Running in local billing mode. Add STRIPE_SECRET_KEY to launch live Stripe Billing Portal.'
+      message: 'Running in sandbox billing mode.'
     };
   }
 
@@ -114,7 +122,8 @@ export function createStripeService(config, store) {
     const obj = event.data?.object || {};
     if (event.type === 'checkout.session.completed') {
       const workspaceId = obj.metadata?.workspaceId || obj.client_reference_id;
-      const targetPlan = obj.metadata?.targetPlan;
+      const rawTargetPlan = String(obj.metadata?.targetPlan || '').trim();
+      const targetPlan = rawTargetPlan === 'smb' ? 'agency' : rawTargetPlan;
       if (workspaceId && PLAN_ORDER.includes(targetPlan)) {
         await store.updateWorkspace(workspaceId, {
           plan: targetPlan,

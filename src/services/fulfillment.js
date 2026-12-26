@@ -300,7 +300,7 @@ export function createFulfillmentService({ config, store, emailService, shopifyS
               {
                 amount: -effectiveCreditCents,
                 currency: 'usd',
-                description: `VouchDrop Task Credit: ${effectiveBounty.title}`
+                description: `SharedTerm Task Credit: ${effectiveBounty.title}`
               },
               { idempotencyKey }
             );

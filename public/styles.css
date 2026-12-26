@@ -425,6 +425,118 @@ p {
   border-radius: var(--radius-pill);
 }
 
+.user-plan-tag.is-demo {
+  background: var(--amber);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.user-plan-tag.is-setup {
+  background: var(--emerald-soft);
+  color: var(--emerald-dark);
+  border: 1px solid rgba(13, 122, 82, 0.35);
+  font-weight: 700;
+}
+
+/* ==================== TOP SESSION BANNERS (DEMO & SETUP MODE) ==================== */
+.session-banner {
+  border-bottom: 1.5px solid var(--border-ink);
+  padding: 10px 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.session-banner.is-demo {
+  background: linear-gradient(90deg, var(--amber-soft) 0%, #FFF8E6 100%);
+}
+
+.session-banner.is-setup {
+  background: linear-gradient(90deg, var(--emerald-soft) 0%, #F2FBF6 100%);
+}
+
+.session-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.session-banner-lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  line-height: 1.4;
+}
+
+.session-banner-pill {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-ink);
+  white-space: nowrap;
+}
+
+.session-banner.is-demo .session-banner-pill {
+  background: var(--amber);
+  color: var(--ink);
+}
+
+.session-banner.is-setup .session-banner-pill {
+  background: var(--emerald);
+  color: var(--white);
+}
+
+.demo-tour-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.demo-tour-chip {
+  appearance: none;
+  background: var(--white);
+  color: var(--ink);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 4px 11px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+.demo-tour-chip:hover {
+  border-color: var(--ink);
+  background: var(--paper);
+  transform: translateY(-1px);
+}
+
+.demo-tour-chip.is-active {
+  background: var(--ink);
+  color: var(--amber);
+  border-color: var(--ink);
+}
+
+.session-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
 /* ==================== BUTTONS & INPUTS ==================== */
 .btn {
   display: inline-flex;
@@ -664,7 +776,20 @@ p {
 }
 
 .hero-roi-row {
-  margin-bottom: 24px;
+  margin-bottom: 10px;
+}
+
+.hero-clarifier {
+  margin: 0 0 22px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  max-width: 610px;
+}
+
+.hero-clarifier strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .hero-roi-link {
@@ -1103,8 +1228,38 @@ input[type="range"] {
   pointer-events: none;
 }
 
-.pricing-trust-strip {
+.pricing-demo-callout {
   margin-top: 20px;
+  padding: 14px 18px;
+  background: var(--amber-soft);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: 3px 3px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.plan-trial-note {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
+  padding: 2px 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--emerald-dark);
+  background: var(--emerald-soft);
+  border: 1px solid rgba(13, 122, 82, 0.28);
+  border-radius: var(--radius-pill);
+}
+
+.pricing-trust-strip {
+  margin-top: 18px;
   text-align: center;
   font-family: var(--font-mono);
   font-size: 12px;
@@ -1590,6 +1745,7 @@ form.panel-card .micro-label {
 /* White-label customer portal shell hides merchant chrome cleanly */
 body.is-member-portal .club-marquee,
 body.is-member-portal .site-header,
+body.is-member-portal .session-banner,
 body.is-member-portal #mode-switcher,
 body.is-member-portal #header-actions,
 body.is-member-portal .site-footer {
@@ -2876,6 +3032,41 @@ body.is-member-portal .site-footer {
   .hero-band {
     padding: 26px 0 32px;
     overflow-x: clip;
+  }
+
+  .session-banner-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .demo-tour-chips {
+    width: 100%;
+  }
+
+  .demo-tour-chip {
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+
+  .session-banner-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .session-banner-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .pricing-demo-callout {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .pricing-demo-callout .btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 

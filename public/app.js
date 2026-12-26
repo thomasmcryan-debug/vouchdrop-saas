@@ -162,6 +162,8 @@ const state = {
   upgradeCategories: [],
   vocThemes: [],
   plans: [],
+  capabilities: {},
+  pendingPlanChoice: null,
   bounties: [],
   customers: [],
   referenceCalls: [],
@@ -480,7 +482,7 @@ function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel
   openModal('confirm-modal', triggerEl);
 }
 
-async function openLightboxModal({ title = 'Photo Preview', caption = '', imageUrl = '', fileName = 'vouchdrop-photo.jpg', triggerEl = document.activeElement }) {
+async function openLightboxModal({ title = 'Asset Preview', caption = '', imageUrl = '', fileName = 'sharedterm-asset.jpg', triggerEl = document.activeElement }) {
   document.getElementById('lightbox-title').textContent = title;
   document.getElementById('lightbox-caption').textContent = caption || '';
   const imgEl = document.getElementById('lightbox-img');
@@ -494,7 +496,7 @@ async function openLightboxModal({ title = 'Photo Preview', caption = '', imageU
   dlBtn.onclick = (e) => {
     e.preventDefault();
     const downloadUrl = imageUrl.startsWith('/api/assets/') ? `${imageUrl}?download=1` : resolved || imageUrl;
-    downloadAuthFile(downloadUrl, fileName || 'vouchdrop-photo.jpg');
+    downloadAuthFile(downloadUrl, fileName || 'sharedterm-asset.jpg');
   };
 }
 
@@ -523,7 +525,7 @@ function setMemberShellMode(enabled) {
 }
 
 function setActiveView(viewName, portalToken = '', opts = {}) {
-  const valid = ['overview', 'bounties', 'customers', 'portal', 'verify', 'settings'];
+  const valid = ['overview', 'bounties', 'customers', 'portal', 'voc', 'verify', 'settings'];
   const target = valid.includes(viewName) ? viewName : 'overview';
   state.activeView = target;
 
@@ -564,23 +566,52 @@ function setActiveView(viewName, portalToken = '', opts = {}) {
   else if (target === 'settings') loadSettingsView();
 }
 
-// ==================== AUTH ====================
+// ==================== AUTH & SESSION BANNERS ====================
+function isDemoSession() {
+  return /@sharedterm\.sandbox$/i.test(state.user?.email || '');
+}
+
+function renderSessionBanners() {
+  const demoBanner = document.getElementById('demo-mode-banner');
+  const liveBanner = document.getElementById('live-activation-banner');
+  if (!demoBanner || !liveBanner) return;
+  const authed = Boolean(state.user && state.workspace);
+  const demo = authed && isDemoSession();
+  const setup = authed && !demo && state.workspace.plan === 'free';
+  demoBanner.classList.toggle('hidden', !demo);
+  liveBanner.classList.toggle('hidden', !setup);
+}
+
 function renderHeaderAuth() {
   const box = document.getElementById('header-actions');
   if (!state.user || !state.workspace) {
     box.innerHTML = `
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
-      <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Start Free</button>
+      <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Start Pilot ($19/mo)</button>
     `;
     document.getElementById('btn-open-login').addEventListener('click', () => openAuthModal('login'));
-    document.getElementById('btn-open-signup').addEventListener('click', () => openAuthModal('signup'));
+    document.getElementById('btn-open-signup').addEventListener('click', () => openAuthModal('signup', { planId: 'pilot', billingCycle: 'annual' }));
     return;
   }
 
+  if (isDemoSession()) {
+    box.innerHTML = `
+      <span class="user-chip is-demo">
+        <span>${esc(state.workspace.name)}</span>
+        <span class="user-plan-tag is-demo">DEMO MODE</span>
+      </span>
+      <button type="button" class="btn btn-outline btn-sm" id="btn-logout">Exit Demo</button>
+    `;
+    document.getElementById('btn-logout').addEventListener('click', handleLogout);
+    return;
+  }
+
+  const isSetup = state.workspace.plan === 'free';
+  const planTagLabel = isSetup ? 'SETUP' : String(state.workspace.plan || 'pilot').toUpperCase();
   box.innerHTML = `
     <span class="user-chip">
       <span>${esc(state.workspace.name)}</span>
-      <span class="user-plan-tag">${esc(state.workspace.plan)}</span>
+      <span class="user-plan-tag${isSetup ? ' is-setup' : ''}">${esc(planTagLabel)}</span>
     </span>
     <button type="button" class="btn btn-outline btn-sm" id="btn-logout">Log Out</button>
   `;
@@ -603,11 +634,36 @@ function syncAuthGates() {
   document.getElementById('settings-authed-body').classList.toggle('hidden', !authed);
 }
 
-function openAuthModal(mode = 'signup') {
+function openAuthModal(mode = 'signup', planIntent = null) {
   state.authMode = mode;
+  state.pendingPlanChoice = mode === 'signup' ? planIntent || null : null;
   const isSignup = mode === 'signup';
-  document.getElementById('auth-modal-title').textContent = isSignup ? 'Start Your Free SharedTerm Sandbox' : 'Sign In to SharedTerm';
-  document.getElementById('auth-submit-btn').textContent = isSignup ? 'Start Free Sandbox' : 'Sign In';
+  const chosenPlan = state.pendingPlanChoice ? state.plans.find((p) => p.id === state.pendingPlanChoice.planId) : null;
+  document.getElementById('auth-modal-title').textContent = isSignup
+    ? 'Start Starter Pilot ($19/mo annual · 14-day trial)'
+    : 'Sign In to SharedTerm';
+  document.getElementById('auth-submit-btn').textContent = isSignup
+    ? state.pendingPlanChoice
+      ? `Create Workspace & Activate ${chosenPlan?.name || 'Starter Pilot'}`
+      : 'Create Live Workspace'
+    : 'Sign In';
+  const planNote = document.getElementById('auth-plan-note');
+  if (planNote) {
+    if (isSignup && state.pendingPlanChoice && state.pendingPlanChoice.planId !== 'free') {
+      const cycle = state.pendingPlanChoice.billingCycle === 'monthly' ? 'monthly' : 'annual';
+      const price = chosenPlan ? (cycle === 'annual' ? chosenPlan.annualMonthlyPrice : chosenPlan.monthlyPrice) : 19;
+      const planName = chosenPlan?.name || 'Starter Pilot';
+      const trialPart =
+        state.pendingPlanChoice.planId === 'pilot' || Number(chosenPlan?.trialDays || 0) > 0
+          ? ' · 14-day free trial included'
+          : '';
+      planNote.textContent = `Selected plan: ${planName} ($${price}/mo ${cycle}${trialPart}). You will activate right after signup.`;
+      planNote.classList.remove('hidden');
+    } else {
+      planNote.textContent = '';
+      planNote.classList.add('hidden');
+    }
+  }
   document.getElementById('signup-fields').classList.toggle('hidden', !isSignup);
   document.getElementById('auth-name').required = isSignup;
   document.getElementById('auth-tab-signup').classList.toggle('is-active', isSignup);
@@ -633,27 +689,33 @@ async function handleAuthSubmit(evt) {
   evt.preventDefault();
   const form = evt.currentTarget;
   const submitBtn = document.getElementById('auth-submit-btn');
+  const isSignup = state.authMode === 'signup';
+  const pendingChoice = isSignup ? state.pendingPlanChoice : null;
   const email = document.getElementById('auth-email').value.trim();
   const password = document.getElementById('auth-password').value;
   const name = document.getElementById('auth-name').value.trim();
   const workspaceName = document.getElementById('auth-workspace').value.trim();
   const businessType = document.getElementById('auth-business-type')?.value || 'saas';
 
-  await withButtonBusy(submitBtn, state.authMode === 'signup' ? 'Creating Sandbox...' : 'Signing In...', async () => {
+  await withButtonBusy(submitBtn, isSignup ? 'Creating Workspace...' : 'Signing In...', async () => {
     try {
-      const endpoint = state.authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
-      const body = state.authMode === 'signup' ? { name, workspaceName, businessType, email, password } : { email, password };
+      const endpoint = isSignup ? '/api/auth/signup' : '/api/auth/login';
+      const body = isSignup ? { name, workspaceName, businessType, email, password } : { email, password };
       const data = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(body), noAuth: true });
       state.token = data.token;
+      state.pendingPlanChoice = null;
       localStorage.setItem('vd_auth_token', data.token);
       form.reset();
       await hydrateSession();
       closeModal('auth-modal');
       showToast(
-        state.authMode === 'signup'
+        isSignup
           ? `Workspace "${data.workspace.name}" launched with B2B renewal activities & upgrade catalog.`
           : `Signed in to ${data.workspace.name}.`
       );
+      if (isSignup && pendingChoice && pendingChoice.planId && pendingChoice.planId !== 'free') {
+        await handlePlanSwitch(pendingChoice.planId, pendingChoice.billingCycle || 'annual');
+      }
       setActiveView('bounties');
     } catch (err) {
       showToast(err.message, true);
@@ -674,13 +736,14 @@ async function launchInstantDemoSandbox(btn) {
     try {
       const data = await apiFetch('/api/auth/signup', { method: 'POST', body: JSON.stringify(body), noAuth: true });
       state.token = data.token;
+      state.pendingPlanChoice = null;
       localStorage.setItem('vd_auth_token', data.token);
       await hydrateSession();
       closeModal('auth-modal');
-      showToast(`Instant sandbox "${data.workspace.name}" is ready with preloaded B2B accounts, payouts & portal.`);
+      showToast('Interactive Demo ready! Use the guided tour bar above to explore Payouts, Client Portal, VoC, and Renewal Offers.');
       setActiveView('bounties');
     } catch (err) {
-      showToast(err.message || 'Could not launch instant demo.', true);
+      showToast(err.message || 'Could not launch interactive demo.', true);
     }
   };
   if (btn) await withButtonBusy(btn, 'Launching Demo...', run);
@@ -746,9 +809,11 @@ function clearSession() {
   state.activePortalData = null;
   state.activeOfferToken = '';
   state.portalPreviewMode = 'member';
+  state.pendingPlanChoice = null;
   hideUndoBanner();
   localStorage.removeItem('vd_auth_token');
   renderHeaderAuth();
+  renderSessionBanners();
   renderPricingGrids();
   syncAuthGates();
   updateNavAlertPill(0);
@@ -764,6 +829,7 @@ function updateNavAlertPill(unread) {
 async function hydrateSession() {
   if (!state.token) {
     renderHeaderAuth();
+    renderSessionBanners();
     syncAuthGates();
     return;
   }
@@ -774,6 +840,7 @@ async function hydrateSession() {
     state.plan = data.plan;
     state.usage = data.usage;
     renderHeaderAuth();
+    renderSessionBanners();
     renderPricingGrids();
     syncAuthGates();
     apiFetch('/api/alerts?unread=1')
@@ -841,9 +908,10 @@ function updateRoiCalculator() {
   const proofAssets = Math.round(participating * 1.5);
   const referrals = Math.max(2, Math.round(participating * 0.55));
 
-  let rec = { name: 'Agency & Services', annualMonthly: 79 };
+  let rec = { name: 'Starter Pilot', annualMonthly: 19 };
   if (customers > 1000) rec = { name: 'Enterprise Scale', annualMonthly: 399 };
   else if (customers > 100) rec = { name: 'Growth SaaS', annualMonthly: 199 };
+  else if (customers > 25) rec = { name: 'Agency & Services', annualMonthly: 79 };
 
   const annualCost = rec.annualMonthly * 12;
   const multiple = Math.max(1, Math.round(marginSaved / annualCost));
@@ -876,19 +944,30 @@ function renderOverviewBountyGrid() {
 function renderPricingInto(containerId, cycle) {
   const el = document.getElementById(containerId);
   if (!el || !state.plans.length) return;
-  const current = state.workspace?.plan || null;
-  const rank = { free: 0, agency: 1, growth: 2, scale: 3 };
+  const current = !state.user || isDemoSession() ? null : state.workspace?.plan || null;
+  const rank = { free: 0, pilot: 1, agency: 2, growth: 3, scale: 4 };
 
   el.innerHTML = state.plans
     .map((p) => {
       const price = cycle === 'annual' ? p.annualMonthlyPrice : p.monthlyPrice;
       const isCurrent = current === p.id;
       const isFeatured = p.id === 'growth';
-      let label = p.id === 'free' ? 'Start Free Sandbox' : p.id === 'agency' ? 'Unlock White-Label' : `Unlock ${p.name}`;
+      const hasTrial = p.id === 'pilot' || Number(p.trialDays || 0) > 0;
+      let label =
+        p.id === 'pilot'
+          ? 'Start 14-Day Free Trial'
+          : p.id === 'free'
+            ? 'Start Setup Mode'
+            : p.id === 'agency'
+              ? 'Unlock Agency & Services'
+              : `Unlock ${p.name}`;
       if (current) {
         if (isCurrent) label = 'Current Plan';
-        else if (rank[p.id] > rank[current]) label = `Upgrade to ${p.name}`;
-        else label = `Downgrade to ${p.name}`;
+        else if ((rank[p.id] ?? 0) > (rank[current] ?? 0)) {
+          label = p.id === 'pilot' ? 'Activate 14-Day Pilot' : `Upgrade to ${p.name}`;
+        } else {
+          label = `Downgrade to ${p.name}`;
+        }
       }
       return `
         <article class="plan-card${isFeatured ? ' is-featured' : ''}">
@@ -901,9 +980,10 @@ function renderPricingInto(containerId, cycle) {
             <span class="plan-price">$${price.toLocaleString()}</span>
             <span class="muted-text">/mo${p.monthlyPrice > 0 && cycle === 'annual' ? ' annual' : ''}</span>
             ${p.monthlyPrice > 0 && cycle === 'monthly' ? `<div class="muted-text" style="font-size:12px;">or $${p.annualMonthlyPrice}/mo billed yearly (save 20%)</div>` : ''}
+            ${hasTrial ? '<div class="plan-trial-note">14-day free trial</div>' : ''}
           </div>
           <ul class="plan-list">${p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
-          <button type="button" class="btn ${isFeatured ? 'btn-emerald' : 'btn-outline'} btn-full plan-select-btn" data-plan-id="${p.id}" data-cycle="${cycle}" ${isCurrent ? 'disabled' : ''}>${esc(label)}</button>
+          <button type="button" class="btn ${isFeatured || p.id === 'pilot' ? 'btn-emerald' : 'btn-outline'} btn-full plan-select-btn" data-plan-id="${p.id}" data-cycle="${cycle}" ${isCurrent ? 'disabled' : ''}>${esc(label)}</button>
         </article>`;
     })
     .join('');
@@ -919,8 +999,8 @@ function renderPricingGrids() {
 }
 
 async function handlePlanSwitch(planId, billingCycle) {
-  if (!state.user) {
-    openAuthModal('signup');
+  if (!state.user || isDemoSession()) {
+    openAuthModal('signup', { planId, billingCycle: billingCycle || 'annual' });
     return;
   }
   try {
@@ -1024,7 +1104,11 @@ async function applyPlaybook(replaceExisting, triggerBtn) {
         })
       });
       state.workspace = data.workspace;
-      showToast(`Applied ${data.appliedCount} recommended tasks & reward settings to your workspace.`);
+      if (data.appliedCount === 0) {
+        showToast('Your menu is at its activity limit. Click Replace Menu or upgrade to Starter Pilot (12 activities).', true);
+      } else {
+        showToast(`Applied ${data.appliedCount} recommended tasks & reward settings to your workspace.`);
+      }
       loadBounties();
     } catch (err) {
       showToast(err.message, true);
@@ -1443,7 +1527,7 @@ async function openStandeeModal(triggerEl) {
   const fg = isLightHex(accent) ? '#11211B' : '#FFFDF8';
   const logo = safeImgSrc(ws.logoUrl);
   const topTasks = state.bounties.filter((b) => b.active).slice(0, 3);
-  const isFormal = ws.businessType === 'saas' || ws.businessType === 'smb_services';
+  const isFormal = ['saas', 'agencies', 'b2b_services', 'smb_services'].includes(ws.businessType);
   const headline = isFormal ? `Join the ${ws.name} VIP Client Club` : `Scan to Join ${ws.name} Regulars`;
   const sub = isFormal
     ? 'Earn tracked invoice credits for referrals, case studies, and feedback. Zero passwords.'
@@ -1869,7 +1953,7 @@ async function openCustomerProfileModal(customerId, triggerEl, opts = {}) {
                  .map(
                    (u) => `<div class="delivery-row">
                      <div class="card-head-row">
-                       <strong>${esc(u.upgradeTitle)}</strong>
+                       <strong>${esc(u.title || u.upgradeTitle || 'Upgrade')}</strong>
                        <span class="status-badge ${u.status === 'provisioned' ? 'is-emerald' : 'is-amber'}">${esc(labelOf(u.status))}</span>
                      </div>
                      <span class="muted-text">${fmtCents(u.creditCostCents)} credit | Requested by ${esc(u.requestedBy || customer.contactName)}</span>
@@ -2221,7 +2305,7 @@ async function loadBrandJoinPortal(slug) {
     const data = await apiFetch(`/api/portal/join/${encodeURIComponent(slug)}${q}`, { noAuth: true });
     const ws = data.workspace;
     const voice = ws.voice || {};
-    const isFormal = ws.businessType === 'saas' || ws.businessType === 'smb_services';
+    const isFormal = ['saas', 'agencies', 'b2b_services', 'smb_services'].includes(ws.businessType);
     const accent = safeColor(ws.brandColor);
     const logo = safeImgSrc(ws.logoUrl);
     const btnFg = isLightHex(accent) ? '#11211B' : '#FFFDF8';
@@ -2897,7 +2981,7 @@ function renderCustomerPortal(data) {
             body: JSON.stringify({ upgradeId: btn.dataset.upgradeId }),
             noAuth: true
           });
-          showToast(`Requested "${res.claim.upgradeTitle}"! Your account team will provision it shortly.`);
+          showToast(`Requested "${res.claim?.title || res.claim?.upgradeTitle || 'Upgrade'}"! Your account team will provision it shortly.`);
           loadPortalByToken(state.activePortalToken);
         } catch (err) {
           showToast(err.message, true);
@@ -3006,38 +3090,38 @@ function openSubmitModal(bounty, triggerEl) {
         shareText
           ? `<div class="viral-share-box" style="margin-bottom:10px;">
                <div>
-                 <span class="micro-label" style="color:#7A4D04;">FASTEST WAY: TEXT YOUR PERSONAL INVITE</span>
-                 <div style="font-size:12.5px;margin-top:2px;">Or fill out the warm intro below so our team rolls out the red carpet.</div>
+                 <span class="micro-label" style="color:#7A4D04;">FASTEST WAY: REFER A PEER EXECUTIVE</span>
+                 <div style="font-size:12.5px;margin-top:2px;">Copy your personal peer invite link or log a warm executive intro below.</div>
                </div>
                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                 <button type="button" class="btn btn-ink btn-sm" id="modal-copy-friend-pass">Copy Invite</button>
-                 <a class="btn btn-outline btn-sm" style="text-decoration:none;" href="sms:?body=${encodeURIComponent(shareText)}">Text a Friend</a>
+                 <button type="button" class="btn btn-ink btn-sm" id="modal-copy-friend-pass">Copy Peer Invite</button>
+                 <a class="btn btn-outline btn-sm" style="text-decoration:none;" href="sms:?body=${encodeURIComponent(shareText)}">Refer a Peer Executive</a>
                </div>
              </div>`
           : ''
       }
       <div class="two-col-inputs">
         <div>
-          <label class="micro-label" for="sub-pname">Friend or Peer Name</label>
+          <label class="micro-label" for="sub-pname">Peer Executive Name</label>
           <input type="text" id="sub-pname" class="text-input" required placeholder="Jamie Morgan" />
         </div>
         <div>
-          <label class="micro-label" for="sub-pemail">Friend or Peer Email (or enter Phone below)</label>
+          <label class="micro-label" for="sub-pemail">Peer Work Email (or enter Phone below)</label>
           <input type="email" id="sub-pemail" class="text-input" placeholder="jamie@company.com" />
         </div>
       </div>
       <div class="two-col-inputs">
         <div>
-          <label class="micro-label" for="sub-pphone">Phone Number (Optional if Email given)</label>
+          <label class="micro-label" for="sub-pphone">Direct Phone (Optional if Email given)</label>
           <input type="tel" id="sub-pphone" class="text-input" placeholder="(555) 234-5678" />
         </div>
         <div>
-          <label class="micro-label" for="sub-pcomp">Company / Neighborhood (Optional)</label>
-          <input type="text" id="sub-pcomp" class="text-input" placeholder="Northside Studio" />
+          <label class="micro-label" for="sub-pcomp">Company / Department (Optional)</label>
+          <input type="text" id="sub-pcomp" class="text-input" placeholder="Northstar Logistics / RevOps" />
         </div>
       </div>
-      <label class="micro-label" for="sub-notes">Intro Note</label>
-      <textarea id="sub-notes" rows="2" class="text-input" placeholder="Why they would love us..."></textarea>
+      <label class="micro-label" for="sub-notes">Warm Intro Context</label>
+      <textarea id="sub-notes" rows="2" class="text-input" placeholder="Share context on their team, goals, or upcoming renewal timing..."></textarea>
     `;
   } else {
     const isStoryType = bounty.bountyType === 'case_study' || bounty.bountyType === 'public_review';
@@ -3045,14 +3129,14 @@ function openSubmitModal(bounty, triggerEl) {
       ${
         bounty.bountyType === 'freeform'
           ? `<label class="micro-label" for="sub-ff-title">What are you sharing?</label>
-             <input type="text" id="sub-ff-title" class="text-input" placeholder="e.g., Morning order photo, Friend intro, Favorite win" required />
+             <input type="text" id="sub-ff-title" class="text-input" placeholder="e.g., Workflow screenshot, ROI win, Peer executive intro" required />
              <label class="micro-label" for="sub-ff-cat">Category</label>
              <select id="sub-ff-cat" class="select-input">
-               <option value="photo">Customer Photo / Product Shot</option>
-               <option value="unboxing">Unboxing / In-Use Moment</option>
-               <option value="case_study">Mini Case Study / Win</option>
-               <option value="referral_story">Warm Friend / Peer Referral</option>
-               <option value="freeform">Other Insider Note</option>
+               <option value="photo">Product / Workflow Screenshot</option>
+               <option value="unboxing">Case Study / ROI Visual</option>
+               <option value="case_study">Quantified Case Study / Win</option>
+               <option value="referral_story">Refer a Peer Executive</option>
+               <option value="freeform">Other Partner Contribution</option>
              </select>`
           : ''
       }
@@ -3061,7 +3145,7 @@ function openSubmitModal(bounty, triggerEl) {
           ? `<div class="two-col-inputs">
                <div>
                  <label class="micro-label" for="sub-author-title">Your Role / Title (Optional)</label>
-                 <input type="text" id="sub-author-title" class="text-input" placeholder="e.g., Head of Ops or Regular" />
+                 <input type="text" id="sub-author-title" class="text-input" placeholder="e.g., VP RevOps or Director of CS" />
                </div>
                <div>
                  <label class="micro-label" for="sub-metric">Key Result / Metric (Optional)</label>
@@ -3070,16 +3154,16 @@ function openSubmitModal(bounty, triggerEl) {
              </div>`
           : ''
       }
-      <label class="micro-label" for="sub-notes">Your Story, Caption, or Feedback</label>
-      <textarea id="sub-notes" rows="3" class="text-input" required placeholder="Tell us what you loved, share a quick tip, or describe your result..."></textarea>
-      <label class="micro-label" for="sub-social-url">Social Post / Reel / Review Link (Optional)</label>
-      <input type="url" id="sub-social-url" class="text-input" placeholder="https://instagram.com/... or https://g2.com/..." />
-      <label class="micro-label" for="sub-file">Attach Up to 4 Photos / Screenshots (Auto-compressed from phone)</label>
+      <label class="micro-label" for="sub-notes">Your Outcome, Quote, or Feedback</label>
+      <textarea id="sub-notes" rows="3" class="text-input" required placeholder="Share your workflow result, ROI metric, or product feedback..."></textarea>
+      <label class="micro-label" for="sub-social-url">LinkedIn Post / G2 Review / Case Study Link (Optional)</label>
+      <input type="url" id="sub-social-url" class="text-input" placeholder="https://linkedin.com/... or https://g2.com/..." />
+      <label class="micro-label" for="sub-file">Attach Up to 4 Screenshots or Visuals (Optional)</label>
       <input type="file" id="sub-file" class="text-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple />
       <div id="sub-file-preview" class="hidden" style="margin-top:6px;"></div>
       <label class="checkbox-row">
         <input type="checkbox" id="sub-consent" checked />
-        <span>Yes, you have permission to feature my quote or photos on your Proof Wall &amp; brand channels</span>
+        <span>Yes, you have permission to feature my quote or visuals on your Proof Wall &amp; brand channels</span>
       </label>
       ${
         bounty.ftcDisclosureRequired
@@ -4370,9 +4454,9 @@ function renderSettingsWhiteLabelPreview() {
   const isFree = state.workspace.plan === 'free';
   const wlNote = wl
     ? isFree
-      ? 'Preview mode on Free Sandbox: upgrade to Agency & Services ($79/mo annual) to publish White-Label & Company Logo live.'
+      ? 'Preview mode in Setup Mode: activate Starter Pilot ($19/mo annual · 14-day trial) to publish White-Label & Company Logo live.'
       : '100% White-Label: zero SharedTerm branding on Client Portal, Renewal Offers & emails.'
-    : 'Free Sandbox displays a subtle Powered by SharedTerm badge.';
+    : 'Setup Mode displays a subtle Powered by SharedTerm badge until a paid plan is active.';
 
   el.innerHTML = `
     <div style="border:1px solid var(--border);border-top:4px solid ${color};border-radius:14px;background:var(--paper);padding:16px;margin-top:8px;">
@@ -4381,7 +4465,7 @@ function renderSettingsWhiteLabelPreview() {
           ${logoSrc ? `<img src="${esc(logoSrc)}" alt="${esc(name)}" style="height:36px;max-width:120px;object-fit:contain;flex-shrink:0;" />` : `<span class="portal-brand-seal" style="width:36px;height:36px;font-size:14px;background:${color};color:${fg};">${esc(brandInitials(name))}</span>`}
           <div style="min-width:0;overflow-wrap:anywhere;">
             <strong>${esc(name)}</strong>
-            <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(wl && domain ? domain : `sharedterm.com/${slug}`)}</div>
+            <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(wl && domain ? domain : `${window.location.host}/${slug}`)}</div>
           </div>
         </div>
         <span class="status-badge" style="background:${color};color:${fg};">1,500 ${esc(pts)}</span>
@@ -4629,9 +4713,16 @@ async function loadSettingsView() {
     document.getElementById('set-usage-webhook').value = ws.usageCreditWebhook || '';
     document.getElementById('set-webhook-secret').value = ws.usageWebhookSecret || '';
 
-    document.getElementById('set-plan-badge').textContent = String(ws.plan || 'free').toUpperCase();
+    document.getElementById('set-plan-badge').textContent = ws.plan === 'free' ? 'SETUP MODE' : String(ws.plan || 'pilot').toUpperCase();
     document.getElementById('set-plan-meta').textContent =
-      `${ws.billingCycle || 'monthly'} billing | ${data.entitlements.paid ? 'White-Label + Company Logo + Custom Domain UNLOCKED' : 'Upgrade to any paid plan ($79/mo annual) for White-Label & Company Logo'}`;
+      `${ws.billingCycle || 'monthly'} billing | ${data.entitlements.paid ? 'White-Label + Company Logo + Custom Domain UNLOCKED' : 'Activate Starter Pilot ($19/mo annual · 14-day trial) for White-Label & Company Logo'}`;
+
+    const billingPortalBtn = document.getElementById('btn-billing-portal');
+    if (billingPortalBtn) {
+      const canOpenPortal = Boolean(state.workspace?.plan && state.workspace.plan !== 'free' && state.workspace?.stripeCustomerId);
+      billingPortalBtn.disabled = !canOpenPortal;
+      billingPortalBtn.textContent = canOpenPortal ? 'Open Stripe Billing Portal' : 'Available after activating a paid plan';
+    }
 
     const u = state.usage || {};
     document.getElementById('set-usage-meters').innerHTML = `
@@ -4767,10 +4858,46 @@ async function init() {
     setActiveView('overview');
   });
 
-  document.getElementById('hero-start-btn').addEventListener('click', () => (state.user ? setActiveView('bounties') : openAuthModal('signup')));
+  const openPilotSignupOrWorkspace = () =>
+    state.user && !isDemoSession()
+      ? setActiveView('bounties')
+      : openAuthModal('signup', { planId: 'pilot', billingCycle: 'annual' });
+
+  document.getElementById('hero-start-btn').addEventListener('click', openPilotSignupOrWorkspace);
   document.getElementById('hero-roi-btn').addEventListener('click', () => document.getElementById('roi-section').scrollIntoView({ behavior: 'smooth' }));
-  document.getElementById('roi-start-cta').addEventListener('click', () => (state.user ? setActiveView('bounties') : openAuthModal('signup')));
-  document.getElementById('final-cta-start-btn')?.addEventListener('click', () => (state.user ? setActiveView('bounties') : openAuthModal('signup')));
+  document.getElementById('roi-start-cta').addEventListener('click', openPilotSignupOrWorkspace);
+  document.getElementById('final-cta-start-btn')?.addEventListener('click', openPilotSignupOrWorkspace);
+
+  document.getElementById('btn-demo-activate-live')?.addEventListener('click', () => {
+    openAuthModal('signup', { planId: 'pilot', billingCycle: 'annual' });
+  });
+  document.getElementById('btn-demo-exit')?.addEventListener('click', () => {
+    handleLogout();
+  });
+  document.getElementById('btn-activate-pilot')?.addEventListener('click', (e) => {
+    withButtonBusy(e.currentTarget, 'Activating...', () => handlePlanSwitch('pilot', 'annual'));
+  });
+  document.querySelectorAll('[data-demo-tour]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = btn.dataset.demoTour;
+      document.querySelectorAll('[data-demo-tour]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      if (step === 'payouts') {
+        setActiveView('bounties');
+        setTimeout(() => {
+          document.getElementById('payout-calibration-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+      } else if (step === 'portal') {
+        setActiveView('portal');
+      } else if (step === 'voc') {
+        setActiveView('voc');
+      } else if (step === 'offers') {
+        setActiveView('verify');
+        setTimeout(() => {
+          document.querySelector('#verify-subtabs [data-verify-tab="offers"]')?.click();
+        }, 120);
+      }
+    });
+  });
 
   document.querySelectorAll('[data-hero-biz]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -4816,12 +4943,14 @@ async function init() {
     });
   });
 
-  document.querySelectorAll('.auth-trigger-signup').forEach((b) => b.addEventListener('click', () => openAuthModal('signup')));
+  document.querySelectorAll('.auth-trigger-signup').forEach((b) =>
+    b.addEventListener('click', () => openAuthModal('signup', { planId: 'pilot', billingCycle: 'annual' }))
+  );
   document.querySelectorAll('.auth-trigger-login').forEach((b) => b.addEventListener('click', () => openAuthModal('login')));
   document.querySelectorAll('.auth-trigger-demo').forEach((b) =>
     b.addEventListener('click', () => launchInstantDemoSandbox(b))
   );
-  document.getElementById('auth-tab-signup').addEventListener('click', () => openAuthModal('signup'));
+  document.getElementById('auth-tab-signup').addEventListener('click', () => openAuthModal('signup', state.pendingPlanChoice));
   document.getElementById('auth-tab-login').addEventListener('click', () => openAuthModal('login'));
   document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
 
@@ -5189,7 +5318,7 @@ async function init() {
         try {
           const res = await apiFetch('/api/settings/test-webhook', {
             method: 'POST',
-            body: JSON.stringify({ target: btn.dataset.testWebhook })
+            body: JSON.stringify({ field: btn.dataset.testWebhook })
           });
           showToast(res.ok ? `Webhook delivered cleanly (HTTP ${res.httpStatus || 200}).` : res.error || 'Webhook test failed.', !res.ok);
         } catch (err) {
@@ -5354,6 +5483,10 @@ async function init() {
   document.getElementById('settings-form').addEventListener('submit', handleSettingsSave);
   document.getElementById('btn-logout-all').addEventListener('click', handleLogoutAll);
   document.getElementById('btn-billing-portal').addEventListener('click', async () => {
+    if (!state.workspace || state.workspace.plan === 'free' || !state.workspace.stripeCustomerId) {
+      showToast('Available after activating a paid plan.', true);
+      return;
+    }
     try {
       const data = await apiFetch('/api/billing/portal', { method: 'POST', body: '{}' });
       if (data.portalUrl) window.location.href = data.portalUrl;
@@ -5507,7 +5640,7 @@ async function init() {
   document.getElementById('btn-copy-memo-summary')?.addEventListener('click', () => {
     const m = state.activeMemoData;
     if (!m) return;
-    const summary = `CREDIT MEMO ${m.memoNumber}\nIssuer: ${m.issuer?.workspaceName || state.workspace?.name || 'SharedTerm'}\nBill To: ${m.account?.companyName || m.account?.contactName || 'Client Account'} (${m.account?.contactName || ''} <${m.account?.contactEmail || ''}>)\nInvoice Ref: ${m.invoiceRef || 'Next Renewal Invoice'}\nOriginal Credit: ${fmtCents(m.amountCents || 0, { exact: true })} | Applied: ${fmtCents(m.redeemedCents || 0, { exact: true })} | Open Balance: ${fmtCents(m.remainingCents || 0, { exact: true })}\nReason: ${m.notes || m.activity?.bountyTitle || 'Earned Renewal Credit'}`;
+    const summary = `CREDIT MEMO ${m.memoNumber}\nIssuer: ${m.issuer?.workspaceName || state.workspace?.name || 'SharedTerm'}\nBill To: ${m.account?.companyName || m.account?.contactName || 'Client Account'} (${m.account?.contactName || ''} <${m.account?.contactEmail || ''}>)\nInvoice Ref: ${m.invoiceRef || 'Next Renewal Invoice'}\nOriginal Credit: ${fmtCents(m.amountCents || 0, { exact: true })} | Applied: ${fmtCents(m.redeemedCents || 0, { exact: true })} | Open Balance: ${fmtCents(m.remainingCents || 0, { exact: true })}\nReason: ${m.notes || m.activity?.title || m.activity?.bountyTitle || 'Earned Renewal Credit'}`;
     copyText(summary, 'Copied AP/AR Credit Memo summary to clipboard.');
   });
 
@@ -5548,6 +5681,7 @@ async function init() {
     state.upgradeCategories = catalog.upgradeCategories || [];
     state.vocThemes = catalog.vocThemes || [];
     state.plans = catalog.plans || [];
+    state.capabilities = catalog.capabilities || {};
   } catch {
     showToast('Could not load catalog. Please refresh.', true);
   }

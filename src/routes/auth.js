@@ -50,9 +50,11 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
       );
       setCookie(res, signed.token, config);
 
-      emailService
-        .sendWelcomeEmail({ to: user.email, name: user.name, workspaceName: workspace.name })
-        .catch(() => {});
+      if (!email.endsWith('@sharedterm.sandbox')) {
+        emailService
+          .sendWelcomeEmail({ to: user.email, name: user.name, workspaceName: workspace.name })
+          .catch(() => {});
+      }
 
       return res.status(201).json({
         token: signed.token,
@@ -180,7 +182,7 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
             .sendPasswordResetEmail({
               to: user.email,
               name: user.name,
-              workspaceName: workspace?.name || 'VouchDrop',
+              workspaceName: workspace?.name || 'SharedTerm',
               resetUrl
             })
             .catch(() => {});

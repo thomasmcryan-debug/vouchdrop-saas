@@ -173,25 +173,25 @@ export async function fireLifecycleHook({
   let offer = null;
   let actionUrl = buildPortalUrl(config, workspace, customer.magicToken);
   if (trigger.autoCreateOffer) {
-    const existingOffers = await store.listRenewalOffers(workspace.id, customer.id);
-    const openOffer = existingOffers.find((o) => o.status === 'sent' || o.status === 'viewed');
+    const existingOffers = await store.listRenewalOffers(workspace.id, { customerId: customer.id });
+    const openOffer = existingOffers.find((o) => o.status === 'active');
     if (openOffer) {
       offer = openOffer;
     } else {
       const acvCents = Number(customer.acvCents || 2400000);
       const maxCreditCents = Math.max(
         50000,
-        Number(customer.targetEarnableCents || Math.round(acvCents * 0.1))
+        Number(customer.renewalTargetCents || customer.targetEarnableCents || Math.round(acvCents * 0.1))
       );
       offer = await store.createRenewalOffer({
         workspaceId: workspace.id,
         customerId: customer.id,
         title: `${customer.companyName || customer.contactName} Shared-Term Renewal Offer`,
-        currentAcvCents: acvCents,
-        maxCreditCents,
-        proposedRenewalDate: customer.renewalDate || null,
-        headlineNote: trigger.hookCopy,
-        featuredBountyIds: recommendedTasks.map((b) => b.id),
+        contractValueCents: acvCents,
+        maxDiscountCents: maxCreditCents,
+        renewalDate: customer.renewalDate || '',
+        personalNote: trigger.hookCopy,
+        selectedBountyIds: recommendedTasks.map((b) => b.id),
         createdBy: 'Lifecycle Engine'
       });
     }

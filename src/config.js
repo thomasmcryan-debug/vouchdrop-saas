@@ -43,6 +43,10 @@ export function loadConfig(overrides = {}) {
     stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
     stripeWebhookSecretPrevious: env.STRIPE_WEBHOOK_SECRET_PREVIOUS || '',
     stripePrices: {
+      pilot: {
+        monthly: env.STRIPE_PRICE_PILOT_MONTHLY || '',
+        annual: env.STRIPE_PRICE_PILOT_ANNUAL || ''
+      },
       agency: {
         monthly: env.STRIPE_PRICE_AGENCY_MONTHLY || env.STRIPE_PRICE_SMB_MONTHLY || '',
         annual: env.STRIPE_PRICE_AGENCY_ANNUAL || env.STRIPE_PRICE_SMB_ANNUAL || ''

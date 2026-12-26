@@ -44,23 +44,26 @@ export function createSettingsRouter({
   const resolveTxt = dnsResolvers?.resolveTxt || ((host) => dns.resolveTxt(host));
   const expectedCnameTarget = (config?.customDomainCnameTarget || 'portal.sharedterm.com').toLowerCase();
 
+  const buildDnsInstructions = (workspace) =>
+    workspace.customDomain
+      ? {
+          customDomain: workspace.customDomain,
+          verified: Boolean(workspace.customDomainVerified),
+          expectedCname: expectedCnameTarget,
+          expectedTxtHost: `_sharedterm.${workspace.customDomain}`,
+          expectedTxtValue: `sharedterm-verify=${workspace.customDomainVerifyToken || ''}`,
+          legacyTxtHost: `_vouchdrop.${workspace.customDomain}`,
+          legacyTxtValue: `vouchdrop-verify=${workspace.customDomainVerifyToken || ''}`
+        }
+      : null;
+
   router.get('/', requireAuth, async (req, res, next) => {
     try {
       const workspace = await store.getWorkspace(req.auth.workspace.id);
       const paid = isPaidPlan(workspace.plan);
       return res.json({
         workspace: sanitizeWorkspace(workspace),
-        dnsInstructions: workspace.customDomain
-          ? {
-              customDomain: workspace.customDomain,
-              verified: Boolean(workspace.customDomainVerified),
-              expectedCname: expectedCnameTarget,
-              expectedTxtHost: `_sharedterm.${workspace.customDomain}`,
-              expectedTxtValue: `sharedterm-verify=${workspace.customDomainVerifyToken || ''}`,
-              legacyTxtHost: `_vouchdrop.${workspace.customDomain}`,
-              legacyTxtValue: `vouchdrop-verify=${workspace.customDomainVerifyToken || ''}`
-            }
-          : null,
+        dnsInstructions: buildDnsInstructions(workspace),
         entitlements: {
           paid,
           storeLogoEnabled: paid,
@@ -141,7 +144,7 @@ export function createSettingsRouter({
 
       if (wantsPaidBranding && !paid) {
         return res.status(403).json({
-          error: 'Company Logo, full White-Label, and Custom Brand URLs are included on any paid plan (Agency & Services, Growth SaaS, or Enterprise Scale).',
+          error: 'Company Logo, full White-Label, and Custom Brand URLs are included on any paid plan starting with Starter Pilot ($19/mo annual).',
           code: 'PAID_PLAN_REQUIRED'
         });
       }
@@ -277,6 +280,7 @@ export function createSettingsRouter({
               category: VALID_UPGRADE_CATS.has(item.category) ? item.category : 'seats',
               creditCostCents: costCents,
               retailValueCents: retailCents,
+              quantityLabel: String(item.quantityLabel || '').trim().slice(0, 60),
               description: String(item.description || '').trim().slice(0, 300),
               deliveryNote: String(item.deliveryNote || 'Provisioned by Account Ops within 1 business day.').trim().slice(0, 200),
               active: item.active !== false
@@ -338,7 +342,10 @@ export function createSettingsRouter({
       }
 
       const workspace = await store.updateWorkspace(currentWs.id, patch);
-      return res.json({ workspace: sanitizeWorkspace(workspace) });
+      return res.json({
+        workspace: sanitizeWorkspace(workspace),
+        dnsInstructions: buildDnsInstructions(workspace)
+      });
     } catch (err) {
       if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
       return next(err);
@@ -419,7 +426,7 @@ export function createSettingsRouter({
       if (!isPaidPlan(ws.plan)) {
         return res.status(403).json({ error: 'Webhook diagnostics require any paid plan.', code: 'PAID_PLAN_REQUIRED' });
       }
-      const field = String(req.body?.field || '').trim();
+      const field = String(req.body?.field || req.body?.target || '').trim();
       if (!TESTABLE_WEBHOOKS.has(field)) {
         return res.status(400).json({ error: 'Select a valid webhook destination to test.' });
       }
@@ -435,7 +442,7 @@ export function createSettingsRouter({
         targetLabel: `Test Ping (${field})`,
         signWithSecret: ws.usageWebhookSecret,
         payloadObj: {
-          event: 'vouchdrop.webhook.test',
+          event: 'sharedterm.webhook.test',
           workspaceId: ws.id,
           workspaceName: ws.name,
           field,

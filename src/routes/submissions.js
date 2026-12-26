@@ -68,14 +68,14 @@ export function createSubmissionsRouter({ config, store, requireAuth, fulfillmen
       const rewardText = result.submission?.rewardLabel || bounty?.rewardLabel || submission.rewardLabel;
       return res.status(200).type('html').send(`<!doctype html>
 <html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VouchDrop Approved</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SharedTerm Approved</title></head>
 <body style="font-family:system-ui,sans-serif;background:#F5F0E5;color:#11211B;padding:32px;">
   <div style="max-width:480px;margin:0 auto;background:#FFFDF8;border:2px solid #11211B;padding:24px;">
-    <div style="font-size:12px;font-weight:700;color:#0D7A52;text-transform:uppercase;margin-bottom:8px;">VouchDrop 1-Click Approval</div>
+    <div style="font-size:12px;font-weight:700;color:#0D7A52;text-transform:uppercase;margin-bottom:8px;">SharedTerm 1-Click Approval</div>
     <h1 style="margin:0 0 12px;font-size:22px;">${result.alreadyFulfilled ? 'Already Approved' : 'Reward Issued Cleanly'}</h1>
     <p style="margin:0 0 10px;font-size:15px;"><strong>${escapeHtml(customer.contactName)}</strong> completed <strong>${escapeHtml(taskTitle)}</strong>.</p>
     <p style="margin:0 0 16px;font-size:14px;">Reward: <strong>${escapeHtml(rewardText)}</strong>${result.voucherCode ? ` (Code: <code>${escapeHtml(result.voucherCode)}</code>)` : ''}</p>
-    <a href="${escapeHtml(config.appUrl)}/#verify" style="display:inline-block;padding:10px 16px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;">Open VouchDrop Dashboard</a>
+    <a href="${escapeHtml(config.appUrl)}/#verify" style="display:inline-block;padding:10px 16px;background:#0D7A52;color:#FFFFFF;text-decoration:none;font-weight:600;">Open SharedTerm Dashboard</a>
   </div>
 </body>
 </html>`);

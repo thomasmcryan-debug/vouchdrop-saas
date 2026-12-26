@@ -2502,7 +2502,258 @@ test('SharedTerm B2B 22: Automated Customer Lifecycle Triggers, Promoter NPS & S
   }
 });
 
+test('SharedTerm B2B 23: Starter Pilot Tier, Public Catalog Ladder, Setup Sandbox Activity Limit, Settings & Webhook Fixes, Declined Upgrade Refund & Lifecycle Offer Dedupe', async () => {
+  const webhookPings = [];
+  const srv = await startServer({
+    lookupFn: async () => [{ address: '93.184.216.34', family: 4 }],
+    fetchImpl: async (url, init) => {
+      webhookPings.push({ url, body: JSON.parse(String(init?.body || '{}')) });
+      return new Response('ok', { status: 200 });
+    }
+  });
+  try {
+    // 1. GET /api/catalog returns public pricing ladder ['pilot', 'agency', 'growth', 'scale'] (omits 'free') + capabilities
+    const catalog = await (await fetch(`${srv.baseUrl}/api/catalog`)).json();
+    assert.deepEqual(
+      catalog.plans.map((p) => p.id),
+      ['pilot', 'agency', 'growth', 'scale']
+    );
+    assert.equal(catalog.plans.some((p) => p.id === 'free'), false);
+    const pilotPlan = catalog.plans[0];
+    assert.equal(pilotPlan.name, 'Starter Pilot');
+    assert.equal(pilotPlan.monthlyPrice, 24);
+    assert.equal(pilotPlan.annualMonthlyPrice, 19);
+    assert.equal(pilotPlan.trialDays, 14);
+    assert.equal(typeof catalog.capabilities?.emailLive, 'boolean');
+    assert.equal(typeof catalog.capabilities?.billingLive, 'boolean');
+    assert.equal(catalog.capabilities?.billingSimulation, true);
+    assert.equal(catalog.capabilities?.persistenceMode, 'memory');
 
+    // 2. Signup with { plan: 'pilot' } still locks to 'free' (Setup Sandbox), skips welcome email for @sharedterm.sandbox, and allows a 7th activity (201)
+    const signupRes = await fetch(`${srv.baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Avery Founder',
+        email: 'avery@sharedterm.sandbox',
+        password: 'PilotPassword2026!',
+        workspaceName: 'Northstar Ops',
+        businessType: 'saas',
+        plan: 'pilot'
+      })
+    });
+    assert.equal(signupRes.status, 201);
+    const signup = await signupRes.json();
+    assert.equal(signup.workspace.plan, 'free');
+    assert.equal(signup.plan.name, 'Setup Sandbox');
+    assert.equal(signup.plan.bountyLimit, 8);
+    assert.equal(
+      srv.emailService.outbox.some((m) => m.to === 'avery@sharedterm.sandbox'),
+      false,
+      'Sandbox emails must skip outbound welcome email to prevent bounces'
+    );
+    const auth = { Authorization: `Bearer ${signup.token}`, 'Content-Type': 'application/json' };
 
+    const bountiesBefore = await (await fetch(`${srv.baseUrl}/api/bounties`, { headers: auth })).json();
+    assert.equal(bountiesBefore.bounties.length, 6);
 
+    const seventhRes = await fetch(`${srv.baseUrl}/api/bounties`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        title: 'Executive Advisory Round Table',
+        description: 'Join a 30-minute product council session with leadership.',
+        bountyType: 'product_feedback',
+        rewardRail: 'credit_note',
+        rewardDollars: 500,
+        rewardLabel: '$500 Renewal Credit'
+      })
+    });
+    assert.equal(seventhRes.status, 201, 'New Setup Sandbox workspace must allow creating a 7th activity immediately');
 
+    // 3. Upgrade to Starter Pilot (annual) -> unlocks branding, custom domain dnsInstructions, quantityLabel, 2 seats (blocks 3rd), and test-webhook target/field
+    const checkoutRes = await fetch(`${srv.baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ plan: 'pilot', billingCycle: 'annual' })
+    });
+    assert.equal(checkoutRes.status, 200);
+    const checkout = await checkoutRes.json();
+    assert.equal(checkout.workspace.plan, 'pilot');
+    assert.equal(checkout.workspace.billingCycle, 'annual');
+    assert.equal(checkout.message.includes('STRIPE_SECRET_KEY'), false);
+    assert.match(checkout.message, /Starter Pilot/);
+
+    const patchSettingsRes = await fetch(`${srv.baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({
+        whiteLabelEnabled: true,
+        logoUrl: 'https://northstar-ops.example/logo.png',
+        customDomain: 'portal.northstar-ops.example',
+        crmWebhookUrl: 'https://hooks.northstar-ops.example/crm',
+        upgradeCatalog: [
+          {
+            id: 'upg_pilot_seats',
+            category: 'seats',
+            title: '+5 Team Seats (Annual)',
+            description: 'Add 5 seats at zero cash cost.',
+            creditCostCents: 40000,
+            quantityLabel: '+5 seats',
+            active: true
+          }
+        ]
+      })
+    });
+    assert.equal(patchSettingsRes.status, 200);
+    const patchedSettings = await patchSettingsRes.json();
+    assert.equal(patchedSettings.workspace.whiteLabelEnabled, true);
+    assert.equal(patchedSettings.workspace.logoUrl, 'https://northstar-ops.example/logo.png');
+    assert.equal(patchedSettings.workspace.customDomain, 'portal.northstar-ops.example');
+    assert.ok(patchedSettings.dnsInstructions, 'PATCH /api/settings must return dnsInstructions immediately');
+    assert.equal(patchedSettings.dnsInstructions.customDomain, 'portal.northstar-ops.example');
+    assert.match(patchedSettings.dnsInstructions.expectedTxtValue, /^sharedterm-verify=/);
+    assert.equal(patchedSettings.workspace.upgradeCatalog[0].quantityLabel, '+5 seats');
+
+    // 2nd seat succeeds (201), 3rd seat blocked (403 SEAT_LIMIT_REACHED)
+    const seat2Res = await fetch(`${srv.baseUrl}/api/team`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        name: 'Jordan CS',
+        email: 'jordan@northstar-ops.test',
+        workspaceRole: 'manager',
+        password: 'ManagerPassword2026!'
+      })
+    });
+    assert.equal(seat2Res.status, 201);
+
+    const seat3Res = await fetch(`${srv.baseUrl}/api/team`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        name: 'Casey Extra',
+        email: 'casey@northstar-ops.test',
+        workspaceRole: 'staff',
+        password: 'StaffPassword2026!'
+      })
+    });
+    assert.equal(seat3Res.status, 403);
+    assert.equal((await seat3Res.json()).code, 'SEAT_LIMIT_REACHED');
+
+    // POST /api/settings/test-webhook accepts both { target } and { field }
+    const pingByTarget = await fetch(`${srv.baseUrl}/api/settings/test-webhook`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ target: 'crmWebhookUrl' })
+    });
+    assert.equal(pingByTarget.status, 200);
+    assert.equal((await pingByTarget.json()).ok, true);
+
+    const pingByField = await fetch(`${srv.baseUrl}/api/settings/test-webhook`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ field: 'crmWebhookUrl' })
+    });
+    assert.equal(pingByField.status, 200);
+    assert.equal((await pingByField.json()).ok, true);
+    assert.equal(webhookPings.length, 2);
+
+    // 4. Declining a non-tangible upgrade claim refunds availableUpgradeCreditCents back to full balance
+    const { customers } = await (await fetch(`${srv.baseUrl}/api/customers`, { headers: auth })).json();
+    const acct = customers[0];
+    await srv.store.updateCustomer(signup.workspace.id, acct.id, { creditsEarnedCents: 60000 });
+
+    const claimRes = await fetch(`${srv.baseUrl}/api/portal/${acct.magicToken}/claim-upgrade`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ upgradeId: 'upg_pilot_seats', notes: 'Requesting extra seats' })
+    });
+    assert.equal(claimRes.status, 201);
+    const { claim, availableUpgradeCreditCents: afterClaimCents } = await claimRes.json();
+    assert.equal(afterClaimCents, 20000);
+
+    const declineRes = await fetch(`${srv.baseUrl}/api/offers/upgrades/${claim.id}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ status: 'declined', fulfillmentNote: 'Covered in enterprise bundle instead' })
+    });
+    assert.equal(declineRes.status, 200);
+    assert.equal((await declineRes.json()).claim.status, 'declined');
+
+    const portalAfterDecline = await (await fetch(`${srv.baseUrl}/api/portal/${acct.magicToken}`)).json();
+    assert.equal(
+      portalAfterDecline.customer.availableUpgradeCreditCents,
+      60000,
+      'Declined upgrade claim must refund availableUpgradeCreditCents back to full balance'
+    );
+
+    // 5. POST /api/lifecycle/sweep creates Renewal Offer with real non-zero contractValueCents & maxDiscountCents, and deduplicates cleanly on 2nd run
+    const in30Days = new Date(Date.now() + 30 * 86400 * 1000).toISOString().slice(0, 10);
+    const renewCust = (
+      await (
+        await fetch(`${srv.baseUrl}/api/customers`, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({
+            companyName: 'Alpine Logistics Corp',
+            contactName: 'Samir Patel',
+            contactEmail: 'samir@alpinelogistics.test',
+            acvDollars: 60000,
+            renewalTargetDollars: 6000,
+            renewalDate: in30Days
+          })
+        })
+      ).json()
+    ).customer;
+
+    const sweep1 = await (
+      await fetch(`${srv.baseUrl}/api/lifecycle/sweep`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ withinDays: 90 })
+      })
+    ).json();
+    assert.equal(sweep1.ok, true);
+    const alpineFired = sweep1.firedAccounts.find((a) => a.customerId === renewCust.id);
+    assert.ok(alpineFired?.offerId, 'First lifecycle sweep must create a Renewal Offer for Alpine Logistics');
+
+    const offersAfter1 = await (
+      await fetch(`${srv.baseUrl}/api/offers?customerId=${encodeURIComponent(renewCust.id)}`, { headers: auth })
+    ).json();
+    assert.equal(offersAfter1.offers.length, 1);
+    const createdOffer = offersAfter1.offers[0];
+    assert.equal(createdOffer.contractValueCents, 6000000);
+    assert.equal(createdOffer.maxDiscountCents, 600000);
+    assert.equal(createdOffer.renewalDate, in30Days);
+    assert.ok(createdOffer.selectedBountyIds.length > 0);
+    assert.ok(createdOffer.personalNote.length > 0);
+
+    // Run sweep a second time AND fire forced renewal_window hook -> must reuse active offer without creating a duplicate
+    const sweep2 = await (
+      await fetch(`${srv.baseUrl}/api/lifecycle/sweep`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ withinDays: 90 })
+      })
+    ).json();
+    assert.equal(sweep2.ok, true);
+    assert.equal(sweep2.firedAccounts.some((a) => a.customerId === renewCust.id), false);
+
+    const forcedHook = await (
+      await fetch(`${srv.baseUrl}/api/lifecycle/fire`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ customerId: renewCust.id, eventType: 'renewal_window', force: true })
+      })
+    ).json();
+    assert.equal(forcedHook.result.offerId, createdOffer.id, 'Active renewal offer must be deduplicated and reused');
+
+    const offersAfter2 = await (
+      await fetch(`${srv.baseUrl}/api/offers?customerId=${encodeURIComponent(renewCust.id)}`, { headers: auth })
+    ).json();
+    assert.equal(offersAfter2.offers.length, 1, 'No duplicate renewal offers should exist after repeated sweeps');
+  } finally {
+    await srv.close();
+  }
+});

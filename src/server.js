@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { runGlobalExpirySweep } from './services/expirySweep.js';
+import { runGlobalLifecycleSweep } from './services/lifecycleEngine.js';
 
 const { app, config, store, emailService } = createApp();
 const SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -23,6 +24,16 @@ async function start() {
           }
         })
         .catch((err) => console.error('[sharedterm] Expiry sweep error:', err.message));
+
+      runGlobalLifecycleSweep({ config, store, emailService })
+        .then((res) => {
+          if (res.totalTriggered > 0) {
+            console.log(
+              `[sharedterm] Lifecycle sweep: triggered=${res.totalTriggered} across ${res.workspacesScanned} workspace(s)`
+            );
+          }
+        })
+        .catch((err) => console.error('[sharedterm] Lifecycle sweep error:', err.message));
     }, SWEEP_INTERVAL_MS);
     if (typeof sweepTimer.unref === 'function') sweepTimer.unref();
   }
