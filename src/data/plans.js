@@ -43,7 +43,7 @@ export const PLANS = {
     badge: 'Low-Cost Entry | 14-Day Trial',
     highlights: [
       'Up to 25 B2B accounts, 12 customizable activities & 2 team seats',
-      'Your Company Logo, 100% White-Label & Custom Domain (zero SharedTerm branding)',
+      'Full white-label, your company logo & custom domain included',
       '1-Click Multi-Year Renewal Offers & Zero-COGS Upgrade Catalog',
       'Tracked AP/AR Credit Notes (CN-YYYY-XXXX) & Printable PDF Memos',
       'Embedded Voice of the Customer (VoC) Hub + CRM & Slack Webhooks'
@@ -64,12 +64,12 @@ export const PLANS = {
     customDomainEnabled: true,
     shopifySyncEnabled: true,
     assetExportEnabled: true,
-    badge: 'Best for Agencies | White-Label',
+    badge: 'Best for Agencies',
     highlights: [
-      'Your Company Logo, 100% White-Label & Custom Domain (zero SharedTerm branding)',
+      'Everything in Starter Pilot (full white-label included), plus:',
       'Up to 100 company accounts, 30 custom activities & 5 team seats (RBAC)',
       'Multi-contact company accounts (champions + AP/Finance stakeholders)',
-      'Printable AP/AR Credit Memos, CRM/Finance Webhooks & CSV ledger export',
+      'Printable AP/AR Credit Memos, CRM/Finance Webhooks & CSV export',
       'Website Program Playbook Generator + Sales-Ready Proof Wall'
     ]
   },
@@ -90,7 +90,7 @@ export const PLANS = {
     assetExportEnabled: true,
     badge: 'Most Popular',
     highlights: [
-      'Your Company Logo, 100% White-Label & Custom Domain (zero SharedTerm branding)',
+      'Everything in Agency & Services, plus:',
       'Up to 1,000 company accounts, 100 activities & 15 team seats',
       'Automated Stripe Invoice Balance Credits & Tracked Credit Notes',
       '90-day Peer Reference Burnout Caps + Renewal Exposure Alerts',
@@ -114,7 +114,7 @@ export const PLANS = {
     assetExportEnabled: true,
     badge: 'Enterprise Scale',
     highlights: [
-      'Your Company Logo, 100% White-Label & Custom Domain (zero SharedTerm branding)',
+      'Everything in Growth SaaS, plus:',
       'Up to 25,000 company accounts, 50 team seats & multi-contact rollups',
       'Full Stripe, Credit Note, Renewal Offer & AP/AR ledger sync',
       'Bulk account CSV import, targeted invites & executive asset exports',

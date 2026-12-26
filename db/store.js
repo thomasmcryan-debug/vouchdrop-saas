@@ -78,7 +78,7 @@ export function createOfferToken() {
 }
 
 function createMemberCode() {
-  return `CLUB-${crypto.randomInt(100, 9999)}`;
+  return `TERM-${crypto.randomInt(100, 9999)}`;
 }
 
 function createDomainVerifyToken() {

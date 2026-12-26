@@ -1,6 +1,6 @@
 const HERO_BIZ_MODES = {
   saas: {
-    kicker: 'NORTHSTAR LOGISTICS | $48,000 ACV RENEWAL',
+    kicker: 'NORTHSTAR LOGISTICS · $48K ACV',
     title: 'Priya Nair, VP RevOps (2-Year Term Active | 1.5x Boost)',
     goal: 3600,
     blanketPct: 15,
@@ -10,11 +10,17 @@ const HERO_BIZ_MODES = {
       { title: '15-Min Executive Reference Call', detail: 'Tracked Credit Note CN-2026-773104 | 90-day burnout cap', amount: 750, earned: true },
       { title: 'Quantified ROI Case Study', detail: 'Published to Sales Proof Wall + RFP Deck Copy', amount: 500, earned: true },
       { title: 'Warm Peer Intro (VP Ops)', detail: 'Instant Slack/CRM alert + Finance AP/AR note', amount: 1000, earned: true },
-      { title: 'Trade Credits for +5 Seats or API Pack', detail: 'Click to simulate unlocking +$500 non-tangible credit', amount: 500, earned: false }
+      {
+        title: 'Trade Credits for +5 Seats or API Pack',
+        detail: 'Click to unlock +$500 zero-COGS upgrade credit',
+        earnedDetail: 'Unlocked · +5 team seats provisioned ($0 COGS)',
+        amount: 500,
+        earned: false
+      }
     ]
   },
   agencies: {
-    kicker: 'APEX MANUFACTURING | $72,000 ANNUAL RETAINER',
+    kicker: 'APEX MANUFACTURING · $72K RETAINER',
     title: 'Marcus Vance, CMO (Client Partner Portal)',
     goal: 4000,
     blanketPct: 15,
@@ -24,11 +30,17 @@ const HERO_BIZ_MODES = {
       { title: 'Introduce a Peer CMO or Founder', detail: 'Tracked Credit Note CN-2026-410290', amount: 1500, earned: true },
       { title: 'Published Campaign Outcome Card', detail: 'Rights-cleared Proof Wall asset + Sales Kit export', amount: 750, earned: true },
       { title: 'Quarterly Executive VoC & QBR Pulse', detail: 'ARR-weighted feedback logged to Delivery Roadmap', amount: 250, earned: true },
-      { title: 'Trade Credits for 4 Strategy Hours', detail: 'Click to simulate unlocking +$750 advisory credit', amount: 750, earned: false }
+      {
+        title: 'Trade Credits for 4 Strategy Hours',
+        detail: 'Click to unlock +$750 zero-COGS advisory credit',
+        earnedDetail: 'Unlocked · 4 strategy hours scheduled ($0 COGS)',
+        amount: 750,
+        earned: false
+      }
     ]
   },
   b2b_services: {
-    kicker: 'MERIDIAN COMMERCIAL GROUP | $30,000 ANNUAL MSA',
+    kicker: 'MERIDIAN COMMERCIAL · $30K MSA',
     title: 'Elena Torres, Director of Operations',
     goal: 2000,
     blanketPct: 12,
@@ -38,7 +50,13 @@ const HERO_BIZ_MODES = {
       { title: 'Refer a Commercial Peer Account', detail: 'Tracked Credit Note CN-2026-884102 | Auto-CC Finance AP', amount: 750, earned: true },
       { title: 'Client Outcome Quote + Photo', detail: '100% Google/Yelp TOS-safe Verified Proof Wall', amount: 350, earned: true },
       { title: '10-Min Prospective Buyer Call', detail: 'Protected by automatic 90-day reference cooldown', amount: 150, earned: true },
-      { title: 'Lock In 2-Year MSA Extension (8% Off)', detail: 'Click to simulate unlocking +$500 renewal credit', amount: 500, earned: false }
+      {
+        title: 'Lock In 2-Year MSA Extension (8% Off)',
+        detail: 'Click to unlock +$500 multi-year renewal credit',
+        earnedDetail: 'Unlocked · 2-year MSA extension credit applied',
+        amount: 500,
+        earned: false
+      }
     ]
   }
 };
@@ -183,6 +201,7 @@ const state = {
   roiLedger: null,
   lastPlaybook: null,
   heroBiz: 'saas',
+  roiPreset: 'saas',
   activeView: 'overview',
   overviewCycle: 'annual',
   settingsCycle: 'annual',
@@ -239,14 +258,22 @@ function fmtMoney(dollars, exact = false) {
   }).format(num);
 }
 
-function fmtCents(cents, { exact = false } = {}) {
+function fmtCents(cents) {
   const raw = Number(cents || 0);
-  return fmtMoney(raw / 100, exact || raw % 100 !== 0);
+  return fmtMoney(raw / 100, raw % 100 !== 0);
 }
 
 function fmtDateShort(iso) {
   if (!iso) return '';
-  return String(iso).slice(0, 10);
+  const str = String(iso).trim();
+  const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    if (!Number.isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(d);
+    }
+  }
+  return str.slice(0, 10);
 }
 
 function fmtTimestamp(iso) {
@@ -258,11 +285,24 @@ function fmtTimestamp(iso) {
 
 function showToast(msg, isError = false) {
   const region = document.getElementById('toast-region');
+  if (!region) return;
   const el = document.createElement('div');
   el.className = `toast${isError ? ' is-error' : ''}`;
-  el.textContent = msg;
+  const text = document.createElement('span');
+  text.textContent = msg;
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'toast-close';
+  closeBtn.setAttribute('aria-label', 'Dismiss notification');
+  closeBtn.textContent = '\u00D7';
+  const timer = setTimeout(() => el.remove(), isError ? 4800 : 3200);
+  closeBtn.addEventListener('click', () => {
+    clearTimeout(timer);
+    el.remove();
+  });
+  el.appendChild(text);
+  el.appendChild(closeBtn);
   region.appendChild(el);
-  setTimeout(() => el.remove(), 4600);
 }
 
 async function copyText(text, successMsg = 'Copied to clipboard.') {
@@ -529,7 +569,10 @@ function setActiveView(viewName, portalToken = '', opts = {}) {
   const target = valid.includes(viewName) ? viewName : 'overview';
   state.activeView = target;
 
-  document.querySelectorAll('.nav-tab').forEach((btn) => {
+  // Clear non-error informational toasts when switching tabs so controls are never occluded
+  document.querySelectorAll('#toast-region .toast:not(.is-error)').forEach((t) => t.remove());
+
+  document.querySelectorAll('#mode-switcher .nav-tab').forEach((btn) => {
     const active = btn.dataset.view === target;
     btn.classList.toggle('is-active', active);
     if (active) btn.setAttribute('aria-current', 'page');
@@ -574,17 +617,28 @@ function isDemoSession() {
 function renderSessionBanners() {
   const demoBanner = document.getElementById('demo-mode-banner');
   const liveBanner = document.getElementById('live-activation-banner');
+  const qsBar = document.getElementById('ux-quickstart-bar');
   if (!demoBanner || !liveBanner) return;
   const authed = Boolean(state.user && state.workspace);
   const demo = authed && isDemoSession();
   const setup = authed && !demo && state.workspace.plan === 'free';
   demoBanner.classList.toggle('hidden', !demo);
   liveBanner.classList.toggle('hidden', !setup);
+  if (qsBar) {
+    const dismissed = localStorage.getItem('st_qs_dismissed') === '1';
+    qsBar.classList.toggle('hidden', !authed || demo || dismissed);
+  }
 }
 
 function renderHeaderAuth() {
   const box = document.getElementById('header-actions');
-  if (!state.user || !state.workspace) {
+  const marketingNav = document.getElementById('marketing-nav');
+  const appNav = document.getElementById('mode-switcher');
+  const authed = Boolean(state.user && state.workspace);
+  if (marketingNav) marketingNav.classList.toggle('hidden', authed);
+  if (appNav) appNav.classList.toggle('hidden', !authed);
+
+  if (!authed) {
     box.innerHTML = `
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-login">Sign In</button>
       <button type="button" class="btn btn-emerald btn-sm" id="btn-open-signup">Start Pilot ($19/mo)</button>
@@ -740,7 +794,6 @@ async function launchInstantDemoSandbox(btn) {
       localStorage.setItem('vd_auth_token', data.token);
       await hydrateSession();
       closeModal('auth-modal');
-      showToast('Interactive Demo ready! Use the guided tour bar above to explore Payouts, Client Portal, VoC, and Renewal Offers.');
       setActiveView('bounties');
     } catch (err) {
       showToast(err.message || 'Could not launch interactive demo.', true);
@@ -846,6 +899,15 @@ async function hydrateSession() {
     apiFetch('/api/alerts?unread=1')
       .then((a) => updateNavAlertPill(a.unreadCount || 0))
       .catch(() => {});
+    apiFetch('/api/voc')
+      .then((v) => {
+        const riskPill = document.getElementById('nav-voc-risk-pill');
+        if (!riskPill) return;
+        const riskCount = Number(v.summary?.atRiskCount || 0);
+        riskPill.textContent = String(riskCount);
+        riskPill.classList.toggle('hidden', riskCount <= 0);
+      })
+      .catch(() => {});
   } catch {
     clearSession();
   }
@@ -871,10 +933,13 @@ function renderHeroDemo() {
   list.innerHTML = mode.items
     .map(
       (item, idx) => `
-      <button type="button" class="ledger-item${item.earned ? ' is-earned' : ''}" data-demo-toggle="${idx}">
-        <div>
-          <strong>${esc(item.title)}</strong>
-          <span>${esc(item.detail)}</span>
+      <button type="button" class="ledger-item${item.earned ? ' is-earned' : ''}" data-demo-toggle="${idx}" aria-pressed="${item.earned ? 'true' : 'false'}">
+        <div class="ledger-item-lead">
+          <span class="ledger-check" aria-hidden="true">${item.earned ? '\u2713' : ''}</span>
+          <div>
+            <strong>${esc(item.title)}</strong>
+            <span>${esc(item.earned && item.earnedDetail ? item.earnedDetail : item.detail)}</span>
+          </div>
         </div>
         <span class="mono-num${item.earned ? ' accent-emerald' : ''}">+$${item.amount.toLocaleString()}</span>
       </button>`
@@ -908,10 +973,13 @@ function updateRoiCalculator() {
   const proofAssets = Math.round(participating * 1.5);
   const referrals = Math.max(2, Math.round(participating * 0.55));
 
-  let rec = { name: 'Starter Pilot', annualMonthly: 19 };
-  if (customers > 1000) rec = { name: 'Enterprise Scale', annualMonthly: 399 };
-  else if (customers > 100) rec = { name: 'Growth SaaS', annualMonthly: 199 };
-  else if (customers > 25) rec = { name: 'Agency & Services', annualMonthly: 79 };
+  let rec = { id: 'pilot', name: 'Starter Pilot', annualMonthly: 19 };
+  if (customers > 1000) rec = { id: 'scale', name: 'Enterprise Scale', annualMonthly: 399 };
+  else if (customers > 100 || (state.roiPreset === 'saas' && customers > 25)) {
+    rec = { id: 'growth', name: 'Growth SaaS', annualMonthly: 199 };
+  } else if (customers > 25) {
+    rec = { id: 'agency', name: 'Agency & Services', annualMonthly: 79 };
+  }
 
   const annualCost = rec.annualMonthly * 12;
   const multiple = Math.max(1, Math.round(marginSaved / annualCost));
@@ -919,8 +987,15 @@ function updateRoiCalculator() {
   document.getElementById('roi-margin-saved').textContent = fmtMoney(marginSaved);
   document.getElementById('roi-proof-assets').textContent = `${proofAssets} case studies & quotes`;
   document.getElementById('roi-referrals').textContent = `${referrals} warm intros`;
-  document.getElementById('roi-rec-plan').textContent = `${rec.name} ($${rec.annualMonthly}/mo annual)`;
+  document.getElementById('roi-rec-plan').textContent = `${rec.name} · $${rec.annualMonthly}/mo`;
   document.getElementById('roi-multiple').textContent = `${multiple}x`;
+  const roiCta = document.getElementById('roi-start-cta');
+  if (roiCta) {
+    roiCta.textContent =
+      rec.id === 'pilot'
+        ? 'Start 14-Day Starter Pilot ($19/mo annual)'
+        : `Start 14-Day Pilot ($19/mo) or Unlock ${rec.name}`;
+  }
 }
 
 function renderOverviewBountyGrid() {
@@ -953,6 +1028,7 @@ function renderPricingInto(containerId, cycle) {
       const isCurrent = current === p.id;
       const isFeatured = p.id === 'growth';
       const hasTrial = p.id === 'pilot' || Number(p.trialDays || 0) > 0;
+      const btnVariant = isFeatured ? 'btn-emerald' : p.id === 'pilot' ? 'btn-ink' : 'btn-outline';
       let label =
         p.id === 'pilot'
           ? 'Start 14-Day Free Trial'
@@ -971,19 +1047,23 @@ function renderPricingInto(containerId, cycle) {
       }
       return `
         <article class="plan-card${isFeatured ? ' is-featured' : ''}">
-          <div class="card-head-row">
-            <h3>${esc(p.name)}</h3>
-            <span class="status-badge${isFeatured ? ' is-emerald' : ''}">${esc(p.badge)}</span>
+          <div class="plan-card-top">
+            <div class="card-head-row">
+              <h3>${esc(p.name)}</h3>
+              <span class="status-badge${isFeatured ? ' is-emerald' : ''}">${esc(p.badge)}</span>
+            </div>
+            <p class="muted-text">${esc(p.tagline)}</p>
           </div>
-          <p class="muted-text">${esc(p.tagline)}</p>
-          <div>
-            <span class="plan-price">$${price.toLocaleString()}</span>
-            <span class="muted-text">/mo${p.monthlyPrice > 0 && cycle === 'annual' ? ' annual' : ''}</span>
+          <div class="plan-price-block">
+            <div class="plan-price-row">
+              <span class="plan-price">$${price.toLocaleString()}</span>
+              <span class="muted-text">/mo${p.monthlyPrice > 0 && cycle === 'annual' ? ' annual' : ''}</span>
+              ${hasTrial ? '<span class="plan-trial-note">14-day free trial</span>' : ''}
+            </div>
             ${p.monthlyPrice > 0 && cycle === 'monthly' ? `<div class="muted-text" style="font-size:12px;">or $${p.annualMonthlyPrice}/mo billed yearly (save 20%)</div>` : ''}
-            ${hasTrial ? '<div class="plan-trial-note">14-day free trial</div>' : ''}
           </div>
           <ul class="plan-list">${p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
-          <button type="button" class="btn ${isFeatured || p.id === 'pilot' ? 'btn-emerald' : 'btn-outline'} btn-full plan-select-btn" data-plan-id="${p.id}" data-cycle="${cycle}" ${isCurrent ? 'disabled' : ''}>${esc(label)}</button>
+          <button type="button" class="btn ${btnVariant} btn-full plan-select-btn" data-plan-id="${p.id}" data-cycle="${cycle}" ${isCurrent ? 'disabled' : ''}>${esc(label)}</button>
         </article>`;
     })
     .join('');
@@ -1271,7 +1351,8 @@ function renderBountiesList() {
             </label>
             <button type="button" class="btn btn-outline btn-sm bnt-step-btn" data-id="${b.id}" data-delta="50" aria-label="Increase payout by $50">+$50</button>
           </div>
-          <label class="payout-input-wrap" aria-label="Optional discount percentage" style="max-width:92px;">
+          <label class="payout-input-wrap" aria-label="Optional discount percentage" style="max-width:118px;">
+            <span style="font-size:11px;font-weight:600;color:var(--ink-muted);">Disc</span>
             <input type="number" class="payout-inline-input mono-val bnt-inline-disc" data-id="${b.id}" min="0" max="80" step="1" value="${disc}" />
             <span>%</span>
           </label>
@@ -1665,10 +1746,11 @@ function renderCustomersList() {
         : '';
       return `
         <article class="customer-card">
-          <div class="card-head-row">
-            <div>
-              <h3>${esc(c.contactName)} <span class="muted-text" style="font-weight:400;">(${esc(c.companyName)})</span></h3>
-              <span class="muted-text">${esc(c.contactEmail)} | ${esc(c.memberCode || 'CLUB')} | ${esc(c.tier || 'Regular')}</span>
+          <div class="customer-head-row">
+            <div style="min-width:0;">
+              <h3 style="margin-bottom:2px;">${esc(c.contactName)}</h3>
+              <div style="font-size:13.5px;font-weight:600;color:var(--ink);margin-bottom:2px;">${esc(c.companyName)}</div>
+              <span class="muted-text" style="font-size:12.5px;">${esc(c.contactEmail)} &middot; ${esc(c.memberCode || 'TERM')} &middot; ${esc(c.tier || 'Standard')}</span>
             </div>
             <span class="status-badge is-emerald">${Number(c.pointsBalance || 0).toLocaleString()} ${esc(ptsLbl)}</span>
           </div>
@@ -1676,13 +1758,13 @@ function renderCustomersList() {
 
           <div>
             <div class="card-head-row" style="margin-bottom:5px;">
-              <span class="micro-label">REWARD PROGRESS (MILESTONE ${esc(c.renewalDate || 'TBD')})</span>
+              <span class="micro-label">REWARD PROGRESS (RENEWAL ${esc(c.renewalDate ? fmtDateShort(c.renewalDate) : 'TBD')})</span>
               <span class="mono-val">${fmtCents(c.creditsEarnedCents)} / ${fmtCents(c.renewalTargetCents)}</span>
             </div>
             <div class="progress-track">
               <div class="progress-fill" style="width:${c.renewalProgressPct}%;"></div>
             </div>
-            <span class="muted-text" style="font-size:12px;">Open codes: ${c.activeInstrumentCount || 0} (${fmtCents(c.openCreditBalanceCents || 0, { exact: true })}) | Notes: ${c.noteCount || 0} | Assets: ${c.assetCount || 0}${c.lastInvitedAt ? ` | Invited ${fmtDateShort(c.lastInvitedAt)}` : ''}</span>
+            <span class="muted-text" style="font-size:12px;">Open codes: ${c.activeInstrumentCount || 0} (${fmtCents(c.openCreditBalanceCents || 0)}) &middot; Notes: ${c.noteCount || 0} &middot; Assets: ${c.assetCount || 0}${c.lastInvitedAt ? ` &middot; Invited ${fmtDateShort(c.lastInvitedAt)}` : ''}</span>
           </div>
 
           <div class="card-head-row">
@@ -1690,9 +1772,9 @@ function renderCustomersList() {
           </div>
 
           <div class="panel-actions">
-            <button type="button" class="btn btn-ink btn-sm cust-profile-btn" data-id="${c.id}">Profile &amp; Edit</button>
-            <button type="button" class="btn btn-emerald btn-sm cust-open-portal-btn" data-token="${esc(c.magicToken)}">Open Pass</button>
-            <button type="button" class="btn btn-outline btn-sm cust-send-link-btn" data-id="${c.id}">Email Pass</button>
+            <button type="button" class="btn btn-outline btn-sm cust-profile-btn" data-id="${c.id}">Profile &amp; Edit</button>
+            <button type="button" class="btn btn-emerald btn-sm cust-open-portal-btn" data-token="${esc(c.magicToken)}">Open Portal</button>
+            <button type="button" class="btn btn-outline btn-sm cust-send-link-btn" data-id="${c.id}">Email Portal</button>
             <button type="button" class="btn btn-ghost btn-sm cust-ref-btn" data-id="${c.id}" data-name="${esc(c.companyName)}">Log Ref Call</button>
           </div>
         </article>`;
@@ -1709,7 +1791,7 @@ function renderCustomersList() {
     btn.addEventListener('click', async () => {
       try {
         await apiFetch(`/api/customers/${btn.dataset.id}/send-link`, { method: 'POST', body: JSON.stringify({}) });
-        showToast('Member Pass magic-link email dispatched.');
+        showToast('Client Portal magic-link email dispatched.');
         loadCustomers();
       } catch (err) {
         showToast(err.message, true);
@@ -2285,10 +2367,10 @@ function updatePortalPreviewToggleBtn() {
   const inWalkinNoMember = state.portalPreviewMode === 'walkin' && !state.activePortalToken;
   btn.disabled = inWalkinNoMember;
   btn.textContent = inWalkinNoMember
-    ? 'Walk-In QR Preview (Add a Member to Preview Pass)'
+    ? 'Self-Enroll QR Preview (Add an Account to Preview Portal)'
     : state.portalPreviewMode === 'walkin'
-      ? 'Back to Member Pass'
-      : 'Preview Walk-In QR Screen';
+      ? 'Back to Client Portal'
+      : 'Preview Self-Enroll QR';
 }
 
 async function loadBrandJoinPortal(slug) {
@@ -2298,7 +2380,7 @@ async function loadBrandJoinPortal(slug) {
   setMemberShellMode(!state.user);
   const bar = document.getElementById('portal-vendor-bar');
   if (bar) bar.classList.toggle('hidden', !state.user);
-  container.innerHTML = '<div class="panel-card"><p class="muted-text">Opening club pass...</p></div>';
+  container.innerHTML = '<div class="panel-card"><p class="muted-text">Opening client portal...</p></div>';
   try {
     const refCode = getReferralParam();
     const q = refCode ? `?ref=${encodeURIComponent(refCode)}` : '';
@@ -2316,7 +2398,7 @@ async function loadBrandJoinPortal(slug) {
     const welcomeGiftStr = Number(ws.referralWelcomeCents || 0) > 0 ? fmtCents(ws.referralWelcomeCents) : '';
 
     container.innerHTML = `
-      <div class="portal-hero-banner" data-voice="${isFormal ? 'formal' : 'club'}" style="border-top: 6px solid ${accent};max-width:680px;margin:0 auto;">
+      <div class="portal-hero-banner" data-voice="${isFormal ? 'formal' : 'club'}" style="--portal-accent:${accent};max-width:680px;margin:0 auto;">
         <div class="card-head-row">
           <div style="display:flex;align-items:flex-start;gap:12px;">
             ${sealHtml}
@@ -2523,7 +2605,7 @@ function renderRenewalOfferPage(data) {
     const netAnnualCents = Math.max(0, baseAcv - multiYrDiscountCents - earnedBoostedCents);
 
     container.innerHTML = `
-      <div class="portal-hero-banner" style="border-top:6px solid ${accent};">
+      <div class="portal-hero-banner" style="--portal-accent:${accent};">
         <div class="card-head-row">
           <div style="display:flex;align-items:flex-start;gap:12px;">
             ${logoHtml}
@@ -2715,18 +2797,18 @@ function renderCustomerPortal(data) {
   const latestOffer = activeOffers[0] || null;
 
   container.innerHTML = `
-    <div class="portal-hero-banner" data-voice="formal" style="border-top: 6px solid ${accent};">
+    <div class="portal-hero-banner" data-voice="formal" style="--portal-accent:${accent};">
       <div class="card-head-row">
-        <div style="display:flex;align-items:flex-start;gap:12px;">
+        <div class="portal-hero-lead" style="display:flex;align-items:flex-start;gap:12px;">
           ${logoHtml}
           <div style="min-width:0;">
             <span class="eyebrow" style="color:${accentText};">${esc(workspace.name)} &middot; ${esc((workspace.clubTitle || voice.clubName || 'Customer Renewal Portal').toUpperCase())}</span>
             <h2>Welcome, ${esc(customer.contactName)}.</h2>
-            <span class="muted-text">Account: <strong>${esc(customer.companyName)}</strong>${actorContact ? ` &middot; Signed in as <strong>${esc(actorContact.title || labelOf(actorContact.contactRole))}</strong>` : ''} &middot; Renewal: <strong>${esc(customer.renewalDate || 'Upcoming')}</strong> &middot; Zero passwords required</span>
+            <span class="muted-text">Account: <strong>${esc(customer.companyName)}</strong>${actorContact ? ` &middot; Signed in as <strong>${esc(actorContact.title || labelOf(actorContact.contactRole))}</strong>` : ''} &middot; Renewal: <strong>${esc(customer.renewalDate ? fmtDateShort(customer.renewalDate) : 'Upcoming')}</strong> &middot; Zero passwords required</span>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <span class="status-badge" style="background:${accent};color:${accentFg};border-color:var(--ink);">${fmtCents(customer.creditsEarnedCents, { exact: true })} EARNED</span>
+          <span class="status-badge" style="background:${accent};color:${accentFg};border-color:var(--ink);">${fmtCents(customer.creditsEarnedCents)} EARNED</span>
           <span class="status-badge">${ptsBalance.toLocaleString()} ${esc(ptsLbl)}</span>
         </div>
       </div>
@@ -2756,23 +2838,23 @@ function renderCustomerPortal(data) {
       <div class="viral-share-box">
         <div>
           <span class="micro-label" style="color:#7A4D04;">SHARE A PEER REFERRAL &middot; EARN ACCOUNT CREDITS</span>
-          <div class="viral-share-quote">Share your personal peer referral link (${esc(customer.memberCode)}) to unlock tracked renewal credits or seat upgrades.</div>
+          <div class="viral-share-quote">Share your personal peer referral link <code class="mono-chip">${esc(customer.memberCode)}</code> to unlock tracked renewal credits or seat upgrades.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-ink btn-sm" id="btn-copy-friend-pass">Copy Peer Referral Link</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-copy-friend-pass">Copy Peer Referral Link</button>
         </div>
       </div>
     </div>
 
-    <!-- Customizable Non-Tangible Upgrades Catalog -->
+    <!-- Customizable Product Upgrades Catalog -->
     ${
       upgradeCatalog.length
         ? `<div class="panel-card" style="margin-bottom:20px;">
             <div class="card-head-row">
               <div>
-                <span class="micro-label" style="color:${accentText};">TRADE CREDITS FOR NON-TANGIBLE UPGRADES</span>
+                <span class="micro-label" style="color:${accentText};">TRADE CREDITS FOR PRODUCT UPGRADES</span>
                 <h3>Redeem Earned Credits for Extra Seats, Usage Packs, Add-Ons &amp; Advisory Hours</h3>
-                <p class="muted-text">Available earned credit balance for upgrades: <strong class="mono-num accent-emerald">${fmtCents(availableUpgradeCents, { exact: true })}</strong></p>
+                <p class="muted-text">Available earned credit balance for upgrades: <strong class="mono-num accent-emerald">${fmtCents(availableUpgradeCents)}</strong></p>
               </div>
             </div>
             <div class="upgrade-grid" style="margin-top:12px;">
@@ -2789,7 +2871,7 @@ function renderCustomerPortal(data) {
                       <h4 style="margin:8px 0 4px;">${esc(u.title)}</h4>
                       <p class="muted-text" style="font-size:13px;margin:0;">${esc(u.description || u.quantityLabel || '')}</p>
                     </div>
-                    <button type="button" class="btn ${canAfford ? 'btn-emerald' : 'btn-outline'} btn-sm btn-full claim-upgrade-btn" data-upgrade-id="${esc(u.id)}" ${canAfford ? '' : 'disabled'}>
+                    <button type="button" class="btn ${canAfford ? 'btn-emerald-soft' : 'btn-outline'} btn-sm btn-full claim-upgrade-btn" data-upgrade-id="${esc(u.id)}" ${canAfford ? '' : 'disabled'}>
                       ${canAfford ? `Trade ${fmtCents(cost)} for This Upgrade` : `Earn ${fmtCents(cost - availableUpgradeCents)} more to unlock`}
                     </button>
                   </div>`;
@@ -3656,8 +3738,9 @@ function renderRenewalOffers() {
       <div class="delivery-row">
         <div class="card-head-row">
           <div>
-            <strong>${esc(o.customerCompany)} &middot; ${esc(o.title)}</strong>
-            <div class="muted-text" style="font-size:12px;">ACV ${fmtCents(o.contractValueCents)} | Max Credit ${fmtCents(o.maxDiscountCents)} | Selected Term: <strong>${o.selectedTermYears || 1}-Year</strong>${o.viewedAt ? ` | Viewed ${fmtDateShort(o.viewedAt)}` : ''}</div>
+            <div class="micro-label" style="margin-bottom:2px;">${esc(o.customerCompany)}</div>
+            <strong>${esc(o.title)}</strong>
+            <div class="muted-text" style="font-size:12px;">ACV ${fmtCents(o.contractValueCents)} &middot; Max Credit ${fmtCents(o.maxDiscountCents)} &middot; Selected Term: <strong>${o.selectedTermYears || 1}-Year</strong>${o.viewedAt ? ` &middot; Viewed ${fmtDateShort(o.viewedAt)}` : ''}</div>
           </div>
           <span class="status-badge ${o.status === 'accepted' ? 'is-emerald' : 'is-amber'}">${esc(labelOf(o.status))}</span>
         </div>
@@ -3876,7 +3959,7 @@ function renderRoiKpis(metrics = {}) {
     <div class="kpi-box"><span class="micro-label">OPEN CREDIT EXPOSURE</span><strong class="mono-num" style="color:${metrics.thresholdExceeded ? '#8A5804' : 'var(--ink)'};">${fmtCents(metrics.totalExposureCents || 0, { exact: true })}</strong></div>
     <div class="kpi-box"><span class="micro-label">CREDITS APPLIED</span><strong class="mono-num accent-emerald">${fmtCents(metrics.totalRedeemedCents || 0, { exact: true })}</strong></div>
     <div class="kpi-box"><span class="micro-label">ARR MARGIN PROTECTED</span><strong class="mono-num accent-emerald">${fmtCents(l.cashMarginProtectedCents || 0)}</strong></div>
-    <div class="kpi-box"><span class="micro-label">ACTIVE OFFERS &middot; UPGRADES</span><strong class="mono-num">${state.offers.length} offers &middot; ${state.upgradeClaims.length} upgrades</strong></div>
+    <div class="kpi-box"><span class="micro-label">ACTIVE OFFERS &middot; UPGRADES</span><strong class="mono-num">${state.offers.length} ${state.offers.length === 1 ? 'offer' : 'offers'} &middot; ${state.upgradeClaims.length} ${state.upgradeClaims.length === 1 ? 'upgrade' : 'upgrades'}</strong></div>
   `;
 }
 
@@ -4458,6 +4541,11 @@ function renderSettingsWhiteLabelPreview() {
       : '100% White-Label: zero SharedTerm branding on Client Portal, Renewal Offers & emails.'
     : 'Setup Mode displays a subtle Powered by SharedTerm badge until a paid plan is active.';
 
+  const rawHost = window.location.host || 'portal.sharedterm.com';
+  const previewHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(rawHost) ? 'portal.sharedterm.com' : rawHost;
+  const cleanPreviewSlug = isDemoSession() ? String(slug || 'acme-cloud').replace(/-[a-f0-9]{6,10}$/i, '') : slug;
+  const previewUrlText = wl && domain ? domain : `${previewHost}/${cleanPreviewSlug}`;
+
   el.innerHTML = `
     <div style="border:1px solid var(--border);border-top:4px solid ${color};border-radius:14px;background:var(--paper);padding:16px;margin-top:8px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -4465,7 +4553,7 @@ function renderSettingsWhiteLabelPreview() {
           ${logoSrc ? `<img src="${esc(logoSrc)}" alt="${esc(name)}" style="height:36px;max-width:120px;object-fit:contain;flex-shrink:0;" />` : `<span class="portal-brand-seal" style="width:36px;height:36px;font-size:14px;background:${color};color:${fg};">${esc(brandInitials(name))}</span>`}
           <div style="min-width:0;overflow-wrap:anywhere;">
             <strong>${esc(name)}</strong>
-            <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(wl && domain ? domain : `${window.location.host}/${slug}`)}</div>
+            <div class="mono-val" style="font-size:11px;color:var(--ink-muted);overflow-wrap:anywhere;">${esc(previewUrlText)}</div>
           </div>
         </div>
         <span class="status-badge" style="background:${color};color:${fg};">1,500 ${esc(pts)}</span>
@@ -4714,8 +4802,9 @@ async function loadSettingsView() {
     document.getElementById('set-webhook-secret').value = ws.usageWebhookSecret || '';
 
     document.getElementById('set-plan-badge').textContent = ws.plan === 'free' ? 'SETUP MODE' : String(ws.plan || 'pilot').toUpperCase();
-    document.getElementById('set-plan-meta').textContent =
-      `${ws.billingCycle || 'monthly'} billing | ${data.entitlements.paid ? 'White-Label + Company Logo + Custom Domain UNLOCKED' : 'Activate Starter Pilot ($19/mo annual · 14-day trial) for White-Label & Company Logo'}`;
+    document.getElementById('set-plan-meta').textContent = data.entitlements.paid
+      ? `${ws.billingCycle === 'annual' ? 'Annual' : 'Monthly'} billing · White-Label, Company Logo & Custom Domain unlocked.`
+      : 'Setup Mode · Activate Starter Pilot ($19/mo billed annually, 14-day free trial) to unlock white-label logo & custom domain.';
 
     const billingPortalBtn = document.getElementById('btn-billing-portal');
     if (billingPortalBtn) {
@@ -4845,11 +4934,24 @@ async function init() {
     if (evt.key === 'Escape') setMobileMenuOpen(false);
   });
 
-  document.querySelectorAll('.nav-tab').forEach((btn) => {
+  document.querySelectorAll('#mode-switcher .nav-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       setMobileMenuOpen(false);
       setActiveView(btn.dataset.view);
     });
+  });
+  document.querySelectorAll('.marketing-nav-link').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setMobileMenuOpen(false);
+      setActiveView('overview');
+      const targetId = btn.dataset.scrollTarget;
+      if (targetId) {
+        setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' }), 40);
+      }
+    });
+  });
+  document.getElementById('marketing-nav')?.querySelectorAll('.auth-trigger-demo').forEach((btn) => {
+    btn.addEventListener('click', () => setMobileMenuOpen(false));
   });
   document.getElementById('brand-logo')?.addEventListener('click', () => setMobileMenuOpen(false));
   document.getElementById('header-actions')?.addEventListener('click', () => setMobileMenuOpen(false));
@@ -4911,6 +5013,7 @@ async function init() {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-roi-preset]').forEach((b) => b.classList.toggle('is-active', b === btn));
       const p = btn.dataset.roiPreset;
+      state.roiPreset = p || 'saas';
       const presets = {
         saas: { customers: 60, acv: 24000 },
         agencies: { customers: 25, acv: 60000 },

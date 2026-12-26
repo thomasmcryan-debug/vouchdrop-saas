@@ -54,6 +54,163 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
         emailService
           .sendWelcomeEmail({ to: user.email, name: user.name, workspaceName: workspace.name })
           .catch(() => {});
+      } else {
+        // Seed deterministic, reconciled B2B demo activity so Accounts, Portal, VoC, and Renewals are immediately rich and interactive
+        try {
+          const codeSuffix = String(workspace.id || Date.now()).replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
+          const [initialCustomers, bounties] = await Promise.all([
+            store.listCustomers(workspace.id),
+            store.listBounties(workspace.id)
+          ]);
+          // Add a 4th B2B account so the 2-column Accounts grid is balanced (2x2, zero orphan hole)
+          let fourth = initialCustomers[3] || null;
+          if (!fourth) {
+            fourth = await store.createCustomer({
+              workspaceId: workspace.id,
+              companyName: 'Meridian Data Systems',
+              contactName: 'Marcus Chen',
+              contactEmail: 'marcus@meridiandata.io',
+              acvCents: 4200000,
+              renewalTargetCents: 210000,
+              renewalDate: new Date(Date.now() + 72 * 86400 * 1000).toISOString().slice(0, 10),
+              tier: 'VIP',
+              tags: ['Enterprise', 'Multi-Year']
+            });
+          }
+          const customers = [...initialCustomers, ...(initialCustomers.length < 4 && fourth ? [fourth] : [])];
+          const primary = customers[0];
+          const second = customers[1] || primary;
+          const third = customers[2] || primary;
+          const firstBounty = bounties[0];
+          const secondBounty = bounties[1] || firstBounty;
+          const expiresIso = new Date(Date.now() + 240 * 86400 * 1000).toISOString();
+
+          // Reconcile earned dollar balances, advocacy credits, and tracked Credit Notes across all 4 accounts
+          const demoCredits = [
+            { cust: primary, cents: 75000, code: `CN-2026-${codeSuffix}1`, inv: 'INV-2026-4410', note: 'Earned from Executive Reference Call (applied to renewal or product upgrades)' },
+            { cust: second, cents: 15000, code: `CN-2026-${codeSuffix}2`, inv: 'INV-2026-4418', note: 'Earned from Onboarding Milestone Pulse' },
+            { cust: third, cents: 60000, code: `CN-2026-${codeSuffix}3`, inv: 'INV-2026-4425', note: 'Earned from Quantified ROI Case Study' },
+            { cust: fourth, cents: 35000, code: `CN-2026-${codeSuffix}4`, inv: 'INV-2026-4431', note: 'Earned from Verified G2 Peer Review' }
+          ];
+          for (const item of demoCredits) {
+            if (!item.cust) continue;
+            await store.createInstrument({
+              workspaceId: workspace.id,
+              customerId: item.cust.id,
+              submissionId: null,
+              instrumentType: 'credit_note',
+              code: item.code,
+              amountCents: item.cents,
+              remainingCents: item.cents,
+              discountPct: 0,
+              invoiceRef: item.inv,
+              notes: item.note,
+              expiresAt: expiresIso
+            });
+            await store.updateCustomer(workspace.id, item.cust.id, {
+              creditsEarnedCents: item.cents,
+              pointsBalance: Math.round(item.cents / 100)
+            });
+          }
+
+          if (primary && firstBounty) {
+            await store.createRenewalOffer({
+              workspaceId: workspace.id,
+              customerId: primary.id,
+              title: 'Shared-Term Renewal Offer',
+              contractValueCents: Number(primary.acvCents || 3600000),
+              maxDiscountCents: Number(primary.renewalTargetCents || 360000),
+              renewalDate: primary.renewalDate || '',
+              personalNote:
+                'Choose a 1, 2, or 3-year shared term and apply your $750 earned credit or trade it for zero-COGS seat upgrades.',
+              selectedBountyIds: bounties.slice(0, 3).map((b) => b.id),
+              createdBy: user.name
+            });
+          }
+          if (second && secondBounty) {
+            await store.createSubmission({
+              workspaceId: workspace.id,
+              customerId: second.id,
+              bountyId: secondBounty.id,
+              payload: {
+                quote: 'SharedTerm cut our Q4 renewal discounting in half while generating 4 enterprise reference calls.',
+                link: 'https://g2.com/products/acme-cloud/reviews/demo-991'
+              },
+              status: 'pending'
+            });
+          }
+          // Seed 1 pending zero-COGS upgrade request so Renewals Provisioning Queue is active
+          const upgradeItem = Array.isArray(workspace.upgradeCatalog) ? workspace.upgradeCatalog[1] || workspace.upgradeCatalog[0] : null;
+          if (fourth && upgradeItem && typeof store.createUpgradeClaim === 'function') {
+            await store.createUpgradeClaim({
+              workspaceId: workspace.id,
+              customerId: fourth.id,
+              upgradeId: upgradeItem.id,
+              title: upgradeItem.title,
+              category: upgradeItem.category || 'usage',
+              quantityLabel: upgradeItem.quantityLabel || '+100k API calls',
+              creditCostCents: Number(upgradeItem.creditCostCents || 25000),
+              retailValueCents: Number(upgradeItem.retailValueCents || 90000),
+              notes: 'Requested via Client Portal for Q2 automation rollout'
+            });
+          }
+          // Seed 2 Promoters + 1 Detractor (+33 Live Account NPS) so VoC Radar is rich and realistic
+          if (primary) {
+            await store.createVocFeedback({
+              workspaceId: workspace.id,
+              customerId: primary.id,
+              contactName: primary.contactName,
+              contactEmail: primary.contactEmail,
+              npsScore: 10,
+              sentiment: 'promoter',
+              theme: 'praise',
+              urgency: 'low',
+              title: 'Zero-password portal saved our procurement team 3 weeks',
+              body: 'Finance AP loved the printable credit memo and clear 2-year renewal math.',
+              arrImpactCents: Number(primary.acvCents || 3600000)
+            });
+          }
+          if (fourth) {
+            await store.createVocFeedback({
+              workspaceId: workspace.id,
+              customerId: fourth.id,
+              contactName: fourth.contactName,
+              contactEmail: fourth.contactEmail,
+              npsScore: 9,
+              sentiment: 'promoter',
+              theme: 'product_gap',
+              urgency: 'medium',
+              title: 'Add Slack renewal alerts for account executives 60 days out',
+              body: 'Our CS team loves the 90-day sweep and wants an automated AE ping at 60 days.',
+              arrImpactCents: Number(fourth.acvCents || 4200000)
+            });
+          }
+          if (third) {
+            const riskVoc = await store.createVocFeedback({
+              workspaceId: workspace.id,
+              customerId: third.id,
+              contactName: third.contactName,
+              contactEmail: third.contactEmail,
+              npsScore: 5,
+              sentiment: 'detractor',
+              theme: 'integration',
+              urgency: 'renewal_risk',
+              title: 'Need Okta SCIM automated deprovisioning before Q2 security review',
+              body: 'InfoSec requires automated SCIM deprovisioning to sign off on our multi-year renewal.',
+              arrImpactCents: Number(third.acvCents || 6000000)
+            });
+            await store.createAlert({
+              workspaceId: workspace.id,
+              alertType: 'voc_renewal_risk',
+              severity: 'critical',
+              title: `Renewal Risk VoC: ${third.companyName} (NPS 5/10)`,
+              message: `"${riskVoc.title}" - $${Math.round((third.acvCents || 6000000) / 100).toLocaleString()} ARR flagged for executive CS outreach.`,
+              metadata: { vocId: riskVoc.id, customerId: third.id, npsScore: 5 }
+            });
+          }
+        } catch {
+          // Demo enrichment is best-effort
+        }
       }
 
       return res.status(201).json({

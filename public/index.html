@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,600;0,9..144,100,700;0,9..144,100,800;1,9..144,100,600;1,9..144,100,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=st10" />
+  <link rel="stylesheet" href="/styles.css?v=st12" />
 </head>
 <body>
   <div class="club-marquee">
@@ -32,16 +32,28 @@
       </a>
 
       <button type="button" class="mobile-menu-toggle" id="btn-mobile-menu" aria-expanded="false" aria-controls="header-nav-drawer" aria-label="Toggle navigation menu">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <svg class="icon-hamburger" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
           <line x1="3" y1="6" x2="21" y2="6" />
           <line x1="3" y1="12" x2="21" y2="12" />
           <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18" />
+          <line x1="18" y1="6" x2="6" y2="18" />
         </svg>
         <span id="mobile-menu-label">Menu</span>
       </button>
 
       <div class="header-nav-drawer" id="header-nav-drawer">
-        <nav class="mode-switcher" aria-label="Primary navigation" id="mode-switcher">
+        <nav class="mode-switcher" aria-label="Marketing navigation" id="marketing-nav">
+          <button type="button" class="nav-tab marketing-nav-link" data-scroll-target="why-section">Why SharedTerm</button>
+          <button type="button" class="nav-tab marketing-nav-link" data-scroll-target="lifecycle-journey-section">Lifecycle</button>
+          <button type="button" class="nav-tab marketing-nav-link" data-scroll-target="roi-section">ROI Calculator</button>
+          <button type="button" class="nav-tab marketing-nav-link" data-scroll-target="pricing-section">Pricing</button>
+          <button type="button" class="nav-tab auth-trigger-demo">Interactive Demo</button>
+        </nav>
+
+        <nav class="mode-switcher hidden" aria-label="Workspace navigation" id="mode-switcher">
           <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview" aria-current="page">Overview</button>
           <button type="button" class="nav-tab" data-view="bounties" id="tab-bounties">Activities</button>
           <button type="button" class="nav-tab" data-view="customers" id="tab-customers">Accounts</button>
@@ -63,17 +75,17 @@
     <div class="container session-banner-inner">
       <div class="session-banner-lead">
         <span class="session-banner-pill">DEMO MODE</span>
-        <span>Exploring sample B2B workspace (Acme Cloud).</span>
+        <span class="demo-lead-text">Sample workspace: Acme Cloud</span>
       </div>
       <div class="demo-tour-chips" role="group" aria-label="Guided demo tour steps">
         <button type="button" class="demo-tour-chip" data-demo-tour="payouts">1. Payouts</button>
-        <button type="button" class="demo-tour-chip" data-demo-tour="portal">2. Client Portal</button>
-        <button type="button" class="demo-tour-chip" data-demo-tour="voc">3. VoC Risk Radar</button>
-        <button type="button" class="demo-tour-chip" data-demo-tour="offers">4. Renewal Offers</button>
+        <button type="button" class="demo-tour-chip" data-demo-tour="portal">2. Portal</button>
+        <button type="button" class="demo-tour-chip" data-demo-tour="voc">3. VoC Radar</button>
+        <button type="button" class="demo-tour-chip" data-demo-tour="offers">4. Renewals</button>
       </div>
       <div class="session-banner-actions">
-        <button type="button" class="btn btn-emerald btn-sm" id="btn-demo-activate-live">Activate Live Workspace ($19/mo)</button>
-        <button type="button" class="btn btn-outline btn-sm" id="btn-demo-exit">Exit Demo</button>
+        <button type="button" class="btn btn-emerald btn-sm" id="btn-demo-activate-live">Activate ($19/mo)</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-demo-exit">Exit</button>
       </div>
     </div>
   </div>
@@ -99,12 +111,12 @@
         <div class="container hero-grid">
           <div class="hero-copy">
             <div class="stamp-tag">B2B RENEWALS, PARTNER CREDITS &amp; VOC</div>
-            <h1 class="hero-title">Stop giving one-way renewal discounts. Renew on <span class="accent-italic">shared terms.</span></h1>
+            <h1 class="hero-title">Stop giving one&#8209;way renewal discounts. Renew on <span class="accent-italic">shared terms.</span></h1>
             <p class="hero-subtitle">
               Replace flat 15% renewal concessions with a white-label partner portal. Lock in 2-yr/3-yr terms and let accounts earn capped credits or zero-COGS upgrades through referrals, case studies, and VoC feedback.
             </p>
             <div class="hero-cta-row">
-              <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Start Starter Pilot ($19/mo)</button>
+              <button type="button" class="btn btn-emerald btn-lg" id="hero-start-btn">Start 14-Day Pilot ($19/mo)</button>
               <button type="button" class="btn btn-outline btn-lg auth-trigger-demo" id="hero-demo-btn">Launch Interactive Demo</button>
             </div>
             <div class="hero-roi-row">
@@ -118,17 +130,17 @@
               </div>
               <div class="proof-metric">
                 <span class="mono-num">3x-4x Upgrade Value</span>
-                <span>Zero-COGS seats, usage &amp; add-ons</span>
+                <span>Seats, usage &amp; add-on perks</span>
               </div>
               <div class="proof-metric">
                 <span class="mono-num">2-Yr &amp; 3-Yr Lock-In</span>
-                <span>Higher multipliers on multi-year terms</span>
+                <span>2-yr &amp; 3-yr credit multipliers</span>
               </div>
             </div>
           </div>
 
           <div class="hero-visual">
-            <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+            <div class="hero-switcher-row">
               <div class="mode-pills-bar" role="group" aria-label="Preview B2B vertical">
                 <button type="button" class="mode-pill-btn is-active" data-hero-biz="saas">B2B SaaS</button>
                 <button type="button" class="mode-pill-btn" data-hero-biz="agencies">Agencies</button>
@@ -137,14 +149,14 @@
             </div>
             <div class="ledger-preview-card">
               <div class="card-head-row">
-                <span class="micro-label" id="hero-demo-kicker">NORTHSTAR LOGISTICS | $48,000 ACV RENEWAL</span>
+                <span class="micro-label" id="hero-demo-kicker">NORTHSTAR LOGISTICS &middot; $48K ACV</span>
                 <span class="status-badge is-emerald" id="hero-demo-badge">$2,250 / $3,600 EARNED</span>
               </div>
               <p class="ledger-account-title" id="hero-demo-title">Priya Nair, VP RevOps (2-Year Term Active | 1.5x Boost)</p>
               <div class="progress-track">
                 <div class="progress-fill" id="hero-demo-bar" style="width: 63%;"></div>
               </div>
-              <p class="hero-demo-cue">Interactive preview: click any task to simulate earned credit &amp; margin saved.</p>
+              <p class="hero-demo-cue">Interactive preview: click any task to toggle earned credit &amp; margin saved.</p>
               <div class="preview-ledger-list" id="hero-demo-items"></div>
               <div class="preview-ledger-foot">
                 <span id="hero-demo-foot-left">vs 15% flat cut ($7,200): <span class="hero-margin-pill mono-num">Save $4,950</span></span>
@@ -171,7 +183,7 @@
                 <span class="status-badge is-danger">THE OLD ONE-WAY RENEWAL TRAP</span>
                 <span class="mono-val muted-text">PURE MARGIN LOSS</span>
               </div>
-              <h3>What happens when you give flat 15% concessions</h3>
+              <h3>When you give flat 15% concessions</h3>
               <div class="why-outcome-strip is-old">
                 <div class="why-outcome-metric">
                   <strong class="mono-num">$40.8k Net Renewal</strong>
@@ -194,7 +206,7 @@
                 <span class="status-badge is-emerald">THE SHAREDTERM RECIPROCAL LOOP</span>
                 <span class="mono-val accent-emerald">COMPOUNDING NRR</span>
               </div>
-              <h3>What happens when accounts renew on shared terms</h3>
+              <h3>When accounts renew on shared terms</h3>
               <div class="why-outcome-strip is-new">
                 <div class="why-outcome-metric">
                   <strong class="mono-num">$45.75k Net Renewal</strong>
@@ -338,7 +350,7 @@
             <div class="roi-controls">
               <div class="control-group">
                 <div class="control-label-row">
-                  <label for="roi-customers">Active B2B Customer Accounts</label>
+                  <label for="roi-customers">Active B2B Accounts</label>
                   <span class="mono-val" id="roi-customers-val">60 accounts</span>
                 </div>
                 <input type="range" id="roi-customers" min="10" max="500" step="5" value="60" />
@@ -393,7 +405,7 @@
                   <strong class="mono-num accent-emerald" id="roi-multiple">47x</strong>
                 </div>
               </div>
-              <button type="button" class="btn btn-emerald btn-full" id="roi-start-cta">Start Starter Pilot ($19/mo annual &middot; 14-day trial)</button>
+              <button type="button" class="btn btn-emerald btn-full" id="roi-start-cta">Start 14-Day Pilot ($19/mo annual)</button>
             </div>
           </div>
         </div>
@@ -431,7 +443,7 @@
               <p class="final-cta-sub">Launch Starter Pilot ($19/mo annual &middot; 14-day trial) in 20 seconds or explore a guided interactive demo with multi-year renewal offers, credit memos, and Voice of the Customer built in.</p>
             </div>
             <div class="final-cta-actions">
-              <button type="button" class="btn btn-emerald btn-lg" id="final-cta-start-btn">Start Starter Pilot ($19/mo)</button>
+              <button type="button" class="btn btn-emerald btn-lg" id="final-cta-start-btn">Start 14-Day Pilot ($19/mo)</button>
               <button type="button" class="btn btn-lg final-cta-demo-btn auth-trigger-demo" id="final-cta-demo-btn">Launch Interactive Demo</button>
             </div>
           </div>
@@ -444,7 +456,7 @@
       <div class="container app-container">
         <div class="auth-gate-banner hidden" id="bounties-auth-banner">
           <div>
-            <strong>Start Starter Pilot ($19/mo annual &middot; 14-day trial) to customize advocacy activities, non-tangible upgrades, and your Program Playbook.</strong>
+            <strong>Start your 14-day Starter Pilot ($19/mo annual) to customize advocacy activities, non-tangible upgrades, and your Program Playbook.</strong>
             <p>Preloaded with B2B SaaS, Agency, or Services activities, sample accounts, and instant magic-link portals.</p>
           </div>
           <div class="banner-actions">
@@ -487,7 +499,7 @@
           <div class="section-header section-header-split">
             <div>
               <div class="eyebrow">CUSTOMIZABLE A LA CARTE ADVOCACY MENU</div>
-              <h2>Customize Activities, Payouts &amp; Routing</h2>
+              <h2>Customize Activities, Payouts <span class="amp">&amp;</span> Routing</h2>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <span class="status-badge is-amber" id="payout-total-pill">Active Menu Total: $0</span>
@@ -580,8 +592,8 @@
                   <option value="onboarding_completed">Stage 1: Onboarding Win (Day 30)</option>
                   <option value="nps_promoter">Stage 2: Promoter Peak (NPS 9-10)</option>
                   <option value="usage_milestone">Stage 3: 80%+ Adoption Expansion</option>
-                  <option value="renewal_window">Stage 4: Pre-Renewal 90-Day Multi-Year Offer</option>
-                  <option value="voc_shipped">Stage 5: Feature Shipped Closed-Loop</option>
+                  <option value="renewal_window">Stage 4: Pre-Renewal 90-Day Offer</option>
+                  <option value="voc_shipped">Stage 5: Feature Shipped Loop</option>
                 </select>
               </div>
               <button type="button" class="btn btn-ink" id="btn-fire-lifecycle-hook">Send Lifecycle Hook Now</button>
@@ -628,12 +640,12 @@
 
               <div class="two-col-inputs">
                 <div>
-                  <label class="micro-label" for="bnt-routing">Where Should Submissions Route?</label>
+                  <label class="micro-label" for="bnt-routing">Submission Routing</label>
                   <select id="bnt-routing" class="select-input">
-                    <option value="proof_wall">Publish to B2B Outcome Proof Wall</option>
-                    <option value="sales_csm_alert">Alert Sales / CSM Team (Slack &amp; Email)</option>
-                    <option value="product_feedback">Route to Voice of Customer &amp; Product</option>
-                    <option value="none">Issue Credit Only</option>
+                    <option value="proof_wall">Outcome Proof Wall</option>
+                    <option value="sales_csm_alert">Sales &amp; CSM Alert</option>
+                    <option value="product_feedback">VoC &amp; Product Hub</option>
+                    <option value="none">Direct Credit Only</option>
                   </select>
                 </div>
                 <div>
@@ -845,9 +857,9 @@
           <div class="section-header section-header-split">
             <div>
               <div class="eyebrow">EMBEDDED VOICE OF THE CUSTOMER &amp; RENEWAL RISK RADAR</div>
-              <h2>ARR-Weighted Feedback, NPS Pulse &amp; Closed-Loop Roadmap</h2>
+              <h2>ARR-Weighted Feedback, NPS Pulse <span class="amp">&amp;</span> Closed-Loop Roadmap</h2>
             </div>
-            <button type="button" class="btn btn-ink btn-sm" id="btn-refresh-voc">Refresh VoC Hub</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-voc">Refresh VoC Hub</button>
           </div>
 
           <div class="kpi-strip" id="voc-kpi-strip"></div>
@@ -871,7 +883,7 @@
                   </select>
                 </div>
                 <div>
-                  <label class="micro-label" for="voc-nps">NPS Score (0-10, Optional)</label>
+                  <label class="micro-label" for="voc-nps">NPS Score (0-10)</label>
                   <input type="number" id="voc-nps" class="text-input" min="0" max="10" placeholder="e.g., 9 or 5" />
                 </div>
               </div>
@@ -931,7 +943,7 @@
       <div class="container app-container">
         <div class="auth-gate-banner hidden" id="verify-auth-banner">
           <div>
-            <strong>Sign in to manage 1-click Renewal Offers, Non-Tangible Upgrade provisioning, AP/AR Credit Notes, and Sales-Ready Proof.</strong>
+            <strong>Sign in to manage 1-click Renewal Offers, Zero-COGS Upgrade provisioning, AP/AR Credit Notes, and Sales-Ready Proof.</strong>
             <p>Every renewal offer, upgrade claim, credit memo, and customer asset tracked cleanly in one workspace.</p>
           </div>
           <div class="banner-actions">
@@ -945,14 +957,14 @@
           <div class="section-header section-header-split">
             <div>
               <div class="eyebrow">UNIFIED RENEWAL OFFERS, UPGRADES, AP/AR LEDGER &amp; PROOF</div>
-              <h2>Renewal Offers, Credit Memos &amp; Sales-Ready Proof Wall</h2>
+              <h2>Renewal Offers, Credit Memos <span class="amp">&amp;</span> Sales-Ready Proof Wall</h2>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-emerald btn-sm" id="btn-open-offer-modal">+ Create Renewal Offer</button>
               <button type="button" class="btn btn-outline btn-sm" id="btn-export-ledger-csv">Export Ledger CSV</button>
               <button type="button" class="btn btn-outline btn-sm" id="btn-send-expiry-reminders">Send Expiry Reminders</button>
               <button type="button" class="btn btn-outline btn-sm" id="btn-eval-alerts">Check Exposure Alerts</button>
-              <button type="button" class="btn btn-ink btn-sm" id="btn-refresh-verify">Refresh All</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-verify">Refresh All</button>
             </div>
           </div>
 
@@ -987,7 +999,7 @@
             </div>
           </div>
 
-          <!-- Active Renewal Offers & Non-Tangible Upgrade Provisioning Queue -->
+          <!-- Active Renewal Offers & Zero-COGS Upgrade Provisioning Queue -->
           <div class="verify-split" style="margin-bottom:20px;" data-verify-group="attention offers">
             <div class="panel-card">
               <div class="card-head-row">
@@ -995,7 +1007,6 @@
                   <h3>1-Click Earned Renewal Offers &amp; Multi-Year Terms</h3>
                   <p class="muted-text">Personalized links showing contract value, earnable credits, and 1/2/3-year lock-in options.</p>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm" id="btn-open-offer-modal-2">+ New Offer</button>
               </div>
               <div id="renewal-offers-list" style="margin-top:12px;"></div>
             </div>
@@ -1003,7 +1014,7 @@
             <div class="panel-card">
               <div class="card-head-row">
                 <div>
-                  <h3>Non-Tangible Upgrade Provisioning Queue</h3>
+                  <h3>Zero-COGS Upgrade Provisioning Queue</h3>
                   <p class="muted-text">Extra seats, usage packs, add-ons, and SLA tiers claimed by accounts with earned credits.</p>
                 </div>
                 <span class="micro-label">ZERO-COGS REDEMPTIONS</span>
@@ -1195,17 +1206,17 @@
 
         <div id="settings-authed-body">
           <div class="section-header">
-            <div class="eyebrow">WHITE-LABEL STUDIO, NON-TANGIBLE UPGRADES, INTEGRATIONS &amp; BILLING</div>
-            <h2>Company Logo, Custom Domain, Upgrade Catalog &amp; Team Controls</h2>
+            <div class="eyebrow">WHITE-LABEL STUDIO, ZERO-COGS UPGRADES, INTEGRATIONS &amp; BILLING</div>
+            <h2>Company Logo, Custom Domain, Upgrade Catalog <span class="amp">&amp;</span> Team Controls</h2>
           </div>
 
           <div class="settings-grid">
             <div class="panel-card">
               <div class="mode-pills-bar" id="settings-section-tabs" style="margin-bottom:16px;">
-                <button type="button" class="mode-pill-btn is-active" data-set-tab="branding">Branding &amp; Domain</button>
-                <button type="button" class="mode-pill-btn" data-set-tab="economics">Program &amp; Upgrades</button>
-                <button type="button" class="mode-pill-btn" data-set-tab="integrations">CRM, AP/AR &amp; Slack</button>
-                <button type="button" class="mode-pill-btn" data-set-tab="team">Team &amp; Security</button>
+                <button type="button" class="mode-pill-btn is-active" data-set-tab="branding">Branding</button>
+                <button type="button" class="mode-pill-btn" data-set-tab="economics">Upgrades</button>
+                <button type="button" class="mode-pill-btn" data-set-tab="integrations">Integrations</button>
+                <button type="button" class="mode-pill-btn" data-set-tab="team">Team</button>
               </div>
 
               <form id="settings-form">
@@ -1217,40 +1228,40 @@
                       <input type="text" id="set-ws-name" class="text-input" required />
                     </div>
                     <div>
-                      <label class="micro-label" for="set-slug">Hosted URL Slug (sharedterm.com/...)</label>
+                      <label class="micro-label" for="set-slug">Hosted URL Slug</label>
                       <input type="text" id="set-slug" class="text-input mono-val" placeholder="your-company" />
                     </div>
                   </div>
 
                   <div class="two-col-inputs">
                     <div>
-                      <label class="micro-label" for="set-biz-type">B2B Vertical &amp; Portal Voice</label>
+                      <label class="micro-label" for="set-biz-type">B2B Vertical</label>
                       <select id="set-biz-type" class="select-input">
-                        <option value="saas">B2B SaaS &amp; Subscriptions (Renewal Credit Portal)</option>
-                        <option value="agencies">Agencies &amp; Consultancies (Client Partner Portal)</option>
-                        <option value="b2b_services">B2B &amp; Commercial Services (Account Credit Portal)</option>
+                        <option value="saas">B2B SaaS (Renewal Portal)</option>
+                        <option value="agencies">Agencies (Partner Portal)</option>
+                        <option value="b2b_services">B2B Services (Account Portal)</option>
                       </select>
                     </div>
                     <div>
-                      <label class="micro-label" for="set-club-title">Optional Custom Portal Title Override</label>
+                      <label class="micro-label" for="set-club-title">Portal Title Override</label>
                       <input type="text" id="set-club-title" class="text-input" placeholder="e.g., Acme Customer Renewal Portal" />
                     </div>
                   </div>
 
                   <div class="two-col-inputs">
                     <div>
-                      <label class="micro-label" for="set-logo-url">Company Logo URL (Any Paid Plan)</label>
+                      <label class="micro-label" for="set-logo-url">Company Logo URL</label>
                       <input type="url" id="set-logo-url" class="text-input" placeholder="https://yourcompany.com/logo.png" />
                     </div>
                     <div>
-                      <label class="micro-label" for="set-logo-file">Or Upload Logo Image</label>
+                      <label class="micro-label" for="set-logo-file">Upload Logo Image</label>
                       <input type="file" id="set-logo-file" class="text-input" accept="image/png,image/jpeg,image/webp,image/gif" />
                     </div>
                   </div>
 
                   <div class="two-col-inputs">
                     <div>
-                      <label class="micro-label" for="set-custom-domain">Custom Brand Domain (Any Paid Plan)</label>
+                      <label class="micro-label" for="set-custom-domain">Custom Brand Domain</label>
                       <input type="text" id="set-custom-domain" class="text-input mono-val" placeholder="renewals.yourcompany.com" />
                     </div>
                     <div>
@@ -1939,7 +1950,7 @@
     </div>
   </footer>
 
-  <script src="/qrcode.js?v=st10"></script>
-  <script src="/app.js?v=st10" type="module"></script>
+  <script src="/qrcode.js?v=st12"></script>
+  <script src="/app.js?v=st12" type="module"></script>
 </body>
 </html>
