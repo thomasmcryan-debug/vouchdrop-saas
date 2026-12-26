@@ -126,6 +126,13 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
               selectedBountyIds: bounties.slice(0, 3).map((b) => b.id),
               createdBy: user.name
             });
+            await store.createReferenceCall({
+              workspaceId: workspace.id,
+              customerId: primary.id,
+              prospectCompany: 'Northstar Freight Corp.',
+              influencedArrCents: 4800000,
+              notes: '15-min VP RevOps peer reference call ahead of enterprise procurement sign-off.'
+            });
           }
           if (second && secondBounty) {
             await store.createSubmission({

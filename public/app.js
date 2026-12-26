@@ -1734,7 +1734,7 @@ function renderCustomersList() {
 
   if (!filtered.length) {
     el.innerHTML =
-      '<div class="panel-card"><p class="muted-text">No matching members yet. Adjust your filters, import a CSV, or share your Counter QR Standee above.</p></div>';
+      '<div class="panel-card"><p class="muted-text">No matching accounts yet. Adjust your filters, import accounts via CSV, or share your QBR QR code above.</p></div>';
     return;
   }
 
@@ -2430,8 +2430,8 @@ async function loadBrandJoinPortal(slug) {
         }
 
         <div class="auth-tabs" style="margin-top:8px;">
-          <button type="button" class="auth-tab is-active" id="join-tab-new">${isFormal ? 'New Member (Instant Pass)' : 'New Regular (Instant Pass)'}</button>
-          <button type="button" class="auth-tab" id="join-tab-email">Returning? Email My Pass</button>
+          <button type="button" class="auth-tab is-active" id="join-tab-new">New Stakeholder (Instant Access)</button>
+          <button type="button" class="auth-tab" id="join-tab-email">Returning? Email Portal Link</button>
         </div>
 
         <form id="walkin-join-form" class="auth-form">
@@ -2439,16 +2439,16 @@ async function loadBrandJoinPortal(slug) {
             <label class="micro-label" for="wk-name">Your Name</label>
             <input type="text" id="wk-name" class="text-input" placeholder="Maya Lin" required />
           </div>
-          <label class="micro-label" for="wk-email">Your Email (for voucher &amp; pass delivery)</label>
-          <input type="email" id="wk-email" class="text-input" placeholder="maya@example.com" required />
-          <button type="submit" class="btn btn-brand btn-full" id="wk-submit-btn" style="background:${accent};color:${btnFg};">Get My Instant Member Pass</button>
+          <label class="micro-label" for="wk-email">Work Email (for private portal &amp; credit memo delivery)</label>
+          <input type="email" id="wk-email" class="text-input" placeholder="maya@company.com" required />
+          <button type="submit" class="btn btn-brand btn-full" id="wk-submit-btn" style="background:${accent};color:${btnFg};">Open My Client Portal</button>
         </form>
         <div id="walkin-inline-status" class="hidden" style="margin-top:10px;"></div>
 
         ${
           data.featuredRewards?.length
             ? `<div style="margin-top:12px;padding-top:12px;border-top:1.5px dashed var(--border);">
-                <span class="micro-label" style="margin-bottom:8px;">${isFormal ? 'AVAILABLE PARTNER CREDITS' : 'WHAT INSIDERS UNLOCK'}</span>
+                <span class="micro-label" style="margin-bottom:8px;">AVAILABLE PARTNER CREDITS</span>
                 ${data.featuredRewards.map((r) => `<div class="delivery-row" style="margin-bottom:6px;"><div class="card-head-row"><strong>${esc(r.title)}</strong><span class="status-badge" style="background:${accent};color:${btnFg};">${esc(r.rewardLabel)}</span></div></div>`).join('')}
               </div>`
             : ''
@@ -2464,7 +2464,7 @@ async function loadBrandJoinPortal(slug) {
       document.getElementById('join-tab-email').classList.remove('is-active');
       document.getElementById('walkin-new-fields').classList.remove('hidden');
       document.getElementById('wk-name').required = true;
-      document.getElementById('wk-submit-btn').textContent = 'Get My Instant Member Pass';
+      document.getElementById('wk-submit-btn').textContent = 'Open My Client Portal';
     });
     document.getElementById('join-tab-email').addEventListener('click', () => {
       joinMode = 'email';
@@ -2472,7 +2472,7 @@ async function loadBrandJoinPortal(slug) {
       document.getElementById('join-tab-new').classList.remove('is-active');
       document.getElementById('walkin-new-fields').classList.add('hidden');
       document.getElementById('wk-name').required = false;
-      document.getElementById('wk-submit-btn').textContent = 'Email Me My Private Pass Link';
+      document.getElementById('wk-submit-btn').textContent = 'Email Me My Private Portal Link';
     });
 
     document.getElementById('walkin-join-form').addEventListener('submit', async (evt) => {
@@ -2481,7 +2481,7 @@ async function loadBrandJoinPortal(slug) {
       const statusBox = document.getElementById('walkin-inline-status');
       const email = document.getElementById('wk-email').value.trim();
       const name = document.getElementById('wk-name').value.trim();
-      await withButtonBusy(submitBtn, joinMode === 'email' ? 'Sending Pass...' : 'Opening Pass...', async () => {
+      await withButtonBusy(submitBtn, joinMode === 'email' ? 'Sending Link...' : 'Opening Portal...', async () => {
         try {
           if (joinMode === 'email') {
             const r = await apiFetch(`/api/portal/email-access/${encodeURIComponent(slug)}`, {
@@ -2490,8 +2490,8 @@ async function loadBrandJoinPortal(slug) {
               noAuth: true
             });
             statusBox.className = 'panel-inset';
-            statusBox.innerHTML = `<strong style="color:var(--emerald);">Pass Link Sent!</strong><p class="muted-text" style="margin:4px 0 0;font-size:13px;">${esc(r.message || 'Check your inbox for your private zero-password Member Pass link.')}</p>`;
-            showToast(r.message || 'Check your inbox for your private pass link!');
+            statusBox.innerHTML = `<strong style="color:var(--emerald);">Portal Link Sent!</strong><p class="muted-text" style="margin:4px 0 0;font-size:13px;">${esc(r.message || 'Check your inbox for your private zero-password Client Portal link.')}</p>`;
+            showToast(r.message || 'Check your inbox for your private Client Portal link!');
           } else {
             const r = await apiFetch(`/api/portal/join/${encodeURIComponent(slug)}`, {
               method: 'POST',
@@ -2500,8 +2500,8 @@ async function loadBrandJoinPortal(slug) {
             });
             if (r.magicToken) {
               const welcomeMsg = r.welcomeInstrument
-                ? `Welcome in, ${name}! Your ${fmtCents(r.welcomeInstrument.amountCents)} welcome code (${r.welcomeInstrument.code}) is waiting inside.`
-                : `Welcome in, ${name}! Your Member Pass is ready.`;
+                ? `Welcome, ${name}! Your ${fmtCents(r.welcomeInstrument.amountCents)} welcome credit note (${r.welcomeInstrument.code}) is ready inside.`
+                : `Welcome, ${name}! Your Client Portal is ready.`;
               showToast(welcomeMsg);
               if (state.user) {
                 const custData = await apiFetch('/api/customers').catch(() => null);
@@ -2519,8 +2519,8 @@ async function loadBrandJoinPortal(slug) {
               setActiveView('portal', r.magicToken);
             } else {
               statusBox.className = 'panel-inset';
-              statusBox.innerHTML = `<strong style="color:var(--emerald);">Welcome Back!</strong><p class="muted-text" style="margin:4px 0 0;font-size:13px;">${esc(r.message || 'We emailed your private Member Pass link to that address.')}</p>`;
-              showToast(r.message || 'Welcome back! Check your email for your private Member Pass link.');
+              statusBox.innerHTML = `<strong style="color:var(--emerald);">Welcome Back!</strong><p class="muted-text" style="margin:4px 0 0;font-size:13px;">${esc(r.message || 'We emailed your private Client Portal link to that address.')}</p>`;
+              showToast(r.message || 'Welcome back! Check your email for your private Client Portal link.');
             }
           }
         } catch (err) {
@@ -2529,7 +2529,7 @@ async function loadBrandJoinPortal(slug) {
       });
     });
   } catch (err) {
-    container.innerHTML = `<div class="panel-card"><h3>Club Not Found</h3><p class="muted-text">${esc(err.message)}</p></div>`;
+    container.innerHTML = `<div class="panel-card"><h3>Portal Not Found</h3><p class="muted-text">${esc(err.message)}</p></div>`;
   }
 }
 
@@ -5202,7 +5202,7 @@ async function init() {
           method: 'POST',
           body: JSON.stringify({ limit: 200 })
         });
-        showToast(`Sent private Member Pass emails to ${res.sentCount} members (${res.remainingCount || 0} remaining).`);
+        showToast(`Sent private Client Portal emails to ${res.sentCount} accounts (${res.remainingCount || 0} remaining).`);
         loadCustomers();
       } catch (err) {
         showToast(err.message, true);
@@ -5863,9 +5863,7 @@ async function init() {
     host !== 'localhost' &&
     host !== '127.0.0.1' &&
     !host.endsWith('.sharedterm.com') &&
-    host !== 'sharedterm.com' &&
-    !host.endsWith('.vouchdrop.com') &&
-    host !== 'vouchdrop.com'
+    host !== 'sharedterm.com'
   ) {
     try {
       const ctx = await apiFetch('/api/domain-context', { noAuth: true });

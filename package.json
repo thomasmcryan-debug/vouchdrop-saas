@@ -1,7 +1,7 @@
 {
-  "name": "vouchdrop-saas",
+  "name": "sharedterm-saas",
   "version": "1.0.0",
-  "description": "VouchDrop: Stop giving discounts for nothing. Trade invoice credits and custom rewards for verified customer proof, referrals, product feedback, and reference calls.",
+  "description": "SharedTerm: Stop giving one-way renewal discounts. Renew on shared terms with reciprocal partner credits, zero-COGS upgrades, AP/AR credit memos, and embedded Voice of the Customer.",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
