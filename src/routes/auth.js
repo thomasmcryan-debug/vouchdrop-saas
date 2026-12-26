@@ -104,7 +104,7 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
               remainingCents: item.cents,
               discountPct: 0,
               invoiceRef: item.inv,
-              notes: item.note,
+              memo: item.note,
               expiresAt: expiresIso
             });
             await store.updateCustomer(workspace.id, item.cust.id, {
@@ -139,9 +139,17 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
               workspaceId: workspace.id,
               customerId: second.id,
               bountyId: secondBounty.id,
+              bountyType: secondBounty.bountyType || 'case_study',
+              rewardRail: secondBounty.rewardRail || 'credit_note',
+              rewardAmountCents: Number(secondBounty.rewardAmountCents || 35000),
+              pointsAwarded: Number(secondBounty.pointsValue || 350),
+              discountPct: Number(secondBounty.discountPct || 0),
+              rewardLabel: secondBounty.rewardLabel || '$350 Invoice Credit Note',
+              publishConsent: true,
               payload: {
-                quote: 'SharedTerm cut our Q4 renewal discounting in half while generating 4 enterprise reference calls.',
-                link: 'https://g2.com/products/acme-cloud/reviews/demo-991'
+                notes: 'SharedTerm cut our Q4 renewal discounting in half while generating 4 enterprise reference calls.',
+                outcome: 'Cut renewal concessions by 52% in Q4',
+                socialUrl: 'https://g2.com/products/acme-cloud/reviews/demo-991'
               },
               status: 'pending'
             });
@@ -155,10 +163,11 @@ export function createAuthRouter({ config, store, emailService, requireAuth, aut
               upgradeId: upgradeItem.id,
               title: upgradeItem.title,
               category: upgradeItem.category || 'usage',
-              quantityLabel: upgradeItem.quantityLabel || '+100k API calls',
               creditCostCents: Number(upgradeItem.creditCostCents || 25000),
               retailValueCents: Number(upgradeItem.retailValueCents || 90000),
-              notes: 'Requested via Client Portal for Q2 automation rollout'
+              status: 'requested',
+              requestedBy: fourth.contactName,
+              fulfillmentNote: 'Requested via Client Portal for Q2 automation rollout'
             });
           }
           // Seed 2 Promoters + 1 Detractor (+33 Live Account NPS) so VoC Radar is rich and realistic

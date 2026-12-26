@@ -69,7 +69,10 @@ export function createOffersRouter({ config, store, requireAuth, emailService })
         ? req.body.selectedBountyIds.map((id) => String(id).trim()).filter(Boolean).slice(0, 12)
         : [];
       const multiYearTerms = sanitizeMultiYearTerms(req.body?.multiYearTerms);
-      const expiresDays = Math.max(7, Math.min(365, Math.round(Number(req.body?.expiresDays || 60))));
+      const expiresDays = Math.max(
+        7,
+        Math.min(365, Math.round(Number(req.body?.expiresDays ?? req.body?.expiresInDays ?? 60)))
+      );
       const expiresAt = new Date(Date.now() + expiresDays * 86400 * 1000).toISOString();
 
       const offer = await store.createRenewalOffer({
@@ -90,6 +93,7 @@ export function createOffersRouter({ config, store, requireAuth, emailService })
       const offerUrl = buildOfferUrl(config, workspace, offer.offerToken);
       const paid = isPaidPlan(workspace.plan);
       let emailed = false;
+      let emailDeliveryMode = 'skipped';
 
       if (req.body?.sendEmail && emailService && customer.contactEmail) {
         await emailService
@@ -111,10 +115,13 @@ export function createOffersRouter({ config, store, requireAuth, emailService })
               brandColor: workspace.brandColor
             }
           })
-          .then(() => {
-            emailed = true;
+          .then((resMail) => {
+            emailed = Boolean(resMail?.ok);
+            emailDeliveryMode = resMail?.mode || 'local';
           })
-          .catch(() => {});
+          .catch(() => {
+            emailDeliveryMode = 'error';
+          });
       }
 
       return res.status(201).json({
@@ -126,7 +133,8 @@ export function createOffersRouter({ config, store, requireAuth, emailService })
           offerUrl
         },
         offerUrl,
-        emailed
+        emailed,
+        emailDeliveryMode
       });
     } catch (err) {
       return next(err);

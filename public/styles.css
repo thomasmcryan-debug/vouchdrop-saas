@@ -195,9 +195,18 @@ p {
 
 /* ==================== RESPONSIVE HEADER ==================== */
 .amp {
-  font-style: italic;
-  font-weight: 500;
-  opacity: 0.85;
+  font-style: normal;
+  font-weight: 700;
+  opacity: 0.9;
+  margin-inline: 0.04em;
+}
+
+body.is-app-workspace .club-marquee {
+  display: none;
+}
+
+body.is-demo-workspace .user-chip.is-demo .user-plan-tag {
+  display: none;
 }
 
 .site-header {
@@ -3518,6 +3527,260 @@ body.is-member-portal .site-footer {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ==================== SWARM REFINEMENT POLISH ==================== */
+.governance-section {
+  padding-top: 8px;
+}
+
+.governance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.gov-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-xs);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.gov-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(13, 122, 82, 0.35);
+  box-shadow: var(--shadow-sm);
+}
+
+.gov-card h3 {
+  font-size: 16px;
+  line-height: 1.3;
+  margin: 0;
+  color: var(--ink);
+}
+
+.gov-card p {
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.gov-tag {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.plan-card-top {
+  min-height: 136px;
+  display: flex;
+  flex-direction: column;
+}
+
+.plan-card-head-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.plan-card-head-stack h3 {
+  margin: 0;
+}
+
+.portal-switcher-bar {
+  padding: 10px 14px;
+}
+
+.portal-bar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.portal-bar-group.hidden {
+  display: none !important;
+}
+
+.subtab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  background: rgba(17, 33, 27, 0.08);
+  color: var(--ink);
+}
+
+.subview-tab.is-active .subtab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.customer-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.customer-card .panel-actions {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.customer-meta-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.customer-card .btn-ghost {
+  border: 1px solid var(--border-hairline);
+}
+
+.voc-primary-split {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.voc-primary-split > .panel-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-grid {
+  grid-template-columns: 1.15fr 0.85fr;
+}
+
+.why-card .mono-val {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.hero-zerocogs-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(13, 122, 82, 0.12);
+  color: var(--emerald);
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+.upgrade-value-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.24);
+  color: #6b4e00;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.offer-locked-banner {
+  background: linear-gradient(135deg, rgba(13, 122, 82, 0.1) 0%, rgba(13, 122, 82, 0.04) 100%);
+  border: 1.5px solid var(--emerald);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.offer-term-breakdown {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.offer-term-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.offer-activity-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  flex-wrap: wrap;
+}
+
+.voc-promoter-prompt {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(13, 122, 82, 0.08);
+  border: 1px solid rgba(13, 122, 82, 0.28);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 960px) {
+  .governance-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .voc-primary-split,
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-card-top {
+    min-height: auto;
+  }
+}
+
+@media (max-width: 680px) {
+  .governance-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #portal-customer-select {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .portal-bar-group {
+    gap: 8px;
   }
 }
 

@@ -426,11 +426,14 @@ export function createPortalRouter({
       const selectedSet = new Set(offer.selectedBountyIds || []);
       const eligibleBounties = selectedSet.size > 0 ? bounties.filter((b) => selectedSet.has(b.id)) : bounties;
       const approvedCount = submissions.filter((s) => s.status === 'approved').length;
-      const earnedTowardsOfferCents = Math.min(Number(customer.creditsEarnedCents || 0), Number(offer.maxDiscountCents || 0));
       const claimedUpgradeCents = upgradeClaims
         .filter((u) => u.status !== 'cancelled' && u.status !== 'declined')
         .reduce((sum, u) => sum + Number(u.creditCostCents || 0), 0);
       const availableUpgradeCreditCents = Math.max(0, Number(customer.creditsEarnedCents || 0) - claimedUpgradeCents);
+      const earnedTowardsOfferCents = Math.min(availableUpgradeCreditCents, Number(offer.maxDiscountCents || 0));
+      const isExpired =
+        offer.status === 'expired' ||
+        (offer.expiresAt && !Number.isNaN(new Date(offer.expiresAt).getTime()) && new Date(offer.expiresAt).getTime() < Date.now());
 
       const multiYearTerms =
         Array.isArray(offer.multiYearTerms) && offer.multiYearTerms.length > 0
@@ -441,6 +444,7 @@ export function createPortalRouter({
         workspace: serializePublicWorkspace(workspace),
         offer: {
           ...offer,
+          isExpired,
           multiYearTerms,
           offerUrl: buildOfferUrl(config, workspace, offer.offerToken)
         },
@@ -466,6 +470,7 @@ export function createPortalRouter({
         },
         portalToken: customer.magicToken,
         portalUrl: buildPortalUrl(config, workspace, customer.magicToken),
+        isExpired: Boolean(isExpired),
         bounties: eligibleBounties,
         upgradeClaims,
         instruments
@@ -480,6 +485,12 @@ export function createPortalRouter({
     try {
       const offer = await store.findRenewalOfferByToken(req.params.offerToken);
       if (!offer) return res.status(404).json({ error: 'Renewal offer link is invalid or expired.' });
+      if (
+        offer.status === 'expired' ||
+        (offer.expiresAt && !Number.isNaN(new Date(offer.expiresAt).getTime()) && new Date(offer.expiresAt).getTime() < Date.now())
+      ) {
+        return res.status(410).json({ error: 'This renewal offer has expired. Contact your account team for an updated link.' });
+      }
 
       const workspace = await store.getWorkspace(offer.workspaceId);
       const customer = await store.getCustomer(offer.workspaceId, offer.customerId);
@@ -529,7 +540,7 @@ export function createPortalRouter({
             workspaceName: workspace.name,
             severity: 'info',
             title: `${customer.companyName} locked in a ${matchedTerm.years}-Year Renewal Option`,
-            message: `${customer.contactName} selected ${matchedTerm.label || `${matchedTerm.years}-Year`} on "${offer.title}" (${matchedTerm.termDiscountPct}% multi-year discount, ${matchedTerm.creditMultiplier}x earned-credit boost).`
+            message: `${customer.contactName} selected ${matchedTerm.label || `${matchedTerm.years}-Year`} on "${offer.title}" (${matchedTerm.termDiscountPct}% multi-year discount, ${matchedTerm.creditMultiplier}x earned-credit boost).${buyerNote ? ` Buyer note: "${buyerNote}"` : ''}`
           })
           .catch(() => {});
       }
@@ -538,6 +549,76 @@ export function createPortalRouter({
         ok: true,
         offer: updated,
         selectedTerm: matchedTerm
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Token-scoped Printable AP/AR Credit Memo for end-client champions & Finance AP contacts
+  router.get('/:magicToken/instruments/:code/memo', portalRateLimiter, async (req, res, next) => {
+    try {
+      const identity = await resolvePortalIdentity(req.params.magicToken);
+      if (!identity) return res.status(404).json({ error: 'Portal link is invalid or expired.' });
+      const { customer } = identity;
+      const workspace = await store.getWorkspace(customer.workspaceId);
+      if (!workspace) return res.status(404).json({ error: 'Workspace not found.' });
+
+      const clean = String(req.params.code || '').trim().toUpperCase();
+      const inst = await store.findInstrumentByCode(workspace.id, clean);
+      if (!inst || inst.customerId !== customer.id) {
+        return res.status(404).json({ error: `Credit memo ${clean} not found for this account.` });
+      }
+
+      const [contacts, linkedSubmission] = await Promise.all([
+        typeof store.listAccountContacts === 'function'
+          ? store.listAccountContacts(workspace.id, { customerId: customer.id })
+          : Promise.resolve([]),
+        inst.submissionId ? store.getSubmission(workspace.id, inst.submissionId) : Promise.resolve(null)
+      ]);
+      const linkedBounty =
+        linkedSubmission?.bountyId ? await store.getBounty(workspace.id, linkedSubmission.bountyId) : null;
+      const financeContacts = contacts.filter((c) => c.contactRole === 'finance_ap');
+      const amountCents = Number(inst.amountCents || 0);
+      const remainingCents = Number(inst.remainingCents || 0);
+      const redeemedCents = Math.max(0, amountCents - remainingCents);
+
+      return res.json({
+        memo: {
+          memoNumber: inst.code,
+          instrumentType: inst.instrumentType,
+          status: inst.status,
+          issuedAt: inst.issuedAt,
+          expiresAt: inst.expiresAt,
+          redeemedAt: inst.redeemedAt,
+          currency: inst.currency || 'USD',
+          amountCents,
+          redeemedCents,
+          remainingCents,
+          discountPct: Number(inst.discountPct || 0),
+          invoiceRef: inst.invoiceRef || '',
+          orderRef: inst.orderRef || '',
+          notes: inst.memo || '',
+          redemptionHistory: Array.isArray(inst.redemptionHistory) ? inst.redemptionHistory : [],
+          issuer: {
+            workspaceName: workspace.name,
+            logoUrl: workspace.logoUrl || '',
+            brandColor: workspace.brandColor || '#0D7A52',
+            whiteLabelEnabled: Boolean(workspace.whiteLabelEnabled)
+          },
+          account: {
+            id: customer.id,
+            companyName: customer.companyName,
+            memberCode: customer.memberCode,
+            contactName: customer.contactName,
+            contactEmail: customer.contactEmail,
+            crmExternalId: customer.crmExternalId || '',
+            renewalDate: customer.renewalDate || '',
+            acvCents: Number(customer.acvCents || 0),
+            financeContacts
+          },
+          activity: linkedBounty ? { title: linkedBounty.title, bountyType: linkedBounty.bountyType } : null
+        }
       });
     } catch (err) {
       return next(err);

@@ -2757,3 +2757,107 @@ test('SharedTerm B2B 23: Starter Pilot Tier, Public Catalog Ladder, Setup Sandbo
     await srv.close();
   }
 });
+
+test('SharedTerm B2B 24: Swarm Refinement Pack (Client Self-Serve Credit Memo PDF, Cross-Account Isolation, Reconciled Offer Credits & Expiry 410 Guard)', async () => {
+  const srv = await startServer();
+  try {
+    // 1. Demo sandbox signup seeds Credit Notes with non-empty memos, Upgrade Claim, and Renewal Offer
+    const demoSignup = await (
+      await fetch(`${srv.baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Alex Rivera',
+          workspaceName: 'Acme Cloud B2B',
+          businessType: 'saas',
+          email: 'demo-swarm24@sharedterm.sandbox',
+          password: 'DemoPassword!24'
+        })
+      })
+    ).json();
+    assert.ok(demoSignup.token);
+    const auth = { Authorization: `Bearer ${demoSignup.token}`, 'Content-Type': 'application/json' };
+
+    const [custRes, instRes, offerRes] = await Promise.all([
+      fetch(`${srv.baseUrl}/api/customers`, { headers: auth }).then((r) => r.json()),
+      fetch(`${srv.baseUrl}/api/instruments`, { headers: auth }).then((r) => r.json()),
+      fetch(`${srv.baseUrl}/api/offers`, { headers: auth }).then((r) => r.json())
+    ]);
+    assert.ok(custRes.customers.length >= 2);
+    assert.ok(instRes.instruments.length >= 1);
+    assert.ok(offerRes.offers.length >= 1);
+    assert.ok(offerRes.upgradeClaims.length >= 1);
+    assert.equal(offerRes.upgradeClaims[0].status, 'requested');
+
+    const priya = custRes.customers.find((c) => /northstar/i.test(c.companyName)) || custRes.customers[0];
+    const otherAcct = custRes.customers.find((c) => c.id !== priya.id);
+    const priyaInst = instRes.instruments.find((i) => i.customerId === priya.id);
+    assert.ok(priyaInst, 'Demo workspace must seed a Credit Note for Northstar');
+    assert.ok(priyaInst.memo && priyaInst.memo.length > 5, 'Seeded Credit Note must have a non-empty memo description');
+
+    // 2. Client self-serve Credit Memo endpoint works for own account & blocks cross-account snooping
+    const ownMemoRes = await fetch(
+      `${srv.baseUrl}/api/portal/${encodeURIComponent(priya.magicToken)}/instruments/${encodeURIComponent(priyaInst.code)}/memo`
+    );
+    assert.equal(ownMemoRes.status, 200);
+    const ownMemo = await ownMemoRes.json();
+    assert.equal(ownMemo.memo.memoNumber, priyaInst.code);
+    assert.equal(ownMemo.memo.account.companyName, priya.companyName);
+    assert.ok(ownMemo.memo.notes.length > 5);
+
+    const crossMemoRes = await fetch(
+      `${srv.baseUrl}/api/portal/${encodeURIComponent(otherAcct.magicToken)}/instruments/${encodeURIComponent(priyaInst.code)}/memo`
+    );
+    assert.equal(crossMemoRes.status, 404, 'Another account magicToken must never read a sibling account Credit Memo');
+
+    // 3. Reconciled Offer credits: earnedTowardsOfferCents reflects availableUpgradeCreditCents (no double spending)
+    const priyaOffer = offerRes.offers.find((o) => o.customerId === priya.id) || offerRes.offers[0];
+    const pubOfferBefore = await (await fetch(`${srv.baseUrl}/api/portal/offer/${priyaOffer.offerToken}`)).json();
+    assert.equal(pubOfferBefore.isExpired, false);
+    assert.ok(Array.isArray(pubOfferBefore.instruments) && pubOfferBefore.instruments.length >= 1);
+    const earnedBefore = pubOfferBefore.progress.earnedTowardsOfferCents;
+
+    // Trade $350 of Priya's earned credits for an upgrade -> offer earnedTowardsOfferCents must drop accordingly
+    const portalData = await (await fetch(`${srv.baseUrl}/api/portal/${priya.magicToken}`)).json();
+    const firstAffordable = portalData.upgradeCatalog.find((u) => u.creditCostCents <= portalData.customer.availableUpgradeCreditCents);
+    assert.ok(firstAffordable, 'Priya should have an affordable upgrade to test reconciliation');
+    const claimRes = await fetch(`${srv.baseUrl}/api/portal/${priya.magicToken}/claim-upgrade`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ upgradeId: firstAffordable.id, notes: 'Provision for ops@northstar.io' })
+    });
+    assert.equal(claimRes.status, 201);
+    const pubOfferAfter = await (await fetch(`${srv.baseUrl}/api/portal/offer/${priyaOffer.offerToken}`)).json();
+    assert.ok(
+      pubOfferAfter.progress.earnedTowardsOfferCents < earnedBefore,
+      'Trading credits for an upgrade must reduce earnedTowardsOfferCents on the Renewal Offer'
+    );
+
+    // 4. Offer expiry enforcement (GET marks isExpired=true, POST /select-term returns 410)
+    const expiredOffer = await srv.store.createRenewalOffer({
+      workspaceId: demoSignup.workspace.id,
+      customerId: priya.id,
+      title: 'Expired Legacy Offer',
+      renewalDate: '2026-01-15',
+      contractValueCents: 4800000,
+      maxDiscountCents: 360000,
+      requiredActivities: 2,
+      selectedBountyIds: [],
+      multiYearTerms: [{ years: 2, label: '2-Year', termDiscountPct: 8, creditMultiplier: 1.5, bonusPerk: '' }],
+      personalNote: 'Expired test',
+      expiresAt: new Date(Date.now() - 86400 * 1000).toISOString(),
+      createdBy: 'Alex Rivera'
+    });
+    const expGet = await (await fetch(`${srv.baseUrl}/api/portal/offer/${expiredOffer.offerToken}`)).json();
+    assert.equal(expGet.isExpired, true);
+    const expLock = await fetch(`${srv.baseUrl}/api/portal/offer/${expiredOffer.offerToken}/select-term`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ termYears: 2, buyerNote: 'Trying after expiry' })
+    });
+    assert.equal(expLock.status, 410, 'Expired Renewal Offer must reject term lock-in with HTTP 410');
+  } finally {
+    await srv.close();
+  }
+});
+

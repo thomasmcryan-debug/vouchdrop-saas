@@ -9,7 +9,7 @@ export const DEFAULT_LIFECYCLE_TRIGGERS = [
     stageLabel: 'Day 30 / Onboarding Win',
     name: 'Onboarding Win Kickoff',
     signalDescription: 'Fires when a new account finishes implementation or hits their first live workflow milestone.',
-    recommendedBountyTypes: ['product_feedback', 'review'],
+    recommendedBountyTypes: ['product_feedback', 'public_review', 'review'],
     hookSubject: 'Welcome gift unlocked: start building your renewal credit bank',
     hookCopy:
       'Now that your team is live, share a 2-minute onboarding pulse or product tip to unlock your first renewal credit or bonus usage pack.',
@@ -25,7 +25,7 @@ export const DEFAULT_LIFECYCLE_TRIGGERS = [
     stageLabel: 'QBR / Promoter Peak (NPS 9-10)',
     name: 'Promoter NPS Proof & Review Hook',
     signalDescription: 'Auto-fires whenever a stakeholder logs a 9 or 10 NPS pulse in VoC or after a positive QBR.',
-    recommendedBountyTypes: ['review', 'case_study'],
+    recommendedBountyTypes: ['public_review', 'review', 'case_study'],
     hookSubject: 'Thank you for the 9-10 score: unlock renewal credits or extra seats',
     hookCopy:
       'We are thrilled your team is seeing real ROI. Share a 3-sentence quote or verified G2 review to bank invoice credits or trade them for zero-COGS seats.',
